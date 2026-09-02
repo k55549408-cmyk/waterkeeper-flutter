@@ -10,15 +10,33 @@ workflows:
           if [ ! -d "android" ]; then
             flutter create . --platforms=android --org com.waterkeeper --project-name waterkeeper_flutter
           fi
-          sed -i '' "s/compileSdk = flutter.compileSdkVersion/compileSdk = 36/" android/app/build.gradle.kts
       - name: Place Firebase config
         script: |
           if [ -f "google-services.json" ]; then
             cp google-services.json android/app/google-services.json
           fi
+
+          # إضافة بلجن google-services (Kotlin DSL - الافتراضي بالنسخ الحديثة)
+          if [ -f "android/settings.gradle.kts" ] && ! grep -q "com.google.gms.google-services" android/settings.gradle.kts; then
+            sed -i 's/id("com.android.application") version .* apply false/&\n    id("com.google.gms.google-services") version "4.4.2" apply false/' android/settings.gradle.kts
+          fi
+          if [ -f "android/app/build.gradle.kts" ] && ! grep -q "com.google.gms.google-services" android/app/build.gradle.kts; then
+            sed -i '/^plugins {/a\    id("com.google.gms.google-services")' android/app/build.gradle.kts
+          fi
+
+          # إضافة البلجن (Groovy DSL - النسخ الأقدم، احتياطًا)
+          if [ -f "android/build.gradle" ] && ! grep -q "com.google.gms:google-services" android/build.gradle; then
+            sed -i "/dependencies {/a\\        classpath 'com.google.gms:google-services:4.4.2'" android/build.gradle
+          fi
+          if [ -f "android/app/build.gradle" ] && ! grep -q "com.google.gms.google-services" android/app/build.gradle; then
+            echo "apply plugin: 'com.google.gms.google-services'" >> android/app/build.gradle
+          fi
       - name: Get Flutter packages
         script: |
           flutter pub get
+      - name: Generate app launcher icon (matches the PWA icon)
+        script: |
+          dart run flutter_launcher_icons
       - name: Build APK
         script: |
           flutter build apk --release
