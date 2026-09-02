@@ -1,0 +1,269 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import '../services/firestore_service.dart';
+import '../theme.dart';
+
+import 'admin_issues_screen.dart';
+import 'admin_kb_screen.dart';
+class AdminPanelScreen extends StatefulWidget {
+  const AdminPanelScreen({super.key});
+
+  @override
+  State<AdminPanelScreen> createState() => _AdminPanelScreenState();
+}
+
+class _AdminPanelScreenState extends State<AdminPanelScreen> {
+  final _search = TextEditingController();
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> _docs = [];
+  bool _loading = true;
+  bool _loadingMore = false;
+  bool _reachedEnd = false;
+  bool _showDeleted = true;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFirstPage();
+  }
+
+  Future<void> _loadFirstPage() async {
+    setState(() => _loading = true);
+    try {
+      final page = await FirestoreService.instance.fetchDevicesPage();
+      setState(() {
+        _docs
+          ..clear()
+          ..addAll(page);
+        _reachedEnd = page.length < FirestoreService.adminPageSize;
+        _loading = false;
+      });
+    } catch (_) {
+      setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_docs.isEmpty || _loadingMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final page = await FirestoreService.instance
+          .fetchDevicesPage(startAfter: _docs.last);
+      setState(() {
+        _docs.addAll(page);
+        _reachedEnd = page.length < FirestoreService.adminPageSize;
+        _loadingMore = false;
+      });
+    } catch (_) {
+      setState(() => _loadingMore = false);
+    }
+  }
+
+  Future<void> _refresh() => _loadFirstPage();
+
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> get _visible {
+    var list = _docs.where((d) {
+      final data = d.data();
+      if (!_showDeleted && data['deleted'] == true) return false;
+      return true;
+    }).toList();
+    if (_query.trim().isNotEmpty) {
+      final q = _query.trim();
+      list = list.where((d) => ((d.data()['name'] ?? '') as String).contains(q)).toList();
+    }
+    return list;
+  }
+
+  Future<void> _act(Future<void> Function() action) async {
+    await action();
+    await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = _visible;
+    return Scaffold(
+      backgroundColor: AppColors.ink,
+      appBar: AppBar(
+        backgroundColor: AppColors.ink,
+        foregroundColor: AppColors.ivory,
+        title: const Text('لوحة تحكم الزباين'),
+        actions: [
+          IconButton(
+            tooltip: 'الشكاوى والمشكلات',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AdminIssuesScreen()),
+            ),
+            icon: const Icon(Icons.report_gmailerrorred_outlined),
+          ),
+          IconButton(
+            tooltip: 'قاعدة معرفة المساعد',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AdminKbScreen()),
+            ),
+            icon: const Icon(Icons.psychology_outlined),
+          ),
+          IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                TextField(
+                  controller: _search,
+                  style: const TextStyle(color: AppColors.ivory),
+                  onChanged: (v) => setState(() => _query = v),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث باسم الجهاز...',
+                    hintStyle: const TextStyle(color: Colors.white38),
+                    prefixIcon: const Icon(Icons.search, color: AppColors.sage),
+                    filled: true,
+                    fillColor: AppColors.panel,
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                InkWell(
+                  onTap: () => setState(() => _showDeleted = !_showDeleted),
+                  child: Row(
+                    children: [
+                      Checkbox(
+                        value: _showDeleted,
+                        onChanged: (v) => setState(() => _showDeleted = v ?? true),
+                        activeColor: AppColors.goldBright,
+                      ),
+                      const Expanded(
+                        child: Text('إظهار الكروت المحذوفة أيضًا',
+                            style: TextStyle(color: AppColors.sage, fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (visible.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 30),
+                    child: Center(
+                        child: Text('لا يوجد أجهزة مسجّلة بعد',
+                            style: TextStyle(color: AppColors.sage))),
+                  )
+                else
+                  for (final d in visible) _deviceCard(d.id, d.data()),
+                if (!_reachedEnd)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: OutlinedButton(
+                      onPressed: _loadingMore ? null : _loadMore,
+                      style: OutlinedButton.styleFrom(foregroundColor: AppColors.goldBright),
+                      child: Text(_loadingMore ? 'جاري التحميل...' : 'تحميل المزيد'),
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _deviceCard(String deviceId, Map<String, dynamic> data) {
+    final activeUntilStr = data['active_until'] as String?;
+    final activeUntil = activeUntilStr != null ? DateTime.tryParse(activeUntilStr) : null;
+    final isActive = activeUntil != null && activeUntil.isAfter(DateTime.now());
+    final isBlocked = data['blocked'] == true && !isActive;
+    final isVerified = data['verified'] != false;
+    final isDeleted = data['deleted'] == true;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.panel,
+        borderRadius: BorderRadius.circular(12),
+        border: isDeleted ? Border.all(color: AppColors.danger.withOpacity(.5)) : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isDeleted)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.danger.withOpacity(.2),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Text('⚠ هذا الكارت محذوف',
+                  style: TextStyle(color: Color(0xFFFFB4B4), fontWeight: FontWeight.bold, fontSize: 11)),
+            ),
+          Text((data['name'] ?? 'جهاز بدون اسم').toString(),
+              style: const TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
+          Text('المعرّف: $deviceId',
+              style: const TextStyle(color: AppColors.sage, fontSize: 11)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            _statusChip(isActive ? 'مفعّل حتى $activeUntilStr' : (isBlocked ? 'محظور' : 'غير مفعّل'), isActive),
+            _statusChip(isVerified ? 'موثّق ✓' : 'التوثيق ملغى', isVerified),
+          ]),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: isDeleted
+                ? [
+                    _actionBtn('استعادة الكارت', AppColors.goldBright,
+                        () => _act(() => FirestoreService.instance.adminRestoreDevice(deviceId))),
+                    _actionBtn('حذف نهائي', AppColors.danger,
+                        () => _act(() => FirestoreService.instance.adminPermanentlyDeleteDevice(deviceId))),
+                  ]
+                : [
+                    _actionBtn('تفعيل لشهر', AppColors.goldBright, () => _act(() =>
+                        FirestoreService.instance.adminSetActiveUntil(
+                            deviceId, DateTime.now().add(const Duration(days: 30))))),
+                    _actionBtn('تفعيل دائم', AppColors.goldBright, () => _act(() =>
+                        FirestoreService.instance.adminSetActiveUntil(
+                            deviceId, DateTime.now().add(const Duration(days: 3650))))),
+                    if (isBlocked)
+                      _actionBtn('فك الحظر', AppColors.sage,
+                          () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, false))),
+                    _actionBtn('إيقاف', AppColors.sage, () => _act(() =>
+                        FirestoreService.instance.adminSetActiveUntil(deviceId, null))),
+                    _actionBtn(isVerified ? 'إلغاء التوثيق' : 'استعادة التوثيق', AppColors.sage,
+                        () => _act(() =>
+                            FirestoreService.instance.adminSetVerified(deviceId, !isVerified))),
+                    _actionBtn('حذف', AppColors.danger,
+                        () => _act(() => FirestoreService.instance.adminSoftDeleteDevice(deviceId))),
+                  ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusChip(String label, bool active) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: (active ? AppColors.sage : AppColors.danger).withOpacity(.15),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(label,
+          style: TextStyle(
+              color: active ? AppColors.sage : AppColors.danger, fontSize: 11, fontWeight: FontWeight.w600)),
+    );
+  }
+
+  Widget _actionBtn(String label, Color color, VoidCallback onTap) {
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: color.withOpacity(.4)),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 11)),
+    );
+  }
+}

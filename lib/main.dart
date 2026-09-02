@@ -1,0 +1,172 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'services/local_store_service.dart';
+import 'services/subscription_service.dart';
+import 'services/nav_service.dart';
+import 'screens/name_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/lock_screen.dart';
+import 'screens/expiry_screen.dart';
+import 'screens/internet_check_screen.dart';
+import 'screens/blocked_screen.dart';
+// import 'firebase_options.dart'; // فعّلها بعد ما تشغّل: flutterfire configure
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    // options: DefaultFirebaseOptions.currentPlatform,
+  );
+  await initializeDateFormatting('ar');
+  runApp(const WaterkeeperApp());
+}
+
+class WaterkeeperApp extends StatelessWidget {
+  const WaterkeeperApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      navigatorKey: NavService.key,
+      title: 'المتجر الافتراضي',
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('ar'),
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('ar'), Locale('en')],
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFFB4915A),
+          brightness: Brightness.dark,
+          surface: const Color(0xFF053B42),
+        ),
+        textTheme: GoogleFonts.tajawalTextTheme(ThemeData(brightness: Brightness.dark).textTheme),
+      ),
+      home: const Directionality(
+        textDirection: TextDirection.rtl,
+        child: _StartupGate(),
+      ),
+    );
+  }
+}
+
+/// يطابق تسلسل الـ PWA الأصلي:
+/// قفل PIN → اسم (أول مرة فقط) → تحقق إجباري من الإنترنت (فقط لو جهاز جديد
+/// أو الاشتراك منتهي) → كود التفعيل الشهري (فقط لو منتهي فعليًا) → الرئيسية.
+enum _Stage {
+  loading,
+  locked,
+  needsName,
+  internetCheck,
+  activation,
+  blocked,
+  home,
+}
+
+class _StartupGate extends StatefulWidget {
+  const _StartupGate();
+
+  @override
+  State<_StartupGate> createState() => _StartupGateState();
+}
+
+class _StartupGateState extends State<_StartupGate> {
+  _Stage _stage = _Stage.loading;
+  bool _internetCheckThenExpiry = false;
+
+  @override
+  void initState() {
+    super.initState();
+    setState(() => _stage = _Stage.locked);
+  }
+
+  Future<void> _onUnlocked() async {
+    final hasName = ((await LocalStoreService.instance
+                .getString(StorageKeys.username)) ??
+            '')
+        .trim()
+        .isNotEmpty;
+    if (!hasName) {
+      setState(() => _stage = _Stage.needsName);
+    } else {
+      await _runActivationFlow();
+    }
+  }
+
+  Future<void> _onNameSaved() async {
+    await _runActivationFlow();
+  }
+
+  /// يعادل showActivationFlow() بالأصل.
+  Future<void> _runActivationFlow() async {
+    final hasStoredExpiry = await SubscriptionService.instance.hasStoredExpiry();
+    if (!hasStoredExpiry) {
+      // جهاز جديد بالكامل: النتيجة معروفة سلفًا (منتهي)، فنعرض شاشة الإنترنت فورًا
+      setState(() {
+        _internetCheckThenExpiry = true;
+        _stage = _Stage.internetCheck;
+      });
+      return;
+    }
+    try {
+      await SubscriptionService.instance
+          .syncDeviceStatusFromFirebase()
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // فشل الاتصال — نعتمد على آخر قيمة محلية موثوقة
+    }
+    final blocked = await SubscriptionService.instance.isBlocked();
+    final expired = await SubscriptionService.instance.isExpired();
+    if (blocked) {
+      setState(() => _stage = _Stage.blocked);
+    } else if (expired) {
+      setState(() {
+        _internetCheckThenExpiry = true;
+        _stage = _Stage.internetCheck;
+      });
+    } else {
+      setState(() => _stage = _Stage.home);
+    }
+  }
+
+  Future<void> _onInternetVerified() async {
+    final blocked = await SubscriptionService.instance.isBlocked();
+    final expired = await SubscriptionService.instance.isExpired();
+    if (blocked) {
+      setState(() => _stage = _Stage.blocked);
+    } else if (_internetCheckThenExpiry && expired) {
+      setState(() => _stage = _Stage.activation);
+    } else {
+      setState(() => _stage = _Stage.home);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    switch (_stage) {
+      case _Stage.loading:
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      case _Stage.locked:
+        return LockScreen(onUnlocked: _onUnlocked);
+      case _Stage.needsName:
+        return NameScreen(onSaved: _onNameSaved);
+      case _Stage.internetCheck:
+        return InternetCheckScreen(
+          thenShowExpiry: _internetCheckThenExpiry,
+          onVerified: _onInternetVerified,
+        );
+      case _Stage.activation:
+        return ExpiryScreen(onActivated: () => setState(() => _stage = _Stage.home));
+      case _Stage.blocked:
+        return const BlockedScreen();
+      case _Stage.home:
+        return const HomeScreen();
+    }
+  }
+}

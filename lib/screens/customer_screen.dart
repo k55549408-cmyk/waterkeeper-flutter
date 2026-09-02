@@ -1,0 +1,329 @@
+import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
+import '../models/product.dart';
+import '../models/sale.dart';
+import '../models/debt.dart';
+import '../services/local_store_service.dart';
+import '../theme.dart';
+
+class CustomerScreen extends StatefulWidget {
+  const CustomerScreen({super.key});
+
+  @override
+  State<CustomerScreen> createState() => _CustomerScreenState();
+}
+
+class _CustomerScreenState extends State<CustomerScreen> {
+  List<Product> _products = [];
+  final List<SaleItem> _cart = [];
+  final _searchController = TextEditingController();
+  final _nameController = TextEditingController();
+  List<Product> _results = [];
+  String? _totalMessage;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final products = await LocalStoreService.instance.loadProducts();
+    setState(() => _products = products);
+  }
+
+  void _onSearchChanged(String q) {
+    final query = q.trim().toLowerCase();
+    if (query.isEmpty) {
+      setState(() => _results = []);
+      return;
+    }
+    setState(() {
+      _results = _products
+          .where((p) => p.inStock && p.name.toLowerCase().contains(query))
+          .take(8)
+          .toList();
+    });
+  }
+
+  void _addToCart(Product p, {ProductVariant? variant}) {
+    setState(() {
+      _cart.add(SaleItem(
+        name: variant != null ? '${p.name} — ${variant.name}' : p.name,
+        price: variant?.price ?? p.price,
+      ));
+      _searchController.clear();
+      _results = [];
+    });
+  }
+
+  void _removeFromCart(int index) {
+    setState(() => _cart.removeAt(index));
+  }
+
+  double get _total => _cart.fold(0, (sum, it) => sum + it.price);
+
+  void _calcTotal() {
+    setState(() {
+      _error = null;
+      _totalMessage = _cart.isEmpty
+          ? 'يرجى إضافة منتجات أولاً إلى القائمة.'
+          : 'المبلغ الإجمالي: ${fmtPrice(_total)}';
+    });
+  }
+
+  Future<void> _markPaid() async {
+    setState(() => _error = null);
+    if (_cart.isEmpty) {
+      setState(() => _error = 'يرجى إضافة منتجات أولاً إلى القائمة.');
+      return;
+    }
+    final sales = await LocalStoreService.instance.loadSales();
+    final sale = Sale(
+      id: const Uuid().v4(),
+      customerName: _nameController.text.trim().isEmpty
+          ? 'بدون اسم'
+          : _nameController.text.trim(),
+      items: List.of(_cart),
+      total: _total,
+      date: DateTime.now(),
+    );
+    sales.insert(0, sale);
+    await LocalStoreService.instance.saveSales(sales);
+    setState(() {
+      _totalMessage = 'تم تسجيل الفاتورة: ${fmtPrice(_total)}';
+      _nameController.clear();
+      _cart.clear();
+    });
+  }
+
+  Future<void> _markDebt() async {
+    setState(() => _error = null);
+    if (_cart.isEmpty) {
+      setState(() => _error = 'يرجى إضافة منتجات أولاً إلى القائمة.');
+      return;
+    }
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'يرجى كتابة اسم الزبون لتسجيل الدين.');
+      return;
+    }
+    final debts = await LocalStoreService.instance.loadDebts();
+    final debt = Debt(
+      id: const Uuid().v4(),
+      name: name,
+      amount: _total,
+      items: List.of(_cart),
+      date: DateTime.now(),
+    );
+    debts.insert(0, debt);
+    await LocalStoreService.instance.saveDebts(debts);
+    setState(() {
+      _totalMessage = 'تم تسجيل الدين: ${fmtPrice(_total)}';
+      _nameController.clear();
+      _cart.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.ink,
+      appBar: AppBar(
+        backgroundColor: AppColors.ink,
+        foregroundColor: AppColors.ivory,
+        title: const Text('قائمة الزبون'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _searchField(),
+            if (_results.isNotEmpty) _resultsDropdown(),
+            const SizedBox(height: 14),
+            _cartList(),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _nameController,
+              style: const TextStyle(color: AppColors.ivory),
+              decoration: _decoration('اسم الزبون'),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _calcTotal,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.goldBright,
+                  foregroundColor: const Color(0xFF1B1206),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                child: const Text('سعر المشتريات'),
+              ),
+            ),
+            if (_totalMessage != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.goldBright.withOpacity(.1),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.gold),
+                  ),
+                  child: Text(_totalMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: AppColors.goldBright, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _markPaid,
+                    icon: const Icon(Icons.check),
+                    label: const Text('تم الدفع'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF7AA874),
+                      foregroundColor: const Color(0xFF0B2412),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _markDebt,
+                    icon: const Icon(Icons.account_balance_wallet_outlined),
+                    label: const Text('دين'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFC6685B),
+                      foregroundColor: const Color(0xFF3A0F0A),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(_error!,
+                    style: const TextStyle(color: AppColors.danger, fontSize: 13)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _searchField() {
+    return TextField(
+      controller: _searchController,
+      style: const TextStyle(color: AppColors.ivory),
+      onChanged: _onSearchChanged,
+      decoration: _decoration('ابحث عن منتج لإضافته لسلة الزبون...')
+          .copyWith(prefixIcon: const Icon(Icons.search, color: AppColors.sage)),
+    );
+  }
+
+  Widget _resultsDropdown() {
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      decoration: BoxDecoration(
+        color: AppColors.panel2,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.gold),
+      ),
+      constraints: const BoxConstraints(maxHeight: 220),
+      child: ListView(
+        shrinkWrap: true,
+        children: _results.expand<Widget>((p) {
+          if (p.variants.isNotEmpty) {
+            return p.variants
+                .where((v) => v.stock > 0)
+                .map((v) => ListTile(
+                      dense: true,
+                      title: Text('${p.name} — ${v.name}',
+                          style: const TextStyle(color: AppColors.ivory, fontSize: 13)),
+                      trailing: Text(fmtPrice(v.price),
+                          style: const TextStyle(color: AppColors.goldBright)),
+                      onTap: () => _addToCart(p, variant: v),
+                    ));
+          }
+          return [
+            ListTile(
+              dense: true,
+              title: Text(p.name,
+                  style: const TextStyle(color: AppColors.ivory, fontSize: 13)),
+              trailing: Text(fmtPrice(p.price),
+                  style: const TextStyle(color: AppColors.goldBright)),
+              onTap: () => _addToCart(p),
+            ),
+          ];
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _cartList() {
+    if (_cart.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(.2),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Text('لم يتم إضافة أي منتجات لقائمة الزبون بعد.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.sage)),
+      );
+    }
+    return Column(
+      children: [
+        for (var i = 0; i < _cart.length; i++)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.panel,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                    child: Text(_cart[i].name,
+                        style: const TextStyle(color: AppColors.ivory))),
+                Text(fmtPrice(_cart[i].price),
+                    style: const TextStyle(
+                        color: AppColors.goldBright, fontWeight: FontWeight.w700)),
+                IconButton(
+                  icon: const Icon(Icons.close, color: AppColors.danger, size: 18),
+                  onPressed: () => _removeFromCart(i),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  InputDecoration _decoration(String hint) => InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: Colors.white38),
+        filled: true,
+        fillColor: AppColors.panel,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide.none,
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      );
+}

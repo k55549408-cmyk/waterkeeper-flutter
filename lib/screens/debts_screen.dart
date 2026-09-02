@@ -1,0 +1,548 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:uuid/uuid.dart';
+import '../models/product.dart';
+import '../models/sale.dart';
+import '../models/debt.dart';
+import '../services/local_store_service.dart';
+import '../theme.dart';
+
+class DebtsScreen extends StatefulWidget {
+  const DebtsScreen({super.key});
+
+  @override
+  State<DebtsScreen> createState() => _DebtsScreenState();
+}
+
+class _DebtsScreenState extends State<DebtsScreen> {
+  List<Product> _products = [];
+  List<Debt> _debts = [];
+  final List<SaleItem> _newDebtItems = [];
+  final _nameController = TextEditingController();
+  final _amountController = TextEditingController();
+  final _productSearchController = TextEditingController();
+  final _debtsSearchController = TextEditingController();
+  List<Product> _searchResults = [];
+  String _debtsQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final products = await LocalStoreService.instance.loadProducts();
+    final debts = await LocalStoreService.instance.loadDebts();
+    setState(() {
+      _products = products;
+      _debts = debts;
+    });
+  }
+
+  Future<void> _persistDebts() async {
+    await LocalStoreService.instance.saveDebts(_debts);
+  }
+
+  void _onProductSearch(String q) {
+    final query = q.trim().toLowerCase();
+    if (query.isEmpty) {
+      setState(() => _searchResults = []);
+      return;
+    }
+    setState(() {
+      _searchResults = _products
+          .where((p) => p.inStock && p.name.toLowerCase().contains(query))
+          .take(8)
+          .toList();
+    });
+  }
+
+  void _addDebtItem(Product p, {ProductVariant? v}) {
+    setState(() {
+      _newDebtItems.add(SaleItem(
+        name: v != null ? '${p.name} — ${v.name}' : p.name,
+        price: v?.price ?? p.price,
+      ));
+      final total = _newDebtItems.fold<double>(0, (s, it) => s + it.price);
+      _amountController.text = total.toStringAsFixed(2);
+      _productSearchController.clear();
+      _searchResults = [];
+    });
+  }
+
+  void _removeDebtItem(int i) {
+    setState(() {
+      _newDebtItems.removeAt(i);
+      final total = _newDebtItems.fold<double>(0, (s, it) => s + it.price);
+      _amountController.text =
+          _newDebtItems.isEmpty ? '' : total.toStringAsFixed(2);
+    });
+  }
+
+  Future<void> _addDebt() async {
+    final name = _nameController.text.trim();
+    final amount = double.tryParse(_amountController.text.trim()) ?? 0;
+    if (name.isEmpty || amount <= 0) return;
+    final debt = Debt(
+      id: const Uuid().v4(),
+      name: name,
+      amount: amount,
+      items: List.of(_newDebtItems),
+      date: DateTime.now(),
+    );
+    setState(() {
+      _debts.insert(0, debt);
+      _nameController.clear();
+      _amountController.clear();
+      _newDebtItems.clear();
+    });
+    await _persistDebts();
+  }
+
+  Future<void> _payDebt(Debt debt) async {
+    final sales = await LocalStoreService.instance.loadSales();
+    sales.insert(
+      0,
+      Sale(
+        id: const Uuid().v4(),
+        customerName: debt.name,
+        items: debt.items.isNotEmpty
+            ? debt.items
+            : [SaleItem(name: 'سداد دين', price: debt.amount)],
+        total: debt.amount,
+        date: DateTime.now(),
+      ),
+    );
+    await LocalStoreService.instance.saveSales(sales);
+    setState(() => _debts.removeWhere((d) => d.id == debt.id));
+    await _persistDebts();
+  }
+
+  Future<void> _applyDebtPayment(Debt debt, String newName, double? payment) async {
+    debt.name = newName;
+    if (payment != null) {
+      final sales = await LocalStoreService.instance.loadSales();
+      sales.insert(
+        0,
+        Sale(
+          id: const Uuid().v4(),
+          customerName: debt.name,
+          items: [SaleItem(name: 'دفعة على الحساب', price: payment)],
+          total: payment,
+          date: DateTime.now(),
+        ),
+      );
+      await LocalStoreService.instance.saveSales(sales);
+      debt.amount = debt.amount - payment;
+    }
+    if (debt.amount <= 0) {
+      setState(() => _debts.removeWhere((d) => d.id == debt.id));
+    } else {
+      setState(() {});
+    }
+    await _persistDebts();
+  }
+
+  Future<void> _removeDebtLinkedItem(Debt debt, int idx) async {
+    setState(() {
+      final it = debt.items.removeAt(idx);
+      debt.amount = (debt.amount - it.price).clamp(0, double.infinity);
+    });
+    await _persistDebts();
+  }
+
+  void _openEditDebt(Debt debt) {
+    showDialog(context: context, builder: (_) => _DebtEditDialog(
+      debt: debt,
+      onRemoveItem: (idx) => _removeDebtLinkedItem(debt, idx),
+      onApply: (name, payment) => _applyDebtPayment(debt, name, payment),
+    ));
+  }
+
+  Future<void> _deleteDebt(Debt debt) async {
+    setState(() => _debts.removeWhere((d) => d.id == debt.id));
+    await _persistDebts();
+  }
+
+  List<Debt> get _filteredDebts {
+    final q = _debtsQuery.trim();
+    if (q.isEmpty) return _debts;
+    return _debts.where((d) => d.name.contains(q)).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _filteredDebts;
+    return Scaffold(
+      backgroundColor: AppColors.ink,
+      appBar: AppBar(
+        backgroundColor: AppColors.ink,
+        foregroundColor: AppColors.ivory,
+        title: const Text('الديون'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(
+            controller: _nameController,
+            style: const TextStyle(color: AppColors.ivory),
+            decoration: _decoration('اسم الزبون'),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _productSearchController,
+            style: const TextStyle(color: AppColors.ivory),
+            onChanged: _onProductSearch,
+            decoration: _decoration('ابحث عن منتج أخذه الزبون لإضافته للدين...'),
+          ),
+          if (_searchResults.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(top: 6),
+              decoration: BoxDecoration(
+                color: AppColors.panel2,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.gold),
+              ),
+              constraints: const BoxConstraints(maxHeight: 200),
+              child: ListView(
+                shrinkWrap: true,
+                children: _searchResults.expand<Widget>((p) {
+                  if (p.variants.isNotEmpty) {
+                    return p.variants.where((v) => v.stock > 0).map((v) => ListTile(
+                          dense: true,
+                          title: Text('${p.name} — ${v.name}',
+                              style: const TextStyle(color: AppColors.ivory, fontSize: 13)),
+                          trailing: Text(fmtPrice(v.price),
+                              style: const TextStyle(color: AppColors.goldBright)),
+                          onTap: () => _addDebtItem(p, v: v),
+                        ));
+                  }
+                  return [
+                    ListTile(
+                      dense: true,
+                      title: Text(p.name,
+                          style: const TextStyle(color: AppColors.ivory, fontSize: 13)),
+                      trailing: Text(fmtPrice(p.price),
+                          style: const TextStyle(color: AppColors.goldBright)),
+                      onTap: () => _addDebtItem(p),
+                    ),
+                  ];
+                }).toList(),
+              ),
+            ),
+          if (_newDebtItems.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Column(
+                children: [
+                  for (var i = 0; i < _newDebtItems.length; i++)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.panel,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                              child: Text(_newDebtItems[i].name,
+                                  style: const TextStyle(color: AppColors.ivory))),
+                          Text(fmtPrice(_newDebtItems[i].price),
+                              style: const TextStyle(color: AppColors.goldBright)),
+                          IconButton(
+                            icon: const Icon(Icons.close, color: AppColors.danger, size: 16),
+                            onPressed: () => _removeDebtItem(i),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _amountController,
+            keyboardType: TextInputType.number,
+            style: const TextStyle(color: AppColors.ivory),
+            decoration: _decoration('السعر النهائي (ل.س)'),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _addDebt,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.goldBright,
+                foregroundColor: const Color(0xFF1B1206),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: const Text('+ إضافة دين'),
+            ),
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _debtsSearchController,
+            style: const TextStyle(color: AppColors.ivory),
+            onChanged: (v) => setState(() => _debtsQuery = v),
+            decoration: _decoration('ابحث باسم الزبون...')
+                .copyWith(prefixIcon: const Icon(Icons.search, color: AppColors.sage)),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _debtsQuery.isEmpty
+                ? '${_debts.length} دينًا مسجّلًا'
+                : '${filtered.length} من ${_debts.length} دينًا مسجّلًا',
+            style: const TextStyle(color: AppColors.sage, fontSize: 12),
+          ),
+          const SizedBox(height: 10),
+          if (filtered.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 30),
+              child: Center(
+                child: Text('لا توجد ديون مسجّلة', style: TextStyle(color: AppColors.sage)),
+              ),
+            )
+          else
+            for (final debt in filtered) _debtCard(debt),
+        ],
+      ),
+    );
+  }
+
+  Widget _debtCard(Debt debt) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.panel,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(debt.name,
+                  style: const TextStyle(
+                      color: AppColors.goldBright,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15)),
+              Text(DateFormat('d MMM y، h:mm a', 'ar').format(debt.date),
+                  style: const TextStyle(color: AppColors.sage, fontSize: 11)),
+            ],
+          ),
+          if (debt.items.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                debt.items.map((i) => '${i.name} (${fmtPrice(i.price)})').join('، '),
+                style: const TextStyle(color: AppColors.sage, fontSize: 12),
+              ),
+            ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(fmtPrice(debt.amount),
+                  style: const TextStyle(
+                      color: AppColors.goldBright,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16)),
+              Row(
+                children: [
+                  _smallBtn('تم السداد', const Color(0xFF9FCB93), () => _payDebt(debt)),
+                  const SizedBox(width: 6),
+                  _smallBtn('تعديل', AppColors.goldBright, () => _openEditDebt(debt)),
+                  const SizedBox(width: 6),
+                  _smallBtn('حذف', AppColors.danger, () => _deleteDebt(debt)),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _smallBtn(String label, Color color, VoidCallback onTap) {
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: color.withOpacity(.4)),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 12)),
+    );
+  }
+
+  InputDecoration _decoration(String hint) => InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: Colors.white38),
+        filled: true,
+        fillColor: AppColors.panel,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide.none,
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      );
+}
+
+/// يطابق debtEditOverlay بالأصل: تعديل الاسم، حذف أغراض مرتبطة، وتسديد
+/// جزئي أو كامل (يُسجَّل كبيع، ويُحذف الدين تلقائيًا إذا وصل الصفر).
+class _DebtEditDialog extends StatefulWidget {
+  final Debt debt;
+  final void Function(int idx) onRemoveItem;
+  final void Function(String name, double? payment) onApply;
+  const _DebtEditDialog({required this.debt, required this.onRemoveItem, required this.onApply});
+
+  @override
+  State<_DebtEditDialog> createState() => _DebtEditDialogState();
+}
+
+class _DebtEditDialogState extends State<_DebtEditDialog> {
+  late final TextEditingController _name;
+  final _paymentController = TextEditingController();
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.debt.name);
+  }
+
+  void _apply() {
+    final trimmedName = _name.text.trim();
+    if (trimmedName.isEmpty) {
+      setState(() => _error = 'يرجى إدخال اسم الزبون.');
+      return;
+    }
+    final raw = _paymentController.text.trim();
+    double? payment;
+    if (raw.isNotEmpty) {
+      payment = double.tryParse(raw);
+      if (payment == null || payment <= 0) {
+        setState(() => _error = 'يرجى إدخال مبلغ مقبوض صحيح.');
+        return;
+      }
+      if (payment > widget.debt.amount) {
+        setState(() => _error = 'المبلغ المقبوض أكبر من المتبقي على الدين.');
+        return;
+      }
+    }
+    widget.onApply(trimmedName, payment);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final debt = widget.debt;
+    return StatefulBuilder(builder: (context, setLocal) {
+      return AlertDialog(
+        backgroundColor: AppColors.panel2,
+        title: const Text('تعديل / تسديد الدين', style: TextStyle(color: AppColors.ivory)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _name,
+                style: const TextStyle(color: AppColors.ivory),
+                decoration: const InputDecoration(
+                  labelText: 'اسم الزبون',
+                  labelStyle: TextStyle(color: AppColors.sage),
+                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text('الأغراض المسجّلة على هذا الدين',
+                  style: TextStyle(color: AppColors.sage, fontSize: 12)),
+              const SizedBox(height: 6),
+              if (debt.items.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Text('لا توجد أغراض مرتبطة — الدين مبلغ فقط.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.sage, fontSize: 12)),
+                )
+              else
+                for (var i = 0; i < debt.items.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                            child: Text(debt.items[i].name,
+                                style: const TextStyle(color: AppColors.ivory, fontSize: 13))),
+                        Text(fmtPrice(debt.items[i].price),
+                            style: const TextStyle(
+                                color: AppColors.goldBright, fontWeight: FontWeight.bold)),
+                        IconButton(
+                          iconSize: 16,
+                          color: AppColors.danger,
+                          icon: const Icon(Icons.close),
+                          tooltip: 'أعاد الزبون هذا الغرض / إزالته من الدين',
+                          onPressed: () {
+                            widget.onRemoveItem(i);
+                            setLocal(() {});
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+              const SizedBox(height: 14),
+              const Text('المبلغ المتبقي حاليًا', style: TextStyle(color: AppColors.sage, fontSize: 12)),
+              const SizedBox(height: 4),
+              Center(
+                child: Text(fmtPrice(debt.amount),
+                    style: const TextStyle(
+                        color: AppColors.goldBright, fontWeight: FontWeight.w800, fontSize: 18)),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _paymentController,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(color: AppColors.ivory),
+                decoration: const InputDecoration(
+                  labelText: 'مبلغ مقبوض من الزبون الآن (سداد جزئي أو كامل)',
+                  labelStyle: TextStyle(color: AppColors.sage, fontSize: 12),
+                  hintText: 'مثال: 5000',
+                  hintStyle: TextStyle(color: Colors.white38),
+                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                ),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(_error!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('إلغاء', style: TextStyle(color: AppColors.sage)),
+          ),
+          ElevatedButton(
+            onPressed: _apply,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.goldBright,
+              foregroundColor: const Color(0xFF1B1206),
+            ),
+            child: const Text('تطبيق'),
+          ),
+        ],
+      );
+    });
+  }
+}

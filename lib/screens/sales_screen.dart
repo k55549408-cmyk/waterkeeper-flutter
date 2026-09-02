@@ -1,0 +1,127 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../models/sale.dart';
+import '../services/local_store_service.dart';
+import '../theme.dart';
+
+class SalesScreen extends StatefulWidget {
+  const SalesScreen({super.key});
+
+  @override
+  State<SalesScreen> createState() => _SalesScreenState();
+}
+
+class _SalesScreenState extends State<SalesScreen> {
+  List<Sale> _sales = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final sales = await LocalStoreService.instance.loadSales();
+    setState(() {
+      _sales = sales;
+      _loading = false;
+    });
+  }
+
+  Future<void> _delete(Sale sale) async {
+    setState(() => _sales.removeWhere((s) => s.id == sale.id));
+    await LocalStoreService.instance.saveSales(_sales);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.ink,
+      appBar: AppBar(
+        backgroundColor: AppColors.ink,
+        foregroundColor: AppColors.ivory,
+        title: const Text('سجل المبيعات'),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _sales.isEmpty
+              ? const Center(
+                  child: Text('لا توجد مبيعات بعد',
+                      style: TextStyle(color: AppColors.sage)),
+                )
+              : ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Text('${_sales.length} فاتورة مسجّلة',
+                        style: const TextStyle(color: AppColors.sage, fontSize: 12)),
+                    const SizedBox(height: 10),
+                    for (final sale in _sales) _saleCard(sale),
+                  ],
+                ),
+    );
+  }
+
+  Widget _saleCard(Sale sale) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.panel,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(sale.customerName ?? 'بدون اسم',
+                  style: const TextStyle(
+                      color: AppColors.goldBright,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15)),
+              Text(DateFormat('d MMM y، h:mm a', 'ar').format(sale.date),
+                  style: const TextStyle(color: AppColors.sage, fontSize: 11)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final item in sale.items)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                      child: Text(item.name,
+                          style: const TextStyle(color: AppColors.ivory, fontSize: 13))),
+                  Text(fmtPrice(item.price),
+                      style: const TextStyle(color: AppColors.sage, fontSize: 13)),
+                ],
+              ),
+            ),
+          const Divider(color: Colors.white24, height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('السعر النهائي', style: TextStyle(color: AppColors.sage)),
+              Text(fmtPrice(sale.total),
+                  style: const TextStyle(
+                      color: AppColors.goldBright,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16)),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => _delete(sale),
+              child: const Text('حذف الفاتورة',
+                  style: TextStyle(color: AppColors.danger, fontSize: 12)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

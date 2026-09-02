@@ -1,0 +1,103 @@
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/product.dart';
+import '../models/sale.dart';
+import '../models/debt.dart';
+
+/// يعادل مفاتيح localStorage في نسخة الـ PWA الأصلية.
+class StorageKeys {
+  static const items = 'waterkeeper_store_items_v1';
+  static const sales = 'waterkeeper_sales_log_v1';
+  static const debts = 'waterkeeper_debts_v1';
+  static const expiryDate = 'waterkeeper_expiry_date_v1';
+  static const deviceRegistered = 'waterkeeper_device_registered_v1';
+  static const renewalCode = 'waterkeeper_renewal_code_v1';
+  static const deviceId = 'waterkeeper_device_id_v1';
+  static const blocked = 'waterkeeper_blocked_v1';
+  static const verified = 'waterkeeper_verified_v1';
+  static const pin = 'waterkeeper_pin_v1';
+  static const username = 'waterkeeper_username_v1';
+  static const biometricEnabled = 'waterkeeper_biometric_enabled_v1';
+}
+
+class LocalStoreService {
+  LocalStoreService._();
+  static final LocalStoreService instance = LocalStoreService._();
+
+  Future<SharedPreferences> get _prefs async =>
+      SharedPreferences.getInstance();
+
+  // ---------- المنتجات ----------
+  Future<List<Product>> loadProducts() async {
+    final prefs = await _prefs;
+    final raw = prefs.getString(StorageKeys.items);
+    if (raw == null) return _defaultProducts();
+    try {
+      final list = jsonDecode(raw) as List;
+      return list.map((e) => Product.fromJson(e)).toList();
+    } catch (_) {
+      return _defaultProducts();
+    }
+  }
+
+  Future<void> saveProducts(List<Product> products) async {
+    final prefs = await _prefs;
+    await prefs.setString(
+      StorageKeys.items,
+      jsonEncode(products.map((p) => p.toJson()).toList()),
+    );
+  }
+
+  List<Product> _defaultProducts() => [];
+
+  // ---------- المبيعات ----------
+  Future<List<Sale>> loadSales() async {
+    final prefs = await _prefs;
+    final raw = prefs.getString(StorageKeys.sales);
+    if (raw == null) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list.map((e) => Sale.fromJson(e)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveSales(List<Sale> sales) async {
+    final prefs = await _prefs;
+    await prefs.setString(
+      StorageKeys.sales,
+      jsonEncode(sales.map((s) => s.toJson()).toList()),
+    );
+  }
+
+  // ---------- الديون ----------
+  Future<List<Debt>> loadDebts() async {
+    final prefs = await _prefs;
+    final raw = prefs.getString(StorageKeys.debts);
+    if (raw == null) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list.map((e) => Debt.fromJson(e)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveDebts(List<Debt> debts) async {
+    final prefs = await _prefs;
+    await prefs.setString(
+      StorageKeys.debts,
+      jsonEncode(debts.map((d) => d.toJson()).toList()),
+    );
+  }
+
+  // ---------- إعدادات عامة (نص/بوليان) ----------
+  Future<String?> getString(String key) async => (await _prefs).getString(key);
+  Future<void> setString(String key, String value) async =>
+      (await _prefs).setString(key, value);
+  Future<bool> getBool(String key, {bool fallback = false}) async =>
+      (await _prefs).getBool(key) ?? fallback;
+  Future<void> setBool(String key, bool value) async =>
+      (await _prefs).setBool(key, value);
+}

@@ -1,0 +1,419 @@
+import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
+import '../models/product.dart';
+import '../services/local_store_service.dart';
+import '../theme.dart';
+import '../widgets/product_card.dart';
+
+enum SortMode { name, priceAsc, priceDesc, mostOrdered }
+
+class ProductsScreen extends StatefulWidget {
+  const ProductsScreen({super.key});
+
+  @override
+  State<ProductsScreen> createState() => _ProductsScreenState();
+}
+
+class _ProductsScreenState extends State<ProductsScreen> {
+  static const categories = ['', 'غذائي', 'تنظيف', 'أدوات تعليمية', 'سناكات'];
+
+  List<Product> _all = [];
+  String _query = '';
+  String _category = '';
+  SortMode _sort = SortMode.name;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final items = await LocalStoreService.instance.loadProducts();
+    setState(() {
+      _all = items;
+      _loading = false;
+    });
+  }
+
+  Future<void> _persist() async {
+    await LocalStoreService.instance.saveProducts(_all);
+  }
+
+  List<Product> get _filtered {
+    var list = _all.where((p) {
+      final q = _query.trim().toLowerCase();
+      final matchesQuery = q.isEmpty || p.name.toLowerCase().contains(q);
+      final matchesCat = _category.isEmpty || (p.category) == _category;
+      return matchesQuery && matchesCat;
+    }).toList();
+
+    switch (_sort) {
+      case SortMode.name:
+        list.sort((a, b) => a.name.compareTo(b.name));
+        break;
+      case SortMode.priceAsc:
+        list.sort((a, b) => a.price.compareTo(b.price));
+        break;
+      case SortMode.priceDesc:
+        list.sort((a, b) => b.price.compareTo(a.price));
+        break;
+      case SortMode.mostOrdered:
+        list.sort((a, b) => b.orderCount.compareTo(a.orderCount));
+        break;
+    }
+    return list;
+  }
+
+  void _openEditor({Product? existing}) {
+    showDialog(
+      context: context,
+      builder: (_) => _ProductEditorDialog(
+        existing: existing,
+        onSave: (p) async {
+          setState(() {
+            final idx = _all.indexWhere((e) => e.id == p.id);
+            if (idx >= 0) {
+              _all[idx] = p;
+            } else {
+              _all.add(p);
+            }
+          });
+          await _persist();
+        },
+      ),
+    );
+  }
+
+  void _delete(Product p) async {
+    setState(() => _all.removeWhere((e) => e.id == p.id));
+    await _persist();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _filtered;
+    return Scaffold(
+      backgroundColor: AppColors.ink,
+      appBar: AppBar(
+        backgroundColor: AppColors.ink,
+        title: const Text('قائمة المنتجات'),
+        foregroundColor: AppColors.ivory,
+      ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: AppColors.goldBright,
+        foregroundColor: const Color(0xFF1B1206),
+        onPressed: () => _openEditor(),
+        child: const Icon(Icons.add),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: TextField(
+                    style: const TextStyle(color: AppColors.ivory),
+                    decoration: InputDecoration(
+                      hintText: 'ابحث عن اسم المنتج…',
+                      hintStyle: const TextStyle(color: Colors.white38),
+                      prefixIcon: const Icon(Icons.search, color: AppColors.sage),
+                      filled: true,
+                      fillColor: AppColors.panel,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                ),
+                SizedBox(
+                  height: 40,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: categories.map((c) {
+                      final active = c == _category;
+                      return Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: ChoiceChip(
+                          label: Text(c.isEmpty ? 'الكل' : c),
+                          selected: active,
+                          onSelected: (_) => setState(() => _category = c),
+                          selectedColor: AppColors.goldBright,
+                          backgroundColor: AppColors.panel,
+                          labelStyle: TextStyle(
+                            color: active ? const Color(0xFF1B1206) : AppColors.sage,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('عرض ${filtered.length} من أصل ${_all.length} منتجًا',
+                          style: const TextStyle(color: AppColors.sage, fontSize: 12)),
+                      DropdownButton<SortMode>(
+                        value: _sort,
+                        dropdownColor: AppColors.panel,
+                        underline: const SizedBox(),
+                        style: const TextStyle(color: AppColors.ivory, fontSize: 12),
+                        items: const [
+                          DropdownMenuItem(value: SortMode.name, child: Text('ترتيب: الاسم')),
+                          DropdownMenuItem(value: SortMode.priceAsc, child: Text('السعر: الأقل')),
+                          DropdownMenuItem(value: SortMode.priceDesc, child: Text('السعر: الأعلى')),
+                          DropdownMenuItem(value: SortMode.mostOrdered, child: Text('الأكثر طلبًا')),
+                        ],
+                        onChanged: (v) => setState(() => _sort = v ?? SortMode.name),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: filtered.isEmpty
+                      ? const Center(
+                          child: Text('لا توجد نتائج',
+                              style: TextStyle(color: AppColors.sage)),
+                        )
+                      : GridView.builder(
+                          padding: const EdgeInsets.all(16),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 14,
+                            crossAxisSpacing: 14,
+                            childAspectRatio: .78,
+                          ),
+                          itemCount: filtered.length,
+                          itemBuilder: (context, i) {
+                            final p = filtered[i];
+                            return ProductCard(
+                              product: p,
+                              onEdit: () => _openEditor(existing: p),
+                              onDelete: () => _delete(p),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _ProductEditorDialog extends StatefulWidget {
+  final Product? existing;
+  final void Function(Product) onSave;
+  const _ProductEditorDialog({this.existing, required this.onSave});
+
+  @override
+  State<_ProductEditorDialog> createState() => _ProductEditorDialogState();
+}
+
+class _ProductEditorDialogState extends State<_ProductEditorDialog> {
+  late final TextEditingController _name;
+  late final TextEditingController _desc;
+  late final TextEditingController _barcode;
+  late String _category;
+  late List<ProductVariant> _variants;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _name = TextEditingController(text: e?.name ?? '');
+    _desc = TextEditingController(text: e?.desc ?? '');
+    _barcode = TextEditingController(text: e?.barcode ?? '');
+    _category = e?.category.isNotEmpty == true ? e!.category : _ProductsScreenState.categories[1];
+    _variants = e != null && e.variants.isNotEmpty
+        ? e.variants.map((v) => ProductVariant(id: v.id, name: v.name, price: v.price, stock: v.stock)).toList()
+        : [ProductVariant(id: const Uuid().v4(), name: '', price: 0, stock: 1)];
+  }
+
+  void _addVariant() {
+    setState(() => _variants.add(ProductVariant(id: const Uuid().v4(), name: '', price: 0, stock: 1)));
+  }
+
+  void _removeVariant(int idx) {
+    if (_variants.length <= 1) return;
+    setState(() => _variants.removeAt(idx));
+  }
+
+  void _save() {
+    final name = _name.text.trim();
+    final validVariants = _variants
+        .where((v) => v.name.trim().isNotEmpty && v.price > 0)
+        .toList();
+    if (name.isEmpty || validVariants.isEmpty) {
+      setState(() => _error = 'يرجى إدخال اسم المنتج ونوع واحد على الأقل بسعر صحيح.');
+      return;
+    }
+    final product = Product(
+      id: widget.existing?.id ?? const Uuid().v4(),
+      name: name,
+      price: validVariants.first.price,
+      desc: _desc.text.trim(),
+      category: _category,
+      stock: validVariants.fold<int>(0, (s, v) => s + v.stock),
+      barcode: _barcode.text.trim().isEmpty ? null : _barcode.text.trim(),
+      orderCount: widget.existing?.orderCount ?? 0,
+      variants: validVariants,
+    );
+    widget.onSave(product);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.panel2,
+      title: Text(widget.existing == null ? 'إضافة منتج' : 'تعديل منتج',
+          style: const TextStyle(color: AppColors.ivory)),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _field('اسم المنتج', _name),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: DropdownButtonFormField<String>(
+                value: _category,
+                dropdownColor: AppColors.panel2,
+                style: const TextStyle(color: AppColors.ivory),
+                decoration: const InputDecoration(
+                  labelText: 'الفئة',
+                  labelStyle: TextStyle(color: AppColors.sage),
+                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                ),
+                items: _ProductsScreenState.categories
+                    .where((c) => c.isNotEmpty)
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) => setState(() => _category = v ?? _category),
+              ),
+            ),
+            _field('الباركود (اختياري)', _barcode, keyboardType: TextInputType.number),
+            _field('الوصف', _desc),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(_error!, style: const TextStyle(color: AppColors.danger, fontSize: 12)),
+              ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text('أنواع المنتج (يجب إضافة نوع واحد على الأقل بسعره الخاص)',
+                  style: const TextStyle(color: AppColors.sage, fontSize: 12)),
+            ),
+            const SizedBox(height: 8),
+            ..._variants.asMap().entries.map((entry) => _variantRow(entry.key, entry.value)),
+            TextButton(
+              onPressed: _addVariant,
+              child: const Text('+ إضافة نوع', style: TextStyle(color: AppColors.goldBright)),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('إلغاء', style: TextStyle(color: AppColors.sage)),
+        ),
+        ElevatedButton(
+          onPressed: _save,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.goldBright,
+            foregroundColor: const Color(0xFF1B1206),
+          ),
+          child: const Text('حفظ المنتج'),
+        ),
+      ],
+    );
+  }
+
+  Widget _variantRow(int idx, ProductVariant v) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: TextFormField(
+              initialValue: v.name,
+              style: const TextStyle(color: AppColors.ivory, fontSize: 13),
+              decoration: const InputDecoration(hintText: 'اسم النوع (مثال: كبير)', hintStyle: TextStyle(fontSize: 12)),
+              onChanged: (val) => _variants[idx] = ProductVariant(id: v.id, name: val, price: v.price, stock: v.stock),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            flex: 2,
+            child: TextFormField(
+              initialValue: v.price == 0 ? '' : v.price.toString(),
+              keyboardType: TextInputType.number,
+              style: const TextStyle(color: AppColors.ivory, fontSize: 13),
+              decoration: const InputDecoration(hintText: 'السعر', hintStyle: TextStyle(fontSize: 12)),
+              onChanged: (val) => _variants[idx] =
+                  ProductVariant(id: v.id, name: v.name, price: double.tryParse(val) ?? 0, stock: v.stock),
+            ),
+          ),
+          const SizedBox(width: 6),
+          IconButton(
+            iconSize: 18,
+            color: AppColors.sage,
+            onPressed: () => setState(() {
+              final nv = v.stock > 0 ? v.stock - 1 : 0;
+              _variants[idx] = ProductVariant(id: v.id, name: v.name, price: v.price, stock: nv);
+            }),
+            icon: const Icon(Icons.remove_circle_outline),
+          ),
+          SizedBox(
+            width: 26,
+            child: Text('${v.stock}',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: v.stock <= 0 ? AppColors.danger : AppColors.ivory, fontSize: 13)),
+          ),
+          IconButton(
+            iconSize: 18,
+            color: AppColors.sage,
+            onPressed: () => setState(() {
+              _variants[idx] = ProductVariant(id: v.id, name: v.name, price: v.price, stock: v.stock + 1);
+            }),
+            icon: const Icon(Icons.add_circle_outline),
+          ),
+          IconButton(
+            iconSize: 18,
+            color: AppColors.danger,
+            onPressed: () => _removeVariant(idx),
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _field(String label, TextEditingController c,
+      {TextInputType? keyboardType}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: c,
+        keyboardType: keyboardType,
+        style: const TextStyle(color: AppColors.ivory),
+        decoration: InputDecoration(
+          labelText: label,
+          labelStyle: const TextStyle(color: AppColors.sage),
+          enabledBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: Colors.white24)),
+        ),
+      ),
+    );
+  }
+}

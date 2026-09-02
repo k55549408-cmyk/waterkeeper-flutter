@@ -5,12 +5,6 @@ workflows:
     environment:
       flutter: stable
     scripts:
-      - name: Extract project
-        script: |
-          unzip -o waterkeeper_flutter_updated.zip -d temp
-          shopt -s dotglob
-          mv temp/*/* .
-          rm -rf temp
       - name: Generate missing platform folders (android)
         script: |
           if [ ! -d "android" ]; then

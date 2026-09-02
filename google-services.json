@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "319133476725",
+    "project_id": "baytalkair",
+    "storage_bucket": "baytalkair.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:319133476725:android:42ea640dd630ef8e49953c",
+        "android_client_info": {
+          "package_name": "com.waterkeeper.waterkeeper_flutter"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "319133476725-pdo4catj1tabgtvpplqr2ghir3jn7pf7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA8asQt58JBzG7qrUWuWoHtZaficforyjU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "319133476725-pdo4catj1tabgtvpplqr2ghir3jn7pf7.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
