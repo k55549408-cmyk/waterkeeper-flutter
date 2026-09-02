@@ -10,8 +10,8 @@ workflows:
           if [ ! -d "android" ]; then
             flutter create . --platforms=android --org com.waterkeeper --project-name waterkeeper_flutter
           fi
-          sed -i "s/compileSdk = flutter.compileSdkVersion/compileSdk = 36/" android/app/build.gradle.kts
-          sed -i "s/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/" android/app/build.gradle
+          sed -i '' "s/compileSdk = flutter.compileSdkVersion/compileSdk = 36/" android/app/build.gradle.kts
+          sed -i '' "s/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/" android/app/build.gradle
       - name: Place Firebase config
         script: |
           if [ -f "google-services.json" ]; then
