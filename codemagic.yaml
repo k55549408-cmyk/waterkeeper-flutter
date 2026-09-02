@@ -1,0 +1,31 @@
+workflows:
+  android-build:
+    name: Waterkeeper Android Build
+    max_build_duration: 30
+    environment:
+      flutter: stable
+    scripts:
+      - name: Extract project
+        script: |
+          unzip -o waterkeeper_flutter_updated.zip -d temp
+          shopt -s dotglob
+          mv temp/*/* .
+          rm -rf temp
+      - name: Generate missing platform folders (android)
+        script: |
+          if [ ! -d "android" ]; then
+            flutter create . --platforms=android --org com.waterkeeper --project-name waterkeeper_flutter
+          fi
+      - name: Place Firebase config
+        script: |
+          if [ -f "google-services.json" ]; then
+            cp google-services.json android/app/google-services.json
+          fi
+      - name: Get Flutter packages
+        script: |
+          flutter pub get
+      - name: Build APK
+        script: |
+          flutter build apk --release
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
