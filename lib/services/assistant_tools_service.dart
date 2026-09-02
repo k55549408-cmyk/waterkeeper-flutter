@@ -400,9 +400,9 @@ class AssistantToolsService {
             final sales = await LocalStoreService.instance.loadSales();
             final q = (args['query'] ?? '').toString().trim().toLowerCase();
             final limit = num.tryParse(args['limit']?.toString() ?? '')?.toInt() ?? 10;
-            final results = sales
-                .where((s) => q.isEmpty || s.customerName.toLowerCase().contains(q))
-                .take(limit.clamp(1, 50))
+            final results = sales                                                                                                                                                                                                                                                                      
+              .where((s) => q.isEmpty || (s.customerName ?? '').toLowerCase().contains(q))  
+              .take(limit.clamp(1, 50))
                 .map((s) => {'customerName': s.customerName, 'total': s.total, 'date': s.date.toIso8601String()})
                 .toList();
             return {'ok': true, 'count': results.length, 'sales': results};
