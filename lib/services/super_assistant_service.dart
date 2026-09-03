@@ -5,12 +5,26 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'assistant_tools_service.dart';
 import 'subscription_service.dart';
 
+/// يطابق منطق CHAT_AI_WORKER_URL بالأصل: كل الاتصال بالذكاء الاصطناعي يمرّ
+/// عبر Worker وسيط — المفتاح الحقيقي (Groq) يضل مخبّى سيرفر-سايد بالكامل.
+/// حلقة استدعاء الأدوات (tool_calls) مربوطة فعليًا عبر [AssistantToolsService]
+/// — عدا أدوات سلة "الزبون" الحيّة (add_to_cart, checkout_paid...) التي
+/// تحتاج حالة واجهة مباشرة ولم تُربط بعد.
 class SuperAssistantService {
   SuperAssistantService._();
   static final SuperAssistantService instance = SuperAssistantService._();
 
   static const workerUrl = 'https://polished-tooth-7844.k55549408.workers.dev';
   static const dailyLimit = 10;
+
+  // ---------- تخزين مؤقت محلي لحصة اليوم ----------
+  // بدل ما نقرا Firestore بكل مرة يفتح فيها المستخدم دليل الاستخدام أو يبعت
+  // سؤال، منقرا مرة وحدة بس أول استخدام باليوم، وبعدها منعتمد على العدّاد
+  // المحلي (ومنزامن الكتابة بالخلفية بـ FieldValue.increment بدون قراءة).
+  // هيك بننزل قراءات "assistant_ai_usage" من ~10-13 قراءة/يوم لكل جهاز نشط
+  // إلى قراءة وحدة تقريبًا، بدون ما نأثر على صحة سقف الـ 10 أسئلة.
+  String? _cachedDay;
+  int? _cachedUsed;
 
   Future<bool> checkConnectivity() async {
     try {
@@ -19,6 +33,7 @@ class SuperAssistantService {
           .timeout(const Duration(seconds: 5));
       return resp.statusCode < 500;
     } catch (_) {
+      // بعض الـWorkers ما بتقبل HEAD — أي رد (حتى خطأ 4xx) يعني الرابط حيّ.
       try {
         final resp = await http
             .post(Uri.parse(workerUrl),
@@ -34,41 +49,62 @@ class SuperAssistantService {
 
   String _todayKey() => DateTime.now().toUtc().toIso8601String().substring(0, 10);
 
-  Future<({int remaining, int limit})?> remainingQuota() async {
+  /// يرجع عدد الأسئلة المستهلكة اليوم — من الكاش المحلي لو متوفر ومطابق
+  /// لليوم الحالي، وإلا بقراءة واحدة من Firestore (أول استخدام باليوم فقط).
+  Future<int?> _getUsedCount(String deviceId, String today) async {
+    if (_cachedDay == today && _cachedUsed != null) return _cachedUsed;
     try {
-      final deviceId = await SubscriptionService.instance.getDeviceId();
-      final docId = '${_todayKey()}_$deviceId';
+      final docId = '${today}_$deviceId';
       final snap = await FirebaseFirestore.instance
           .collection('assistant_ai_usage')
           .doc(docId)
           .get();
       final used = snap.exists ? (snap.data()?['count'] ?? 0) as int : 0;
-      final remaining = (dailyLimit - used).clamp(0, dailyLimit);
-      return (remaining: remaining, limit: dailyLimit);
+      _cachedDay = today;
+      _cachedUsed = used;
+      return used;
     } catch (_) {
       return null;
     }
   }
 
+  /// يرجع (remaining, limit) أو null لو تعذّر التأكد (بدون إنترنت مثلًا) —
+  /// fail-open زي الأصل تمامًا: ما نعطّل الاستخدام لمجرد فشل الفحص.
+  Future<({int remaining, int limit})?> remainingQuota() async {
+    final deviceId = await SubscriptionService.instance.getDeviceId();
+    final used = await _getUsedCount(deviceId, _todayKey());
+    if (used == null) return null;
+    final remaining = (dailyLimit - used).clamp(0, dailyLimit);
+    return (remaining: remaining, limit: dailyLimit);
+  }
+
   Future<bool> _checkAndIncrementQuota() async {
     try {
       final deviceId = await SubscriptionService.instance.getDeviceId();
-      final docId = '${_todayKey()}_$deviceId';
-      final ref = FirebaseFirestore.instance.collection('assistant_ai_usage').doc(docId);
-      final snap = await ref.get();
-      if (!snap.exists) {
-        await ref.set({'count': 1});
-        return true;
-      }
-      final current = (snap.data()?['count'] ?? 0) as int;
-      if (current >= dailyLimit) return false;
-      await ref.set({'count': current + 1});
+      final today = _todayKey();
+      final used = await _getUsedCount(deviceId, today);
+      if (used == null) return true; // تعذّر التأكد: fail-open
+      if (used >= dailyLimit) return false;
+
+      // تحديث الكاش المحلي فورًا (بدون قراءة لاحقة)، والكتابة الفعلية
+      // بالخلفية عبر increment ذرّي — ما بيحتاج قراءة قبلها.
+      _cachedDay = today;
+      _cachedUsed = used + 1;
+      final docId = '${today}_$deviceId';
+      unawaited(FirebaseFirestore.instance
+          .collection('assistant_ai_usage')
+          .doc(docId)
+          .set({'count': FieldValue.increment(1)}, SetOptions(merge: true))
+          .catchError((_) {}));
       return true;
     } catch (_) {
-      return true;
+      return true; // fail-open
     }
   }
 
+  /// يرسل السؤال + سياق المحادثة السابق، وينفّذ أي أدوات يطلبها الموديل
+  /// فعليًا على بيانات المتجر (نفس حلقة chatAskAI بالأصل)، ويرجع الرد
+  /// النصي النهائي أو null لو تعذّر.
   Future<String?> ask(String question, List<Map<String, String>> history) async {
     final withinQuota = await _checkAndIncrementQuota();
     if (!withinQuota) return null;
