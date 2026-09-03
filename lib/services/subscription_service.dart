@@ -4,21 +4,48 @@ import 'package:http/http.dart' as http;
 import 'local_store_service.dart';
 import 'firestore_service.dart';
 import '../models/device.dart';
+import '../app_version.dart';
 
+/// يعادل منطق التفعيل/الاشتراك (renewal code + expiry + تسجيل الجهاز) من نسخة الـ PWA.
 class SubscriptionService {
   SubscriptionService._();
   static final SubscriptionService instance = SubscriptionService._();
 
-  static const _defaultRenewalCode = 'P0F36';
-  static const _defaultExpiry = '2000-01-01';
-  static const _remoteConfigUrl =
-      'https://gist.githubusercontent.com/k55549408-cmyk/28f2130fc6a580e2de29a36367c62fab/raw/renewal-config.json';
+  static const _defaultRenewalCode = 'المتجر-الافتراضي-2026';
+  static const _defaultExpiry = '2000-01-01'; // تاريخ ماضٍ ثابت يجبر التفعيل الفعلي
+
+  // رابط إعدادات التجديد (رابط gist) مموّه بـ XOR بدل ما يكون نص صريح
+  // بالكود — هيك ما بيظهر مباشرة بأدوات فحص السترينغز (strings/grep) على
+  // ملف الـ APK بعد فك التجميع. هاد مو تشفير حقيقي (المفتاح موجود جنبه
+  // بنفس الملف)، بس بيمنع أبسط طريقة لاستخراج الرابط، وبيمنع محرّكات
+  // البحث/الفهرسة (زي GitHub code search) من التقاط الرابط لو تسرّب الكود.
+  static const List<int> _cfgKey = [
+    90, 145, 60, 231, 24, 180, 109, 242, 10, 119, 195, 41, 142, 65, 214, 95,
+  ];
+  static const List<int> _cfgCipher = [
+    50, 229, 72, 151, 107, 142, 66, 221, 109, 30, 176, 93, 160, 38, 191, 43,
+    50, 228, 94, 146, 107, 209, 31, 145, 101, 25, 183, 76, 224, 53, 248, 60,
+    53, 252, 19, 140, 45, 129, 88, 198, 51, 67, 243, 17, 163, 34, 187, 38,
+    49, 190, 14, 223, 126, 134, 92, 193, 58, 17, 160, 31, 239, 116, 238, 111,
+    63, 163, 88, 130, 42, 141, 12, 193, 60, 68, 245, 30, 237, 119, 228, 57,
+    59, 243, 19, 149, 121, 195, 66, 128, 111, 25, 166, 94, 239, 45, 251, 60,
+    53, 255, 90, 142, 127, 154, 7, 129, 101, 25,
+  ];
+
+  static String get _remoteConfigUrl {
+    final bytes = List<int>.generate(
+      _cfgCipher.length,
+      (i) => _cfgCipher[i] ^ _cfgKey[i % _cfgKey.length],
+    );
+    return utf8.decode(bytes);
+  }
 
   static const _maxAttempts = 5;
   static const _lockoutStepsSeconds = [30, 60, 120, 300, 600, 900];
 
   final _local = LocalStoreService.instance;
 
+  // ---------- معرّف الجهاز ----------
   Future<String> getDeviceId() async {
     var id = await _local.getString(StorageKeys.deviceId);
     if (id == null || id.isEmpty) {
@@ -30,6 +57,7 @@ class SubscriptionService {
     return id;
   }
 
+  // ---------- تاريخ الانتهاء ----------
   Future<bool> hasStoredExpiry() async {
     final saved = await _local.getString(StorageKeys.expiryDate);
     return saved != null && saved.isNotEmpty;
@@ -64,10 +92,13 @@ class SubscriptionService {
         await FirestoreService.instance
             .registerOrUpdateDevice(deviceId, activeUntil: iso);
       } else {
+        // إصلاح مطابق للـ PWA: "غير موجود" من الكاش المحلي لا يُعتبر دليلًا
+        // كافيًا — نتجاهل هذه الكتابة ونتركها لمحاولة لاحقة بدل المخاطرة
+        // بإنشاء مستند مكرر لعميل مسجَّل فعليًا على السيرفر.
         if (doc.metadata.isFromCache) return;
         final alreadyRegistered =
             await _local.getBool(StorageKeys.deviceRegistered);
-        if (alreadyRegistered) return;
+        if (alreadyRegistered) return; // حُذف عمدًا من الأدمن، لا نعيد إنشاءه
         await FirestoreService.instance.registerOrUpdateDevice(
           deviceId,
           activeUntil: iso,
@@ -75,18 +106,26 @@ class SubscriptionService {
         );
       }
       await _local.setBool(StorageKeys.deviceRegistered, true);
-    } catch (_) {}
+    } catch (_) {
+      // بدون إنترنت أو تعذر الوصول: التفعيل المحلي يبقى شغالًا، وتُعاد المزامنة لاحقًا
+    }
   }
 
+  /// يسجّل الجهاز أو يزامن حالته من Firestore عند بدء التطبيق.
+  /// يعيد true إذا تأكد أن الأدمن حذف هذا الجهاز حذفًا نهائيًا صريحًا
+  /// (deleted:true) — عندها يكون التخزين المحلي قد أُعيد تصفيره بالكامل
+  /// (باستثناء هوية الجهاز) والمتصل عليه إعادة تشغيل تسلسل الإقلاع من الصفر.
   Future<bool> syncDeviceStatusFromFirebase() async {
     try {
       final deviceId = await getDeviceId();
       final doc = await FirestoreService.instance.fetchDeviceDoc(deviceId);
       if (!doc.exists) {
+        // نفس حذر الـ PWA: رد "غير موجود" من الكاش المحلي لا يُعامَل كتأكيد
+        // — نتجاهله ونعتمد على آخر قيمة محلية موثوقة لحين تأكيد حقيقي من السيرفر.
         if (doc.metadata.isFromCache) return false;
         final alreadyRegistered =
             await _local.getBool(StorageKeys.deviceRegistered);
-        if (alreadyRegistered) return false;
+        if (alreadyRegistered) return false; // نعتمد على آخر حالة محفوظة محليًا
         final name = await _local.getString(StorageKeys.username) ?? '';
         await FirestoreService.instance.registerOrUpdateDevice(
           deviceId,
@@ -94,6 +133,15 @@ class SubscriptionService {
           name: name,
         );
         await _local.setBool(StorageKeys.deviceRegistered, true);
+        // نطابق محليًا نفس القيم الافتراضية يلي كتبناها للتو على السيرفر
+        // (verified: false, blocked: false) — قبل هالسطرين كان المفتاح
+        // المحلي waterkeeper_verified_v1 يضل غير موجود إطلاقًا لجهاز جديد،
+        // وبما إن isVerified() كانت ترجع "true" افتراضيًا لو المفتاح مش
+        // موجود، كانت شارة التوثيق تظهر بمجرد ما العميل يفعّل الاشتراك
+        // بكود التجديد — بدون أي إجراء فعلي من لوحة تحكم المطوّر. هلق صار
+        // التوثيق يعتمد حصرًا على "استعادة التوثيق" من لوحتك، متل ما لازم.
+        await _local.setBool(StorageKeys.blocked, false);
+        await _local.setBool(StorageKeys.verified, false);
         return false;
       }
       if (!doc.metadata.isFromCache) {
@@ -101,6 +149,7 @@ class SubscriptionService {
       }
       final status = DeviceStatus.fromMap(doc.id, doc.data()!);
       if (status.deleted) {
+        // تأكيد صريح من لوحة الأدمن — نصفّر كل شيء محليًا فيما عدا هوية الجهاز.
         await _local.resetKeepingDeviceIdentity();
         return true;
       }
@@ -111,10 +160,12 @@ class SubscriptionService {
       await _local.setBool(StorageKeys.verified, status.verified);
       return false;
     } catch (_) {
+      // لا اتصال؛ نعتمد على القيم المحلية المخزنة سابقًا
       return false;
     }
   }
 
+  // ---------- رمز التجديد ----------
   Future<String> getRenewalCode() async {
     return await _local.getString(StorageKeys.renewalCode) ?? _defaultRenewalCode;
   }
@@ -126,13 +177,44 @@ class SubscriptionService {
           .timeout(const Duration(seconds: 6));
       if (res.statusCode != 200) return;
       final data = jsonDecode(res.body);
-      final code = data is Map ? data['renewal_code'] : null;
+      if (data is! Map) return;
+      final code = data['renewal_code'];
       if (code is String && code.trim().isNotEmpty) {
         await _local.setString(StorageKeys.renewalCode, code.trim());
       }
-    } catch (_) {}
+      // ---------- فرض التحديث ----------
+      // نفس رابط الإعدادات البعيدة (gist) يحمل كمان "أقل رقم بناء مسموح"
+      // ورابط تحميل النسخة الجديدة — بدون أي قراءة إضافية من Firestore.
+      final minBuild = data['min_build'];
+      if (minBuild is int) {
+        await _setInt(_minBuildKey, minBuild);
+      } else if (minBuild is String) {
+        final parsed = int.tryParse(minBuild);
+        if (parsed != null) await _setInt(_minBuildKey, parsed);
+      }
+      final downloadUrl = data['download_url'];
+      if (downloadUrl is String && downloadUrl.trim().isNotEmpty) {
+        await _local.setString(_updateUrlKey, downloadUrl.trim());
+      }
+    } catch (_) {
+      // بدون إنترنت: يبقى يعتمد على آخر كود/رقم بناء محفوظ محليًا
+    }
   }
 
+  static const _minBuildKey = 'waterkeeper_min_build_v1';
+  static const _updateUrlKey = 'waterkeeper_update_url_v1';
+
+  /// true فقط إذا وصلنا سابقًا (من الإعدادات البعيدة) رقم بناء أعلى من
+  /// النسخة المثبَّتة حاليًا فعليًا. جهاز لم يتصل بالإنترنت أبدًا يبقى
+  /// يعمل بشكل طبيعي (fail-open) لحد ما يتأكد الفحص فعليًا من السيرفر.
+  Future<bool> isUpdateRequired() async {
+    final minBuild = await _getInt(_minBuildKey);
+    return minBuild > kAppBuildNumber;
+  }
+
+  Future<String?> getUpdateDownloadUrl() => _local.getString(_updateUrlKey);
+
+  // ---------- محاولات وقفل مؤقت لرمز التجديد ----------
   Future<int> _getInt(String key) async =>
       int.tryParse(await _local.getString(key) ?? '0') ?? 0;
   Future<void> _setInt(String key, int v) async =>
@@ -154,6 +236,7 @@ class SubscriptionService {
     return DateTime.now().millisecondsSinceEpoch < until;
   }
 
+  /// يعيد: null إذا نجح التجديد، أو رسالة الخطأ، أو مدة القفل بالثواني عبر lockoutSeconds.
   Future<RenewalResult> tryRenewal(String input) async {
     if (await isRenewalLockedOut()) {
       final until = await getRenewalLockoutUntil();
@@ -185,14 +268,17 @@ class SubscriptionService {
 
   Future<bool> isBlocked() => _local.getBool(StorageKeys.blocked);
   Future<bool> isVerified() async =>
-      await _local.getBool(StorageKeys.verified, fallback: true);
+      await _local.getBool(StorageKeys.verified, fallback: false);
 
+  /// شارة التوثيق الذهبية تظهر فقط إذا الاشتراك ساري وغير ملغى التوثيق يدويًا.
   Future<bool> shouldShowVerifiedBadge() async {
     final expired = await isExpired();
     final verified = await isVerified();
     return !expired && verified;
   }
 
+  /// فحص حيّ (من السيرفر مباشرة) لحالة إيقاف الشكاوى — يُستخدم عند فتح
+  /// نافذة الإبلاغ عن مشكلة. يعيد null لو تعذّر الوصول (بلا إنترنت).
   Future<bool?> checkIssuesBlockedFresh() async {
     try {
       final deviceId = await getDeviceId();
