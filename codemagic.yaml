@@ -21,14 +21,20 @@ workflows:
           storeFile=$CM_KEYSTORE_PATH
           EOF
 
-          GRADLE_FILE="android/app/build.gradle.kts"
-          if [ -f "$GRADLE_FILE" ] && ! grep -q "keystoreProperties" "$GRADLE_FILE"; then
-            # يقرا key.properties بأول الملف (perl بدل sed عشان يشتغل صح على macOS و Linux مع بعض)
-            perl -0777 -pi -e 's/^/import java.util.Properties\nimport java.io.FileInputStream\n\nval keystoreProperties = Properties()\nval keystorePropertiesFile = rootProject.file("key.properties")\nif (keystorePropertiesFile.exists()) {\n    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n}\n\n/' "$GRADLE_FILE"
-            # يضيف signingConfigs جوا android { } (أول سطر بعد "android {")
-            perl -0777 -pi -e 's/^android \{/android {\n    signingConfigs {\n        create("release") {\n            keyAlias = keystoreProperties["keyAlias"] as String?\n            keyPassword = keystoreProperties["keyPassword"] as String?\n            storeFile = keystoreProperties["storeFile"]?.let { file(it) }\n            storePassword = keystoreProperties["storePassword"] as String?\n        }\n    }/m' "$GRADLE_FILE"
-            # يخلي الـ release buildType يستخدم مفتاحنا بدل مفتاح الـ debug
-            perl -pi -e 's/signingConfig = signingConfigs\.getByName\("debug"\)/signingConfig = signingConfigs.getByName("release")/g' "$GRADLE_FILE"
+          # ---- حالة Kotlin DSL (build.gradle.kts) ----
+          GRADLE_FILE_KTS="android/app/build.gradle.kts"
+          if [ -f "$GRADLE_FILE_KTS" ] && ! grep -q "keystoreProperties" "$GRADLE_FILE_KTS"; then
+            perl -0777 -pi -e 's/^/import java.util.Properties\nimport java.io.FileInputStream\n\nval keystoreProperties = Properties()\nval keystorePropertiesFile = rootProject.file("key.properties")\nif (keystorePropertiesFile.exists()) {\n    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n}\n\n/' "$GRADLE_FILE_KTS"
+            perl -0777 -pi -e 's/^android \{/android {\n    signingConfigs {\n        create("release") {\n            keyAlias = keystoreProperties["keyAlias"] as String?\n            keyPassword = keystoreProperties["keyPassword"] as String?\n            storeFile = keystoreProperties["storeFile"]?.let { file(it) }\n            storePassword = keystoreProperties["storePassword"] as String?\n        }\n    }/m' "$GRADLE_FILE_KTS"
+            perl -pi -e 's/signingConfig = signingConfigs\.getByName\("debug"\)/signingConfig = signingConfigs.getByName("release")/g' "$GRADLE_FILE_KTS"
+          fi
+
+          # ---- حالة Groovy DSL (build.gradle) - احتياطًا إذا نسخة Flutter لسا بتنشئ Groovy ----
+          GRADLE_FILE_GROOVY="android/app/build.gradle"
+          if [ -f "$GRADLE_FILE_GROOVY" ] && ! grep -q "keystoreProperties" "$GRADLE_FILE_GROOVY"; then
+            perl -0777 -pi -e 's/^/def keystoreProperties = new Properties()\ndef keystorePropertiesFile = rootProject.file("key.properties")\nif (keystorePropertiesFile.exists()) {\n    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n}\n\n/' "$GRADLE_FILE_GROOVY"
+            perl -0777 -pi -e 's/^android \{/android {\n    signingConfigs {\n        release {\n            keyAlias keystoreProperties["keyAlias"]\n            keyPassword keystoreProperties["keyPassword"]\n            storeFile keystoreProperties["storeFile"] ? file(keystoreProperties["storeFile"]) : null\n            storePassword keystoreProperties["storePassword"]\n        }\n    }/m' "$GRADLE_FILE_GROOVY"
+            perl -pi -e 's/signingConfig\s+signingConfigs\.debug/signingConfig signingConfigs.release/g' "$GRADLE_FILE_GROOVY"
           fi
       - name: Place Firebase config
         script: |
