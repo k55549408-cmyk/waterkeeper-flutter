@@ -12,6 +12,7 @@ import 'screens/lock_screen.dart';
 import 'screens/expiry_screen.dart';
 import 'screens/internet_check_screen.dart';
 import 'screens/blocked_screen.dart';
+import 'screens/update_required_screen.dart';
 import 'services/realtime_status_service.dart';
 // import 'firebase_options.dart'; // فعّلها بعد ما تشغّل: flutterfire configure
 
@@ -63,6 +64,7 @@ class WaterkeeperApp extends StatelessWidget {
 enum _Stage {
   loading,
   locked,
+  updateRequired,
   needsName,
   internetCheck,
   activation,
@@ -88,6 +90,19 @@ class _StartupGateState extends State<_StartupGate> {
   }
 
   Future<void> _onUnlocked() async {
+    // فحص التحديث الإجباري: نحاول نجيب أحدث "أقل رقم بناء مسموح" من
+    // الإعدادات البعيدة (بدون أي كلفة Firestore)، وبعدين نقارن بالكاش
+    // المحلي بغض النظر عن نجاح الاتصال — جهاز بلا إنترنت يعتمد على آخر
+    // قيمة مؤكدة وصلت سابقًا (fail-open لجهاز لسا ما تأكد إطلاقًا).
+    try {
+      await SubscriptionService.instance
+          .syncRenewalCodeFromRemote()
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {}
+    if (await SubscriptionService.instance.isUpdateRequired()) {
+      setState(() => _stage = _Stage.updateRequired);
+      return;
+    }
     final hasName = ((await LocalStoreService.instance
                 .getString(StorageKeys.username)) ??
             '')
@@ -171,6 +186,8 @@ class _StartupGateState extends State<_StartupGate> {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       case _Stage.locked:
         return LockScreen(onUnlocked: _onUnlocked);
+      case _Stage.updateRequired:
+        return const UpdateRequiredScreen();
       case _Stage.needsName:
         return NameScreen(onSaved: _onNameSaved);
       case _Stage.internetCheck:
