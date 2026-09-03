@@ -10,6 +10,59 @@ workflows:
           if [ ! -d "android" ]; then
             flutter create . --platforms=android --org com.waterkeeper --project-name waterkeeper_flutter
           fi
+      - name: Enable biometric support (FlutterFragmentActivity + permission)
+        script: |
+          python3 << 'PYEOF'
+          import glob, os
+
+          # local_auth requires the Activity to be a FragmentActivity, otherwise
+          # authenticate() throws silently (and the app's own try/catch hides it).
+          for path in glob.glob("android/app/src/main/**/MainActivity.kt", recursive=True):
+              with open(path) as f:
+                  content = f.read()
+              new_content = content.replace(
+                  "import io.flutter.embedding.android.FlutterActivity",
+                  "import io.flutter.embedding.android.FlutterFragmentActivity",
+              ).replace(
+                  "FlutterActivity()",
+                  "FlutterFragmentActivity()",
+              )
+              if new_content != content:
+                  with open(path, "w") as f:
+                      f.write(new_content)
+                  print("Patched:", path)
+
+          for path in glob.glob("android/app/src/main/**/MainActivity.java", recursive=True):
+              with open(path) as f:
+                  content = f.read()
+              new_content = content.replace(
+                  "io.flutter.embedding.android.FlutterActivity",
+                  "io.flutter.embedding.android.FlutterFragmentActivity",
+              ).replace(
+                  "extends FlutterActivity",
+                  "extends FlutterFragmentActivity",
+              )
+              if new_content != content:
+                  with open(path, "w") as f:
+                      f.write(new_content)
+                  print("Patched:", path)
+
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest_path):
+              with open(manifest_path) as f:
+                  content = f.read()
+              if "USE_BIOMETRIC" not in content:
+                  marker = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+                  if marker in content:
+                      new_content = content.replace(
+                          marker,
+                          marker + '\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>',
+                          1,
+                      )
+                      with open(manifest_path, "w") as f:
+                          f.write(new_content)
+                      print("Patched:", manifest_path)
+          PYEOF
       - name: Place Firebase config
         script: |
           if [ -f "google-services.json" ]; then
@@ -92,10 +145,6 @@ workflows:
           pub_cache = os.environ.get("PUB_CACHE") or os.path.expanduser("~/.pub-cache")
           print("Resolved PUB_CACHE:", pub_cache)
 
-          # Regex matches BOTH forms:
-          #   compileSdk flutter.compileSdkVersion   /  compileSdk = flutter.compileSdkVersion
-          #   compileSdk 34                          /  compileSdk = 34
-          #   compileSdkVersion 34                   /  compileSdkVersion = 34
           pattern = re.compile(
               r"(compileSdk(?:Version)?)(\s*=?\s*)(flutter\.compileSdkVersion|\d+)"
           )
@@ -107,8 +156,7 @@ workflows:
               def repl(m):
                   keyword, sep, value = m.group(1), m.group(2), m.group(3)
                   if value.isdigit() and int(value) >= 36:
-                      return m.group(0)  # already high enough, leave as-is
-                  # keep original spacing style (with or without '=')
+                      return m.group(0)
                   new_sep = " = " if "=" in sep else " "
                   return "{}{}36".format(keyword, new_sep)
 
@@ -128,26 +176,15 @@ workflows:
           ]
           patched = 0
           matched_files = 0
-          file_picker_paths = []
           for pattern_glob in patterns:
               found = glob.glob(pattern_glob)
               matched_files += len(found)
               for path in found:
-                  if "file_picker" in path:
-                      file_picker_paths.append(path)
                   if bump_compilesdk(path):
                       patched += 1
 
           print("Total plugin build files scanned:", matched_files)
           print("Total plugin files patched:", patched)
-
-          print("--- file_picker file(s) found ---")
-          for p in file_picker_paths:
-              print(p)
-              with open(p) as f:
-                  print(f.read())
-          if not file_picker_paths:
-              print("No file_picker build.gradle(.kts) found under", pub_cache)
           PYEOF
       - name: Generate app launcher icon (matches the PWA icon)
         script: |
