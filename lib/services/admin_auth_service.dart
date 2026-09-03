@@ -19,6 +19,12 @@ class AdminAuthService {
   static const _lockoutUntilKey = 'waterkeeper_admin_lockout_until_v1';
   static const _lockoutRoundKey = 'waterkeeper_admin_lockout_round_v1';
 
+  // الهاش المُتحقَّق منه بالجلسة الحالية فقط — بالذاكرة، غير محفوظ على القرص
+  // إطلاقًا (يُصفَّر تلقائيًا عند إغلاق التطبيق). لازم يُرفق مع أي إجراء
+  // إداري فعلي (حظر/توثيق/حذف...) لأن قواعد Firestore تتطلبه حرفيًا.
+  String? _verifiedHash;
+  String? get verifiedHash => _verifiedHash;
+
   Future<int> _getInt(String key) async =>
       int.tryParse(await _local.getString(key) ?? '0') ?? 0;
   Future<void> _setInt(String key, int v) => _local.setString(key, v.toString());
@@ -52,6 +58,7 @@ class AdminAuthService {
     }
 
     if (ok) {
+      _verifiedHash = hash;
       await _setInt(_attemptsKey, 0);
       await _setInt(_lockoutRoundKey, 0);
       return true;
