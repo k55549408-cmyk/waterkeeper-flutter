@@ -3,8 +3,8 @@ import 'package:local_auth/local_auth.dart';
 import '../services/pin_service.dart';
 import '../services/chat_mode_service.dart';
 import '../theme.dart';
+import '../app_version.dart';
 import 'daily_summary_dialog.dart';
-import '../services/super_assistant_service.dart';
 
 /// يطابق appGuideOverlay بالأصل: نافذة فيها 3 تبويبات (دليل / المساعد /
 /// البصمة)، تُفتح من زر عائم بالشاشة الرئيسية.
@@ -93,26 +93,36 @@ class _GuideTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: _sections
-          .map((s) => Theme(
-                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-                child: ExpansionTile(
-                  title: Text(s.$1,
-                      style: const TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
-                  iconColor: AppColors.goldBright,
-                  collapsedIconColor: AppColors.sage,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                      child: Text(s.$2, style: const TextStyle(color: AppColors.sage, fontSize: 13)),
-                    ),
-                  ],
-                ),
-              ))
+      children: [
+        ..._sections.map((s) => Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                title: Text(s.$1,
+                    style: const TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
+                iconColor: AppColors.goldBright,
+                collapsedIconColor: AppColors.sage,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                    child: Text(s.$2, style: const TextStyle(color: AppColors.sage, fontSize: 13)),
+                  ),
+                ],
+              ),
+            )),
+        const SizedBox(height: 16),
+        Center(
+          child: Text(
+            'الإصدار $kAppVersionName ($kAppBuildNumber)',
+            style: const TextStyle(color: AppColors.sage, fontSize: 11),
+          ),
+        ),
+      ],
           .toList(),
     );
   }
 }
+
+import '../services/super_assistant_service.dart';
 
 // ---------------- تبويب المساعد (عادي / فائق) ----------------
 class _ChatMessage {
