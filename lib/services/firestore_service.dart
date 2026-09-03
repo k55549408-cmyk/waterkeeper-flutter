@@ -17,6 +17,22 @@ class FirestoreService {
     return DeviceStatus.fromMap(doc.id, doc.data()!);
   }
 
+  /// يرجّع المستند الخام (بما فيه metadata.isFromCache) — يُستخدم لقرارات
+  /// حساسة (مثل هل نسجّل الجهاز ذاتيًا من جديد) لا يجوز اتخاذها بناءً على
+  /// رد من الكاش المحلي، تمامًا كما بالـ PWA الأصلي.
+  Future<DocumentSnapshot<Map<String, dynamic>>> fetchDeviceDoc(
+    String deviceId,
+  ) {
+    return _db.collection('devices').doc(deviceId).get();
+  }
+
+  /// مستمع فوري (realtime) على مستند الجهاز — يعادل onSnapshot بالـ PWA.
+  Stream<DocumentSnapshot<Map<String, dynamic>>> watchDevice(
+    String deviceId,
+  ) {
+    return _db.collection('devices').doc(deviceId).snapshots();
+  }
+
   Future<void> registerOrUpdateDevice(
     String deviceId, {
     required String activeUntil,
