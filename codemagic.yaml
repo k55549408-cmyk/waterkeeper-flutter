@@ -42,9 +42,9 @@ workflows:
           if [ -f "android/build.gradle.kts" ]; then
             cat >> android/build.gradle.kts << 'GEOF'
           subprojects {
-              afterEvaluate {
-                  extensions.findByType(com.android.build.gradle.BaseExtension::class.java)?.let { androidExt ->
-                      androidExt.compileSdkVersion(36)
+              plugins.withId("com.android.library") {
+                  extensions.configure<com.android.build.gradle.LibraryExtension> {
+                      compileSdk = 36
                   }
               }
           }
@@ -53,11 +53,9 @@ workflows:
           if [ -f "android/build.gradle" ]; then
             cat >> android/build.gradle << 'GEOF2'
           subprojects {
-              afterEvaluate { project ->
-                  if (project.hasProperty("android")) {
-                      android {
-                          compileSdkVersion 36
-                      }
+              plugins.withId("com.android.library") {
+                  android {
+                      compileSdkVersion 36
                   }
               }
           }
