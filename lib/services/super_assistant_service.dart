@@ -5,11 +5,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'assistant_tools_service.dart';
 import 'subscription_service.dart';
 
-/// يطابق منطق CHAT_AI_WORKER_URL بالأصل: كل الاتصال بالذكاء الاصطناعي يمرّ
-/// عبر Worker وسيط — المفتاح الحقيقي (Groq) يضل مخبّى سيرفر-سايد بالكامل.
-/// حلقة استدعاء الأدوات (tool_calls) مربوطة فعليًا عبر [AssistantToolsService]
-/// — عدا أدوات سلة "الزبون" الحيّة (add_to_cart, checkout_paid...) التي
-/// تحتاج حالة واجهة مباشرة ولم تُربط بعد.
 class SuperAssistantService {
   SuperAssistantService._();
   static final SuperAssistantService instance = SuperAssistantService._();
@@ -24,7 +19,6 @@ class SuperAssistantService {
           .timeout(const Duration(seconds: 5));
       return resp.statusCode < 500;
     } catch (_) {
-      // بعض الـWorkers ما بتقبل HEAD — أي رد (حتى خطأ 4xx) يعني الرابط حيّ.
       try {
         final resp = await http
             .post(Uri.parse(workerUrl),
@@ -40,8 +34,6 @@ class SuperAssistantService {
 
   String _todayKey() => DateTime.now().toUtc().toIso8601String().substring(0, 10);
 
-  /// يرجع (remaining, limit) أو null لو تعذّر التأكد (بدون إنترنت مثلًا) —
-  /// fail-open زي الأصل تمامًا: ما نعطّل الاستخدام لمجرد فشل الفحص.
   Future<({int remaining, int limit})?> remainingQuota() async {
     try {
       final deviceId = await SubscriptionService.instance.getDeviceId();
@@ -73,13 +65,10 @@ class SuperAssistantService {
       await ref.set({'count': current + 1});
       return true;
     } catch (_) {
-      return true; // fail-open
+      return true;
     }
   }
 
-  /// يرسل السؤال + سياق المحادثة السابق، وينفّذ أي أدوات يطلبها الموديل
-  /// فعليًا على بيانات المتجر (نفس حلقة chatAskAI بالأصل)، ويرجع الرد
-  /// النصي النهائي أو null لو تعذّر.
   Future<String?> ask(String question, List<Map<String, String>> history) async {
     final withinQuota = await _checkAndIncrementQuota();
     if (!withinQuota) return null;
