@@ -16,54 +16,138 @@ workflows:
             cp google-services.json android/app/google-services.json
           fi
 
-          # إضافة بلجن google-services (Kotlin DSL - الافتراضي بالنسخ الحديثة)
-          if [ -f "android/settings.gradle.kts" ] && ! grep -q "com.google.gms.google-services" android/settings.gradle.kts; then
-            sed -i 's/id("com.android.application") version .* apply false/&\n    id("com.google.gms.google-services") version "4.4.2" apply false/' android/settings.gradle.kts
-          fi
-          if [ -f "android/app/build.gradle.kts" ] && ! grep -q "com.google.gms.google-services" android/app/build.gradle.kts; then
-            sed -i '/^plugins {/a\    id("com.google.gms.google-services")' android/app/build.gradle.kts
-          fi
+          python3 << 'PYEOF'
+          import re, os
 
-          # إضافة البلجن (Groovy DSL - النسخ الأقدم، احتياطًا)
-          if [ -f "android/build.gradle" ] && ! grep -q "com.google.gms:google-services" android/build.gradle; then
-            sed -i "/dependencies {/a\\        classpath 'com.google.gms:google-services:4.4.2'" android/build.gradle
-          fi
-          if [ -f "android/app/build.gradle" ] && ! grep -q "com.google.gms.google-services" android/app/build.gradle; then
-            echo "apply plugin: 'com.google.gms.google-services'" >> android/app/build.gradle
-          fi
-      - name: Force compileSdk 36 for app and all plugins
+          def patch(path, pattern, replacement):
+              if not os.path.exists(path):
+                  return
+              with open(path, "r") as f:
+                  content = f.read()
+              if re.search(re.escape(replacement.split("\n")[0]) if False else "", content):
+                  pass
+              if "com.google.gms.google-services" in content or "com.google.gms:google-services" in content:
+                  return
+              new_content = re.sub(pattern, replacement, content, count=1)
+              if new_content != content:
+                  with open(path, "w") as f:
+                      f.write(new_content)
+                  print("Patched:", path)
+
+          # Kotlin DSL (settings.gradle.kts)
+          patch(
+              "android/settings.gradle.kts",
+              r'(id\("com\.android\.application"\) version [^\n]+ apply false)',
+              r'\1\n    id("com.google.gms.google-services") version "4.4.2" apply false',
+          )
+
+          # Kotlin DSL (app/build.gradle.kts)
+          patch(
+              "android/app/build.gradle.kts",
+              r'(plugins\s*\{)',
+              r'\1\n    id("com.google.gms.google-services")',
+          )
+
+          # Groovy DSL (project-level build.gradle) - old templates
+          patch(
+              "android/build.gradle",
+              r'(dependencies\s*\{)',
+              r"\1\n        classpath 'com.google.gms:google-services:4.4.2'",
+          )
+
+          # Groovy DSL (app/build.gradle) - old templates
+          path = "android/app/build.gradle"
+          if os.path.exists(path):
+              with open(path, "r") as f:
+                  content = f.read()
+              if "com.google.gms.google-services" not in content:
+                  with open(path, "a") as f:
+                      f.write("\napply plugin: 'com.google.gms.google-services'\n")
+                  print("Patched:", path)
+          PYEOF
+      - name: Force compileSdk 36 (app + installed plugins)
         script: |
-          if [ -f "android/app/build.gradle.kts" ]; then
-            sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
-          fi
-          if [ -f "android/app/build.gradle" ]; then
-            sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/' android/app/build.gradle
-          fi
-          if [ -f "android/build.gradle.kts" ]; then
-            cat >> android/build.gradle.kts << 'GEOF'
-          subprojects {
-              plugins.withId("com.android.library") {
-                  extensions.configure<com.android.build.gradle.LibraryExtension> {
-                      compileSdk = 36
-                  }
-              }
-          }
-          GEOF
-          fi
-          if [ -f "android/build.gradle" ]; then
-            cat >> android/build.gradle << 'GEOF2'
-          subprojects {
-              plugins.withId("com.android.library") {
-                  android {
-                      compileSdkVersion 36
-                  }
-              }
-          }
-          GEOF2
-          fi
+          python3 << 'PYEOF'
+          import re, os, glob
+
+          def bump_compilesdk(path):
+              if not os.path.exists(path):
+                  return False
+              with open(path, "r") as f:
+                  content = f.read()
+              new_content = re.sub(
+                  r"compileSdk(Version)?\s*=?\s*flutter\.compileSdkVersion",
+                  lambda m: "compileSdk{} = 36".format(m.group(1) or "") if "=" in m.group(0) or path.endswith(".kts") else "compileSdk{} 36".format(m.group(1) or ""),
+                  content,
+              )
+              if new_content != content:
+                  with open(path, "w") as f:
+                      f.write(new_content)
+                  print("Patched app module:", path)
+                  return True
+              return False
+
+          # 1) Our own app module
+          bump_compilesdk("android/app/build.gradle.kts")
+          bump_compilesdk("android/app/build.gradle")
+
+          # 2) Every installed plugin sitting in the pub-cache (this is what
+          #    actually fixes "file_picker is currently compiled against
+          #    android-34" style errors, since each plugin carries its own
+          #    build.gradle with compileSdk flutter.compileSdkVersion)
+          home = os.path.expanduser("~")
+          patterns = [
+              os.path.join(home, ".pub-cache", "hosted", "pub.dev", "*", "android", "build.gradle"),
+              os.path.join(home, ".pub-cache", "hosted", "pub.dev", "*", "android", "build.gradle.kts"),
+              os.path.join(home, ".pub-cache", "hosted", "pub.dartlang.org", "*", "android", "build.gradle"),
+              os.path.join(home, ".pub-cache", "hosted", "pub.dartlang.org", "*", "android", "build.gradle.kts"),
+          ]
+          patched = 0
+          for pattern in patterns:
+              for path in glob.glob(pattern):
+                  if bump_compilesdk(path):
+                      patched += 1
+          print("Total plugin files patched:", patched)
+          PYEOF
       - name: Get Flutter packages
         script: |
           flutter pub get
+      - name: Force compileSdk 36 (installed plugins, post pub get)
+        script: |
+          python3 << 'PYEOF'
+          import re, os, glob
+
+          def bump_compilesdk(path):
+              if not os.path.exists(path):
+                  return False
+              with open(path, "r") as f:
+                  content = f.read()
+              new_content = re.sub(
+                  r"compileSdk(Version)?\s*=?\s*flutter\.compileSdkVersion",
+                  lambda m: "compileSdk{} = 36".format(m.group(1) or "") if path.endswith(".kts") else "compileSdk{} 36".format(m.group(1) or ""),
+                  content,
+              )
+              if new_content != content:
+                  with open(path, "w") as f:
+                      f.write(new_content)
+                  print("Patched:", path)
+                  return True
+              return False
+
+          home = os.path.expanduser("~")
+          patterns = [
+              os.path.join(home, ".pub-cache", "hosted", "pub.dev", "*", "android", "build.gradle"),
+              os.path.join(home, ".pub-cache", "hosted", "pub.dev", "*", "android", "build.gradle.kts"),
+              os.path.join(home, ".pub-cache", "hosted", "pub.dartlang.org", "*", "android", "build.gradle"),
+              os.path.join(home, ".pub-cache", "hosted", "pub.dartlang.org", "*", "android", "build.gradle.kts"),
+          ]
+          patched = 0
+          for pattern in patterns:
+              for path in glob.glob(pattern):
+                  if bump_compilesdk(path):
+                      patched += 1
+          print("Total plugin files patched after pub get:", patched)
+          PYEOF
       - name: Generate app launcher icon (matches the PWA icon)
         script: |
           dart run flutter_launcher_icons
