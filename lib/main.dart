@@ -12,6 +12,7 @@ import 'screens/lock_screen.dart';
 import 'screens/expiry_screen.dart';
 import 'screens/internet_check_screen.dart';
 import 'screens/blocked_screen.dart';
+import 'services/realtime_status_service.dart';
 // import 'firebase_options.dart'; // فعّلها بعد ما تشغّل: flutterfire configure
 
 Future<void> main() async {
@@ -114,12 +115,19 @@ class _StartupGateState extends State<_StartupGate> {
       });
       return;
     }
+    bool wasDeleted = false;
     try {
-      await SubscriptionService.instance
+      wasDeleted = await SubscriptionService.instance
           .syncDeviceStatusFromFirebase()
           .timeout(const Duration(seconds: 8));
     } catch (_) {
       // فشل الاتصال — نعتمد على آخر قيمة محلية موثوقة
+    }
+    if (wasDeleted) {
+      // تأكيد صريح من لوحة الأدمن: التخزين المحلي صُفِّر بالكامل (فيما عدا
+      // هوية الجهاز) — نعيد تشغيل التطبيق من الصفر تمامًا كـ location.reload().
+      runApp(const WaterkeeperApp());
+      return;
     }
     final blocked = await SubscriptionService.instance.isBlocked();
     final expired = await SubscriptionService.instance.isExpired();
@@ -131,7 +139,7 @@ class _StartupGateState extends State<_StartupGate> {
         _stage = _Stage.internetCheck;
       });
     } else {
-      setState(() => _stage = _Stage.home);
+      _goHome();
     }
   }
 
@@ -143,8 +151,17 @@ class _StartupGateState extends State<_StartupGate> {
     } else if (_internetCheckThenExpiry && expired) {
       setState(() => _stage = _Stage.activation);
     } else {
-      setState(() => _stage = _Stage.home);
+      _goHome();
     }
+  }
+
+  /// يعادل showClosureWarning() بالأصل: الوصول الفعلي للشاشة الرئيسية هو نفس
+  /// اللحظة التي يبدأ فيها الاستماع الفوري (realtime) لأي تغيير لاحق من لوحة
+  /// تحكم المطوّر (حظر/فك حظر/انتهاء/تفعيل/حذف نهائي) بدون حاجة لإعادة فتح
+  /// التطبيق يدويًا.
+  void _goHome() {
+    RealtimeStatusService.instance.start();
+    setState(() => _stage = _Stage.home);
   }
 
   @override
@@ -162,7 +179,7 @@ class _StartupGateState extends State<_StartupGate> {
           onVerified: _onInternetVerified,
         );
       case _Stage.activation:
-        return ExpiryScreen(onActivated: () => setState(() => _stage = _Stage.home));
+        return ExpiryScreen(onActivated: _goHome);
       case _Stage.blocked:
         return const BlockedScreen();
       case _Stage.home:
