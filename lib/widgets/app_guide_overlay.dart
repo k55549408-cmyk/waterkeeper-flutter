@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import '../services/pin_service.dart';
 import '../services/chat_mode_service.dart';
+import '../services/super_assistant_service.dart';
 import '../theme.dart';
 import 'daily_summary_dialog.dart';
 
@@ -112,8 +113,6 @@ class _GuideTab extends StatelessWidget {
     );
   }
 }
-
-import '../services/super_assistant_service.dart';
 
 // ---------------- تبويب المساعد (عادي / فائق) ----------------
 class _ChatMessage {
