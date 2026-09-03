@@ -57,6 +57,15 @@ workflows:
           if [ -f "android/app/build.gradle" ] && ! grep -q "com.google.gms.google-services" android/app/build.gradle; then
             echo "apply plugin: 'com.google.gms.google-services'" >> android/app/build.gradle
           fi
+      - name: Bump Android compileSdk to 36
+        script: |
+          # بعض الإضافات (زي file_picker) بتحتاج compileSdk 36 على الأقل
+          if [ -f "android/app/build.gradle.kts" ]; then
+            perl -pi -e 's/compileSdk\s*=\s*flutter\.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts
+          fi
+          if [ -f "android/app/build.gradle" ]; then
+            perl -pi -e 's/compileSdkVersion\s+flutter\.compileSdkVersion/compileSdkVersion 36/' android/app/build.gradle
+          fi
       - name: Get Flutter packages
         script: |
           flutter pub get
