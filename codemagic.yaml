@@ -23,12 +23,12 @@ workflows:
 
           GRADLE_FILE="android/app/build.gradle.kts"
           if [ -f "$GRADLE_FILE" ] && ! grep -q "keystoreProperties" "$GRADLE_FILE"; then
-            # يقرا key.properties بأول الملف
-            sed -i '1i import java.util.Properties\nimport java.io.FileInputStream\n\nval keystoreProperties = Properties()\nval keystorePropertiesFile = rootProject.file("key.properties")\nif (keystorePropertiesFile.exists()) {\n    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n}\n' "$GRADLE_FILE"
+            # يقرا key.properties بأول الملف (perl بدل sed عشان يشتغل صح على macOS و Linux مع بعض)
+            perl -0777 -pi -e 's/^/import java.util.Properties\nimport java.io.FileInputStream\n\nval keystoreProperties = Properties()\nval keystorePropertiesFile = rootProject.file("key.properties")\nif (keystorePropertiesFile.exists()) {\n    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n}\n\n/' "$GRADLE_FILE"
             # يضيف signingConfigs جوا android { } (أول سطر بعد "android {")
-            sed -i '/^android {/a\    signingConfigs {\n        create("release") {\n            keyAlias = keystoreProperties["keyAlias"] as String?\n            keyPassword = keystoreProperties["keyPassword"] as String?\n            storeFile = keystoreProperties["storeFile"]?.let { file(it) }\n            storePassword = keystoreProperties["storePassword"] as String?\n        }\n    }' "$GRADLE_FILE"
+            perl -0777 -pi -e 's/^android \{/android {\n    signingConfigs {\n        create("release") {\n            keyAlias = keystoreProperties["keyAlias"] as String?\n            keyPassword = keystoreProperties["keyPassword"] as String?\n            storeFile = keystoreProperties["storeFile"]?.let { file(it) }\n            storePassword = keystoreProperties["storePassword"] as String?\n        }\n    }/m' "$GRADLE_FILE"
             # يخلي الـ release buildType يستخدم مفتاحنا بدل مفتاح الـ debug
-            sed -i 's/signingConfig = signingConfigs.getByName("debug")/signingConfig = signingConfigs.getByName("release")/' "$GRADLE_FILE"
+            perl -pi -e 's/signingConfig = signingConfigs\.getByName\("debug"\)/signingConfig = signingConfigs.getByName("release")/g' "$GRADLE_FILE"
           fi
       - name: Place Firebase config
         script: |
@@ -38,15 +38,15 @@ workflows:
 
           # إضافة بلجن google-services (Kotlin DSL - الافتراضي بالنسخ الحديثة)
           if [ -f "android/settings.gradle.kts" ] && ! grep -q "com.google.gms.google-services" android/settings.gradle.kts; then
-            sed -i 's/id("com.android.application") version .* apply false/&\n    id("com.google.gms.google-services") version "4.4.2" apply false/' android/settings.gradle.kts
+            perl -pi -e 's/(id\("com\.android\.application"\) version .* apply false)/$1\n    id("com.google.gms.google-services") version "4.4.2" apply false/' android/settings.gradle.kts
           fi
           if [ -f "android/app/build.gradle.kts" ] && ! grep -q "com.google.gms.google-services" android/app/build.gradle.kts; then
-            sed -i '/^plugins {/a\    id("com.google.gms.google-services")' android/app/build.gradle.kts
+            perl -0777 -pi -e 's/^plugins \{/plugins {\n    id("com.google.gms.google-services")/m' android/app/build.gradle.kts
           fi
 
           # إضافة البلجن (Groovy DSL - النسخ الأقدم، احتياطًا)
           if [ -f "android/build.gradle" ] && ! grep -q "com.google.gms:google-services" android/build.gradle; then
-            sed -i "/dependencies {/a\\        classpath 'com.google.gms:google-services:4.4.2'" android/build.gradle
+            perl -0777 -pi -e "s/dependencies \{/dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'/m" android/build.gradle
           fi
           if [ -f "android/app/build.gradle" ] && ! grep -q "com.google.gms.google-services" android/app/build.gradle; then
             echo "apply plugin: 'com.google.gms.google-services'" >> android/app/build.gradle
