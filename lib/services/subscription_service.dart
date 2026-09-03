@@ -9,7 +9,7 @@ class SubscriptionService {
   SubscriptionService._();
   static final SubscriptionService instance = SubscriptionService._();
 
-  static const _defaultRenewalCode = 'المتجر-الافتراضي-2026';
+  static const _defaultRenewalCode = 'P0F36';
   static const _defaultExpiry = '2000-01-01';
   static const _remoteConfigUrl =
       'https://gist.githubusercontent.com/k55549408-cmyk/28f2130fc6a580e2de29a36367c62fab/raw/renewal-config.json';
