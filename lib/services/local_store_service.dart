@@ -100,4 +100,20 @@ class LocalStoreService {
       (await _prefs).getBool(key) ?? fallback;
   Future<void> setBool(String key, bool value) async =>
       (await _prefs).setBool(key, value);
+
+  /// يعادل localStorage.clear() + إعادة كتابة DEVICE_ID_KEY (و DEVICE_REGISTERED_KEY)
+  /// فقط، بالضبط كما تفعل applyRealtimeDeviceSnapshot/syncDeviceStatusFromFirebase
+  /// بالـ PWA عند تأكيد حذف نهائي صريح (deleted:true) من لوحة الأدمن. يمسح كل شيء
+  /// آخر (PIN، الاسم، تاريخ الانتهاء، بيانات المنتجات/المبيعات/الديون) حتى يعود
+  /// التطبيق لتسلسل "أول مرة" تمامًا.
+  Future<void> resetKeepingDeviceIdentity() async {
+    final prefs = await _prefs;
+    final deviceId = prefs.getString(StorageKeys.deviceId);
+    final wasRegistered = prefs.getBool(StorageKeys.deviceRegistered);
+    await prefs.clear();
+    if (deviceId != null) await prefs.setString(StorageKeys.deviceId, deviceId);
+    if (wasRegistered != null) {
+      await prefs.setBool(StorageKeys.deviceRegistered, wasRegistered);
+    }
+  }
 }
