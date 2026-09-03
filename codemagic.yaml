@@ -4,188 +4,56 @@ workflows:
     max_build_duration: 30
     environment:
       flutter: stable
+      android_signing:
+        - waterkeeper_keystore_v2
     scripts:
       - name: Generate missing platform folders (android)
         script: |
           if [ ! -d "android" ]; then
             flutter create . --platforms=android --org com.waterkeeper --project-name waterkeeper_flutter
           fi
-      - name: Enable biometric support (FlutterFragmentActivity + permission)
+      - name: Configure release signing (same key every build)
         script: |
-          python3 << 'PYEOF'
-          import glob, os
+          cat > android/key.properties <<EOF
+          storePassword=$CM_KEYSTORE_PASSWORD
+          keyPassword=$CM_KEY_PASSWORD
+          keyAlias=$CM_KEY_ALIAS
+          storeFile=$CM_KEYSTORE_PATH
+          EOF
 
-          # local_auth requires the Activity to be a FragmentActivity, otherwise
-          # authenticate() throws silently (and the app's own try/catch hides it).
-          for path in glob.glob("android/app/src/main/**/MainActivity.kt", recursive=True):
-              with open(path) as f:
-                  content = f.read()
-              new_content = content.replace(
-                  "import io.flutter.embedding.android.FlutterActivity",
-                  "import io.flutter.embedding.android.FlutterFragmentActivity",
-              ).replace(
-                  "FlutterActivity()",
-                  "FlutterFragmentActivity()",
-              )
-              if new_content != content:
-                  with open(path, "w") as f:
-                      f.write(new_content)
-                  print("Patched:", path)
-
-          for path in glob.glob("android/app/src/main/**/MainActivity.java", recursive=True):
-              with open(path) as f:
-                  content = f.read()
-              new_content = content.replace(
-                  "io.flutter.embedding.android.FlutterActivity",
-                  "io.flutter.embedding.android.FlutterFragmentActivity",
-              ).replace(
-                  "extends FlutterActivity",
-                  "extends FlutterFragmentActivity",
-              )
-              if new_content != content:
-                  with open(path, "w") as f:
-                      f.write(new_content)
-                  print("Patched:", path)
-
-          manifest_path = "android/app/src/main/AndroidManifest.xml"
-          if os.path.exists(manifest_path):
-              with open(manifest_path) as f:
-                  content = f.read()
-              if "USE_BIOMETRIC" not in content:
-                  marker = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
-                  if marker in content:
-                      new_content = content.replace(
-                          marker,
-                          marker + '\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>',
-                          1,
-                      )
-                      with open(manifest_path, "w") as f:
-                          f.write(new_content)
-                      print("Patched:", manifest_path)
-          PYEOF
+          GRADLE_FILE="android/app/build.gradle.kts"
+          if [ -f "$GRADLE_FILE" ] && ! grep -q "keystoreProperties" "$GRADLE_FILE"; then
+            # يقرا key.properties بأول الملف
+            sed -i '1i import java.util.Properties\nimport java.io.FileInputStream\n\nval keystoreProperties = Properties()\nval keystorePropertiesFile = rootProject.file("key.properties")\nif (keystorePropertiesFile.exists()) {\n    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n}\n' "$GRADLE_FILE"
+            # يضيف signingConfigs جوا android { } (أول سطر بعد "android {")
+            sed -i '/^android {/a\    signingConfigs {\n        create("release") {\n            keyAlias = keystoreProperties["keyAlias"] as String?\n            keyPassword = keystoreProperties["keyPassword"] as String?\n            storeFile = keystoreProperties["storeFile"]?.let { file(it) }\n            storePassword = keystoreProperties["storePassword"] as String?\n        }\n    }' "$GRADLE_FILE"
+            # يخلي الـ release buildType يستخدم مفتاحنا بدل مفتاح الـ debug
+            sed -i 's/signingConfig = signingConfigs.getByName("debug")/signingConfig = signingConfigs.getByName("release")/' "$GRADLE_FILE"
+          fi
       - name: Place Firebase config
         script: |
           if [ -f "google-services.json" ]; then
             cp google-services.json android/app/google-services.json
           fi
 
-          python3 << 'PYEOF'
-          import re, os
+          # إضافة بلجن google-services (Kotlin DSL - الافتراضي بالنسخ الحديثة)
+          if [ -f "android/settings.gradle.kts" ] && ! grep -q "com.google.gms.google-services" android/settings.gradle.kts; then
+            sed -i 's/id("com.android.application") version .* apply false/&\n    id("com.google.gms.google-services") version "4.4.2" apply false/' android/settings.gradle.kts
+          fi
+          if [ -f "android/app/build.gradle.kts" ] && ! grep -q "com.google.gms.google-services" android/app/build.gradle.kts; then
+            sed -i '/^plugins {/a\    id("com.google.gms.google-services")' android/app/build.gradle.kts
+          fi
 
-          def patch(path, pattern, replacement):
-              if not os.path.exists(path):
-                  return
-              with open(path, "r") as f:
-                  content = f.read()
-              if "com.google.gms.google-services" in content or "com.google.gms:google-services" in content:
-                  return
-              new_content = re.sub(pattern, replacement, content, count=1)
-              if new_content != content:
-                  with open(path, "w") as f:
-                      f.write(new_content)
-                  print("Patched:", path)
-
-          patch(
-              "android/settings.gradle.kts",
-              r'(id\("com\.android\.application"\) version [^\n]+ apply false)',
-              r'\1\n    id("com.google.gms.google-services") version "4.4.2" apply false',
-          )
-          patch(
-              "android/app/build.gradle.kts",
-              r'(plugins\s*\{)',
-              r'\1\n    id("com.google.gms.google-services")',
-          )
-          patch(
-              "android/build.gradle",
-              r'(dependencies\s*\{)',
-              r"\1\n        classpath 'com.google.gms:google-services:4.4.2'",
-          )
-          path = "android/app/build.gradle"
-          if os.path.exists(path):
-              with open(path, "r") as f:
-                  content = f.read()
-              if "com.google.gms.google-services" not in content:
-                  with open(path, "a") as f:
-                      f.write("\napply plugin: 'com.google.gms.google-services'\n")
-                  print("Patched:", path)
-          PYEOF
-      - name: Force compileSdk 36 (app module)
-        script: |
-          python3 << 'PYEOF'
-          import re, os
-
-          def bump_compilesdk(path):
-              if not os.path.exists(path):
-                  return False
-              with open(path, "r") as f:
-                  content = f.read()
-              new_content = re.sub(
-                  r"compileSdk(Version)?\s*=?\s*flutter\.compileSdkVersion",
-                  lambda m: "compileSdk{} = 36".format(m.group(1) or "") if path.endswith(".kts") else "compileSdk{} 36".format(m.group(1) or ""),
-                  content,
-              )
-              if new_content != content:
-                  with open(path, "w") as f:
-                      f.write(new_content)
-                  print("Patched app module:", path)
-                  return True
-              return False
-
-          bump_compilesdk("android/app/build.gradle.kts")
-          bump_compilesdk("android/app/build.gradle")
-          PYEOF
+          # إضافة البلجن (Groovy DSL - النسخ الأقدم، احتياطًا)
+          if [ -f "android/build.gradle" ] && ! grep -q "com.google.gms:google-services" android/build.gradle; then
+            sed -i "/dependencies {/a\\        classpath 'com.google.gms:google-services:4.4.2'" android/build.gradle
+          fi
+          if [ -f "android/app/build.gradle" ] && ! grep -q "com.google.gms.google-services" android/app/build.gradle; then
+            echo "apply plugin: 'com.google.gms.google-services'" >> android/app/build.gradle
+          fi
       - name: Get Flutter packages
         script: |
           flutter pub get
-      - name: Force compileSdk 36 (installed plugins, post pub get)
-        script: |
-          python3 << 'PYEOF'
-          import re, os, glob
-
-          pub_cache = os.environ.get("PUB_CACHE") or os.path.expanduser("~/.pub-cache")
-          print("Resolved PUB_CACHE:", pub_cache)
-
-          pattern = re.compile(
-              r"(compileSdk(?:Version)?)(\s*=?\s*)(flutter\.compileSdkVersion|\d+)"
-          )
-
-          def bump_compilesdk(path):
-              with open(path, "r") as f:
-                  content = f.read()
-
-              def repl(m):
-                  keyword, sep, value = m.group(1), m.group(2), m.group(3)
-                  if value.isdigit() and int(value) >= 36:
-                      return m.group(0)
-                  new_sep = " = " if "=" in sep else " "
-                  return "{}{}36".format(keyword, new_sep)
-
-              new_content = pattern.sub(repl, content)
-              if new_content != content:
-                  with open(path, "w") as f:
-                      f.write(new_content)
-                  print("Patched:", path)
-                  return True
-              return False
-
-          patterns = [
-              os.path.join(pub_cache, "hosted", "pub.dev", "*", "android", "build.gradle"),
-              os.path.join(pub_cache, "hosted", "pub.dev", "*", "android", "build.gradle.kts"),
-              os.path.join(pub_cache, "hosted", "pub.dartlang.org", "*", "android", "build.gradle"),
-              os.path.join(pub_cache, "hosted", "pub.dartlang.org", "*", "android", "build.gradle.kts"),
-          ]
-          patched = 0
-          matched_files = 0
-          for pattern_glob in patterns:
-              found = glob.glob(pattern_glob)
-              matched_files += len(found)
-              for path in found:
-                  if bump_compilesdk(path):
-                      patched += 1
-
-          print("Total plugin build files scanned:", matched_files)
-          print("Total plugin files patched:", patched)
-          PYEOF
       - name: Generate app launcher icon (matches the PWA icon)
         script: |
           dart run flutter_launcher_icons
