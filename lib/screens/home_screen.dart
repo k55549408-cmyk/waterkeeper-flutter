@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../theme.dart';
 import '../widgets/crest_icon.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/app_guide_overlay.dart';
 import '../widgets/report_issue_dialog.dart';
 import '../services/subscription_service.dart';
+import '../services/realtime_status_service.dart';
 import 'admin_password_screen.dart';
 import 'products_screen.dart';
 import 'customer_screen.dart';
@@ -32,6 +32,20 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadExpiry();
     _loadUserName();
+    _loadVerified();
+    // يعادل تحديث updateExpiryCountdown()/updateVerifiedBadge() بالـ PWA فور
+    // وصول أي تحديث فوري من لوحة تحكم المطوّر أثناء وجود العميل على الرئيسية.
+    RealtimeStatusService.instance.statusTick.addListener(_onStatusChanged);
+  }
+
+  @override
+  void dispose() {
+    RealtimeStatusService.instance.statusTick.removeListener(_onStatusChanged);
+    super.dispose();
+  }
+
+  void _onStatusChanged() {
+    _loadExpiry();
     _loadVerified();
   }
 
@@ -189,15 +203,11 @@ class _CountdownBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onLongPress: () {
-        HapticFeedback.mediumImpact();
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const AdminPasswordScreen()),
-        );
-      },
+      onLongPress: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const AdminPasswordScreen()),
+      ),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: AppColors.panel,
           borderRadius: BorderRadius.circular(999),
