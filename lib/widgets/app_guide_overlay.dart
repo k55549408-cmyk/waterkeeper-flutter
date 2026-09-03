@@ -4,6 +4,7 @@ import '../services/pin_service.dart';
 import '../services/chat_mode_service.dart';
 import '../theme.dart';
 import 'daily_summary_dialog.dart';
+import '../services/super_assistant_service.dart';
 
 /// يطابق appGuideOverlay بالأصل: نافذة فيها 3 تبويبات (دليل / المساعد /
 /// البصمة)، تُفتح من زر عائم بالشاشة الرئيسية.
@@ -112,8 +113,6 @@ class _GuideTab extends StatelessWidget {
     );
   }
 }
-
-import '../services/super_assistant_service.dart';
 
 // ---------------- تبويب المساعد (عادي / فائق) ----------------
 class _ChatMessage {
