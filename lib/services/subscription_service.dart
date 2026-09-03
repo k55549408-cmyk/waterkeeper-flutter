@@ -5,13 +5,12 @@ import 'local_store_service.dart';
 import 'firestore_service.dart';
 import '../models/device.dart';
 
-/// يعادل منطق التفعيل/الاشتراك (renewal code + expiry + تسجيل الجهاز) من نسخة الـ PWA.
 class SubscriptionService {
   SubscriptionService._();
   static final SubscriptionService instance = SubscriptionService._();
 
   static const _defaultRenewalCode = 'المتجر-الافتراضي-2026';
-  static const _defaultExpiry = '2000-01-01'; // تاريخ ماضٍ ثابت يجبر التفعيل الفعلي
+  static const _defaultExpiry = '2000-01-01';
   static const _remoteConfigUrl =
       'https://gist.githubusercontent.com/k55549408-cmyk/28f2130fc6a580e2de29a36367c62fab/raw/renewal-config.json';
 
@@ -20,7 +19,6 @@ class SubscriptionService {
 
   final _local = LocalStoreService.instance;
 
-  // ---------- معرّف الجهاز ----------
   Future<String> getDeviceId() async {
     var id = await _local.getString(StorageKeys.deviceId);
     if (id == null || id.isEmpty) {
@@ -32,7 +30,6 @@ class SubscriptionService {
     return id;
   }
 
-  // ---------- تاريخ الانتهاء ----------
   Future<bool> hasStoredExpiry() async {
     final saved = await _local.getString(StorageKeys.expiryDate);
     return saved != null && saved.isNotEmpty;
@@ -61,15 +58,16 @@ class SubscriptionService {
   Future<void> _syncActivationToFirestore(String iso) async {
     try {
       final deviceId = await getDeviceId();
-      final existing = await FirestoreService.instance.fetchDeviceStatus(deviceId);
+      final doc = await FirestoreService.instance.fetchDeviceDoc(deviceId);
       final name = await _local.getString(StorageKeys.username) ?? '';
-      if (existing != null) {
+      if (doc.exists) {
         await FirestoreService.instance
             .registerOrUpdateDevice(deviceId, activeUntil: iso);
       } else {
+        if (doc.metadata.isFromCache) return;
         final alreadyRegistered =
             await _local.getBool(StorageKeys.deviceRegistered);
-        if (alreadyRegistered) return; // حُذف عمدًا من الأدمن، لا نعيد إنشاءه
+        if (alreadyRegistered) return;
         await FirestoreService.instance.registerOrUpdateDevice(
           deviceId,
           activeUntil: iso,
@@ -77,20 +75,18 @@ class SubscriptionService {
         );
       }
       await _local.setBool(StorageKeys.deviceRegistered, true);
-    } catch (_) {
-      // بدون إنترنت أو تعذر الوصول: التفعيل المحلي يبقى شغالًا، وتُعاد المزامنة لاحقًا
-    }
+    } catch (_) {}
   }
 
-  /// يسجّل الجهاز أو يزامن حالته من Firestore عند بدء التطبيق.
-  Future<void> syncDeviceStatusFromFirebase() async {
+  Future<bool> syncDeviceStatusFromFirebase() async {
     try {
       final deviceId = await getDeviceId();
-      final status = await FirestoreService.instance.fetchDeviceStatus(deviceId);
-      if (status == null) {
+      final doc = await FirestoreService.instance.fetchDeviceDoc(deviceId);
+      if (!doc.exists) {
+        if (doc.metadata.isFromCache) return false;
         final alreadyRegistered =
             await _local.getBool(StorageKeys.deviceRegistered);
-        if (alreadyRegistered) return;
+        if (alreadyRegistered) return false;
         final name = await _local.getString(StorageKeys.username) ?? '';
         await FirestoreService.instance.registerOrUpdateDevice(
           deviceId,
@@ -98,20 +94,27 @@ class SubscriptionService {
           name: name,
         );
         await _local.setBool(StorageKeys.deviceRegistered, true);
-        return;
+        return false;
       }
-      await _local.setBool(StorageKeys.deviceRegistered, true);
+      if (!doc.metadata.isFromCache) {
+        await _local.setBool(StorageKeys.deviceRegistered, true);
+      }
+      final status = DeviceStatus.fromMap(doc.id, doc.data()!);
+      if (status.deleted) {
+        await _local.resetKeepingDeviceIdentity();
+        return true;
+      }
       if (status.activeUntil != null) {
         await _local.setString(StorageKeys.expiryDate, status.activeUntil!);
       }
       await _local.setBool(StorageKeys.blocked, status.blocked);
       await _local.setBool(StorageKeys.verified, status.verified);
+      return false;
     } catch (_) {
-      // لا اتصال؛ نعتمد على القيم المحلية المخزنة سابقًا
+      return false;
     }
   }
 
-  // ---------- رمز التجديد ----------
   Future<String> getRenewalCode() async {
     return await _local.getString(StorageKeys.renewalCode) ?? _defaultRenewalCode;
   }
@@ -127,12 +130,9 @@ class SubscriptionService {
       if (code is String && code.trim().isNotEmpty) {
         await _local.setString(StorageKeys.renewalCode, code.trim());
       }
-    } catch (_) {
-      // بدون إنترنت: يبقى يعتمد على آخر كود محفوظ محليًا
-    }
+    } catch (_) {}
   }
 
-  // ---------- محاولات وقفل مؤقت لرمز التجديد ----------
   Future<int> _getInt(String key) async =>
       int.tryParse(await _local.getString(key) ?? '0') ?? 0;
   Future<void> _setInt(String key, int v) async =>
@@ -154,7 +154,6 @@ class SubscriptionService {
     return DateTime.now().millisecondsSinceEpoch < until;
   }
 
-  /// يعيد: null إذا نجح التجديد، أو رسالة الخطأ، أو مدة القفل بالثواني عبر lockoutSeconds.
   Future<RenewalResult> tryRenewal(String input) async {
     if (await isRenewalLockedOut()) {
       final until = await getRenewalLockoutUntil();
@@ -188,15 +187,12 @@ class SubscriptionService {
   Future<bool> isVerified() async =>
       await _local.getBool(StorageKeys.verified, fallback: true);
 
-  /// شارة التوثيق الذهبية تظهر فقط إذا الاشتراك ساري وغير ملغى التوثيق يدويًا.
   Future<bool> shouldShowVerifiedBadge() async {
     final expired = await isExpired();
     final verified = await isVerified();
     return !expired && verified;
   }
 
-  /// فحص حيّ (من السيرفر مباشرة) لحالة إيقاف الشكاوى — يُستخدم عند فتح
-  /// نافذة الإبلاغ عن مشكلة. يعيد null لو تعذّر الوصول (بلا إنترنت).
   Future<bool?> checkIssuesBlockedFresh() async {
     try {
       final deviceId = await getDeviceId();
