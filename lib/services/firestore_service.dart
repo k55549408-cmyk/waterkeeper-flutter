@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/device.dart';
 import '../models/issue.dart';
+import 'admin_auth_service.dart';
 
 /// يغطي مجموعات Firebase المستخدمة فعليًا في نسخة الـ PWA:
 /// devices / issues / assistant_kb / assistant_kb_unanswered
@@ -70,25 +71,33 @@ class FirestoreService {
     return snap.docs;
   }
 
+  // بيرفق الهاش المُتحقَّق منه بالجلسة الحالية — قواعد Firestore بترفض أي
+  // تغيير على هالحقول بدونه (عدا active_until لحاله، بس منرفقه دائمًا كمان
+  // لضمان التوافق حتى لو تغيّرت القاعدة لاحقًا).
+  Map<String, dynamic> get _adminAuth =>
+      {'adminHash': AdminAuthService.instance.verifiedHash};
+
   Future<void> adminSetActiveUntil(String deviceId, DateTime? until) =>
-      _db.collection('devices').doc(deviceId).set(
-          {'active_until': until?.toIso8601String()}, SetOptions(merge: true));
+      _db.collection('devices').doc(deviceId).set({
+        'active_until': until?.toIso8601String(),
+        ..._adminAuth,
+      }, SetOptions(merge: true));
 
   Future<void> adminSetBlocked(String deviceId, bool blocked) =>
       _db.collection('devices').doc(deviceId).set(
-          {'blocked': blocked}, SetOptions(merge: true));
+          {'blocked': blocked, ..._adminAuth}, SetOptions(merge: true));
 
   Future<void> adminSetVerified(String deviceId, bool verified) =>
       _db.collection('devices').doc(deviceId).set(
-          {'verified': verified}, SetOptions(merge: true));
+          {'verified': verified, ..._adminAuth}, SetOptions(merge: true));
 
   Future<void> adminSoftDeleteDevice(String deviceId) =>
       _db.collection('devices').doc(deviceId).set(
-          {'deleted': true}, SetOptions(merge: true));
+          {'deleted': true, ..._adminAuth}, SetOptions(merge: true));
 
   Future<void> adminRestoreDevice(String deviceId) =>
       _db.collection('devices').doc(deviceId).set(
-          {'deleted': false}, SetOptions(merge: true));
+          {'deleted': false, ..._adminAuth}, SetOptions(merge: true));
 
   Future<void> adminPermanentlyDeleteDevice(String deviceId) =>
       _db.collection('devices').doc(deviceId).delete();
@@ -137,7 +146,10 @@ class FirestoreService {
   }
 
   Future<void> publishKbEntry(KbEntry entry) async {
-    await _db.collection('assistant_kb').doc(entry.id).set(entry.toMap());
+    await _db
+        .collection('assistant_kb')
+        .doc(entry.id)
+        .set({...entry.toMap(), ..._adminAuth});
   }
 
   Future<void> deleteKbEntry(String id) =>
@@ -145,7 +157,8 @@ class FirestoreService {
 
   Future<void> updateKbEntry(String id, {required String question, required String answer}) =>
       _db.collection('assistant_kb').doc(id).set(
-          {'question': question, 'answer': answer}, SetOptions(merge: true));
+          {'question': question, 'answer': answer, ..._adminAuth},
+          SetOptions(merge: true));
 
   // ---------- assistant_kb_unanswered ----------
   Future<void> logUnansweredQuestion(UnansweredQuestion q) async {
