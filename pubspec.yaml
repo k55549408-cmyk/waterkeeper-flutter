@@ -26,3 +26,22 @@ dependencies:
   file_picker: ^8.1.2
   path_provider: ^2.1.4
   share_plus: ^10.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/name-signature.png
+    - assets/images/app_icon.png
+    - assets/images/app_icon_adaptive.png
+
+flutter_launcher_icons:
+  android: true
+  image_path: "assets/images/app_icon.png"
+  adaptive_icon_background: "#053B42"
+  adaptive_icon_foreground: "assets/images/app_icon_adaptive.png"
