@@ -33,8 +33,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadExpiry();
     _loadUserName();
     _loadVerified();
-    // يعادل تحديث updateExpiryCountdown()/updateVerifiedBadge() بالـ PWA فور
-    // وصول أي تحديث فوري من لوحة تحكم المطوّر أثناء وجود العميل على الرئيسية.
     RealtimeStatusService.instance.statusTick.addListener(_onStatusChanged);
   }
 
@@ -76,7 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tiles = <_HomeTile>[
+    final gridTiles = <_HomeTile>[
       _HomeTile('المنتجات', (c) => AppIcon(AppIcon.products, color: c), () {
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const ProductsScreen()),
@@ -97,44 +95,96 @@ class _HomeScreenState extends State<HomeScreen> {
           MaterialPageRoute(builder: (_) => const SalesScreen()),
         );
       }),
-      _HomeTile('نسخة احتياطية', (c) => BackupIcon(color: c), () {
-        showDialog(context: context, builder: (_) => const BackupDialog());
-      }),
     ];
+    final backupTile = _HomeTile('نسخة احتياطية', (c) => BackupIcon(color: c), () {
+      showDialog(context: context, builder: (_) => const BackupDialog());
+    });
 
     return Scaffold(
       backgroundColor: AppColors.ink,
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FloatingActionButton(
-            heroTag: 'reportIssueFab',
-            backgroundColor: AppColors.panel2,
-            foregroundColor: AppColors.goldBright,
-            tooltip: 'الإبلاغ عن مشكلة',
-            onPressed: () => showDialog(
-              context: context,
-              builder: (_) => const ReportIssueDialog(),
-            ),
-            child: const Icon(Icons.feedback_outlined),
-          ),
-          const SizedBox(height: 12),
-          FloatingActionButton(
-            heroTag: 'appGuideFab',
-            backgroundColor: AppColors.goldBright,
-            foregroundColor: const Color(0xFF1B1206),
-            tooltip: 'دليل الاستخدام والمساعد',
-            onPressed: () => showDialog(
-              context: context,
-              builder: (_) => const AppGuideOverlay(),
-            ),
-            child: const Icon(Icons.menu_book_outlined),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: Stack(
           children: [
+            SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 60, 20, 40),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _TopIconButton(
+                        icon: Icons.help_outline,
+                        tooltip: 'دليل الاستخدام والمساعد',
+                        onTap: () => showDialog(
+                          context: context,
+                          builder: (_) => const AppGuideOverlay(),
+                        ),
+                      ),
+                      const CrestIcon.gold(size: 52),
+                      _TopIconButton(
+                        icon: Icons.chat_bubble_outline,
+                        tooltip: 'الإبلاغ عن مشكلة',
+                        onTap: () => showDialog(
+                          context: context,
+                          builder: (_) => const ReportIssueDialog(),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  AppFonts.gradientTitle('المتجر الافتراضي'),
+                  const SizedBox(height: 14),
+                  Container(
+                    height: 1,
+                    width: 220,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          AppColors.gold.withOpacity(0),
+                          AppColors.gold.withOpacity(.6),
+                          AppColors.gold.withOpacity(0),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  LayoutBuilder(builder: (context, constraints) {
+                    const gap = 16.0;
+                    final tileWidth = (constraints.maxWidth - gap) / 2;
+                    final rectWidth = tileWidth + gap;
+                    return Column(
+                      children: [
+                        GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: gap,
+                            crossAxisSpacing: gap,
+                            childAspectRatio: 1,
+                          ),
+                          itemCount: gridTiles.length,
+                          itemBuilder: (context, i) => _TileWidget(tile: gridTiles[i]),
+                        ),
+                        const SizedBox(height: gap),
+                        Center(
+                          child: SizedBox(
+                            width: rectWidth,
+                            child: _RectTileWidget(tile: backupTile),
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
+                  const SizedBox(height: 18),
+                  const Text('صمم بواسطة',
+                      style: TextStyle(color: AppColors.sage, fontSize: 11)),
+                  const SizedBox(height: 8),
+                  Image.asset('assets/images/name-signature.png', height: 46),
+                ],
+              ),
+            ),
             Positioned(
               top: 12,
               right: 12,
@@ -150,36 +200,39 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 32, 20, 40),
-              child: Column(
-                children: [
-                  const CrestIcon.gold(size: 52),
-                  const SizedBox(height: 12),
-                  AppFonts.gradientTitle('المتجر الافتراضي'),
-                  const SizedBox(height: 28),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 16,
-                      crossAxisSpacing: 16,
-                      childAspectRatio: 1,
-                    ),
-                    itemCount: tiles.length,
-                    itemBuilder: (context, i) => _TileWidget(tile: tiles[i]),
-                  ),
-                  const SizedBox(height: 30),
-                  const Text('صمم بواسطة',
-                      style: TextStyle(color: AppColors.sage, fontSize: 11)),
-                  const SizedBox(height: 6),
-                  Image.asset('assets/images/name-signature.png', height: 28),
-                ],
-              ),
-            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TopIconButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  const _TopIconButton({required this.icon, required this.tooltip, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.gold.withOpacity(.5)),
+            ),
+            child: Icon(icon, size: 20, color: AppColors.goldBright),
+          ),
         ),
       ),
     );
@@ -193,8 +246,6 @@ class _HomeTile {
   _HomeTile(this.title, this.icon, this.onTap);
 }
 
-/// شارة أيام الاشتراك المتبقية — ضغط مطوّل فقط (ثانيتين) يفتح لوحة تحكم
-/// المطوّر المخفية. لا يوجد أي إجراء للضغطة العادية.
 class _CountdownBadge extends StatelessWidget {
   final int daysLeft;
   final String text;
@@ -229,8 +280,6 @@ class _CountdownBadge extends StatelessWidget {
   }
 }
 
-/// يطابق userBadge بالأصل: شارة توثيق ذهبية (تظهر فقط لو الاشتراك ساري وغير
-/// ملغى التوثيق يدويًا من الأدمن) + اسم المستخدم + قلم تعديل.
 class _UserBadge extends StatelessWidget {
   final String name;
   final bool verified;
@@ -268,6 +317,58 @@ class _UserBadge extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _RectTileWidget extends StatelessWidget {
+  final _HomeTile tile;
+  const _RectTileWidget({required this.tile});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: tile.onTap,
+        child: Container(
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: const LinearGradient(
+              begin: Alignment(-0.6, -1),
+              end: Alignment(0.6, 1),
+              colors: [AppColors.panel2, AppColors.panel],
+            ),
+            border: Border.all(color: AppColors.gold.withOpacity(.35)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(.25),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              tile.icon(AppColors.goldBright),
+              const SizedBox(width: 12),
+              Text(
+                tile.title,
+                style: AppFonts.tajawal(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ivory,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
