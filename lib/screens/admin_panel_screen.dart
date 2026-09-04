@@ -2,16 +2,16 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
 import '../theme.dart';
-
+ 
 import 'admin_issues_screen.dart';
 import 'admin_kb_screen.dart';
 class AdminPanelScreen extends StatefulWidget {
   const AdminPanelScreen({super.key});
-
+ 
   @override
   State<AdminPanelScreen> createState() => _AdminPanelScreenState();
 }
-
+ 
 class _AdminPanelScreenState extends State<AdminPanelScreen> {
   final _search = TextEditingController();
   final List<QueryDocumentSnapshot<Map<String, dynamic>>> _docs = [];
@@ -20,13 +20,13 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   bool _reachedEnd = false;
   bool _showDeleted = true;
   String _query = '';
-
+ 
   @override
   void initState() {
     super.initState();
     _loadFirstPage();
   }
-
+ 
   Future<void> _loadFirstPage() async {
     setState(() => _loading = true);
     try {
@@ -42,7 +42,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       setState(() => _loading = false);
     }
   }
-
+ 
   Future<void> _loadMore() async {
     if (_docs.isEmpty || _loadingMore) return;
     setState(() => _loadingMore = true);
@@ -58,9 +58,9 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       setState(() => _loadingMore = false);
     }
   }
-
+ 
   Future<void> _refresh() => _loadFirstPage();
-
+ 
   List<QueryDocumentSnapshot<Map<String, dynamic>>> get _visible {
     var list = _docs.where((d) {
       final data = d.data();
@@ -73,12 +73,12 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     }
     return list;
   }
-
+ 
   Future<void> _act(Future<void> Function() action) async {
     await action();
     await _refresh();
   }
-
+ 
   @override
   Widget build(BuildContext context) {
     final visible = _visible;
@@ -165,7 +165,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             ),
     );
   }
-
+ 
   Widget _deviceCard(String deviceId, Map<String, dynamic> data) {
     final activeUntilStr = data['active_until'] as String?;
     final activeUntil = activeUntilStr != null ? DateTime.tryParse(activeUntilStr) : null;
@@ -173,7 +173,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     final isBlocked = data['blocked'] == true && !isActive;
     final isVerified = data['verified'] != false;
     final isDeleted = data['deleted'] == true;
-
+ 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -220,9 +220,13 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     _actionBtn('تفعيل لشهر', AppColors.goldBright, () => _act(() =>
                         FirestoreService.instance.adminSetActiveUntil(
                             deviceId, DateTime.now().add(const Duration(days: 30))))),
-                    _actionBtn('تفعيل دائم', AppColors.goldBright, () => _act(() =>
-                        FirestoreService.instance.adminSetActiveUntil(
-                            deviceId, DateTime.now().add(const Duration(days: 3650))))),
+                    _actionBtn('تفعيل دائم', AppColors.goldBright, () => _act(() {
+                          final now = DateTime.now();
+                          final in100Years =
+                              DateTime(now.year + 100, now.month, now.day);
+                          return FirestoreService.instance
+                              .adminSetActiveUntil(deviceId, in100Years);
+                        })),
                     if (isBlocked)
                       _actionBtn('فك الحظر', AppColors.sage,
                           () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, false))),
@@ -239,7 +243,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       ),
     );
   }
-
+ 
   Widget _statusChip(String label, bool active) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -252,7 +256,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               color: active ? AppColors.sage : AppColors.danger, fontSize: 11, fontWeight: FontWeight.w600)),
     );
   }
-
+ 
   Widget _actionBtn(String label, Color color, VoidCallback onTap) {
     return OutlinedButton(
       onPressed: onTap,
