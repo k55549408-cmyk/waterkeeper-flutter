@@ -219,8 +219,6 @@ class _ProductEditorDialog extends StatefulWidget {
 
 class _ProductEditorDialogState extends State<_ProductEditorDialog> {
   late final TextEditingController _name;
-  late final TextEditingController _desc;
-  late final TextEditingController _barcode;
   late String _category;
   late List<ProductVariant> _variants;
   String? _error;
@@ -230,8 +228,6 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
     super.initState();
     final e = widget.existing;
     _name = TextEditingController(text: e?.name ?? '');
-    _desc = TextEditingController(text: e?.desc ?? '');
-    _barcode = TextEditingController(text: e?.barcode ?? '');
     _category = e?.category.isNotEmpty == true ? e!.category : _ProductsScreenState.categories[1];
     _variants = e != null && e.variants.isNotEmpty
         ? e.variants.map((v) => ProductVariant(id: v.id, name: v.name, price: v.price, stock: v.stock)).toList()
@@ -260,10 +256,10 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
       id: widget.existing?.id ?? const Uuid().v4(),
       name: name,
       price: validVariants.first.price,
-      desc: _desc.text.trim(),
+      desc: widget.existing?.desc ?? '',
       category: _category,
       stock: validVariants.fold<int>(0, (s, v) => s + v.stock),
-      barcode: _barcode.text.trim().isEmpty ? null : _barcode.text.trim(),
+      barcode: widget.existing?.barcode,
       orderCount: widget.existing?.orderCount ?? 0,
       variants: validVariants,
     );
@@ -300,8 +296,6 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
                 onChanged: (v) => setState(() => _category = v ?? _category),
               ),
             ),
-            _field('الباركود (اختياري)', _barcode, keyboardType: TextInputType.number),
-            _field('الوصف', _desc),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -349,7 +343,8 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
               initialValue: v.name,
               style: const TextStyle(color: AppColors.ivory, fontSize: 13),
               decoration: const InputDecoration(hintText: 'اسم النوع (مثال: كبير)', hintStyle: TextStyle(fontSize: 12)),
-              onChanged: (val) => _variants[idx] = ProductVariant(id: v.id, name: val, price: v.price, stock: v.stock),
+              onChanged: (val) => _variants[idx] = ProductVariant(
+                  id: _variants[idx].id, name: val, price: _variants[idx].price, stock: _variants[idx].stock),
             ),
           ),
           const SizedBox(width: 6),
@@ -360,8 +355,11 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
               keyboardType: TextInputType.number,
               style: const TextStyle(color: AppColors.ivory, fontSize: 13),
               decoration: const InputDecoration(hintText: 'السعر', hintStyle: TextStyle(fontSize: 12)),
-              onChanged: (val) => _variants[idx] =
-                  ProductVariant(id: v.id, name: v.name, price: double.tryParse(val) ?? 0, stock: v.stock),
+              onChanged: (val) => _variants[idx] = ProductVariant(
+                  id: _variants[idx].id,
+                  name: _variants[idx].name,
+                  price: double.tryParse(val) ?? 0,
+                  stock: _variants[idx].stock),
             ),
           ),
           const SizedBox(width: 6),
@@ -369,8 +367,9 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
             iconSize: 18,
             color: AppColors.sage,
             onPressed: () => setState(() {
-              final nv = v.stock > 0 ? v.stock - 1 : 0;
-              _variants[idx] = ProductVariant(id: v.id, name: v.name, price: v.price, stock: nv);
+              final cur = _variants[idx];
+              final nv = cur.stock > 0 ? cur.stock - 1 : 0;
+              _variants[idx] = ProductVariant(id: cur.id, name: cur.name, price: cur.price, stock: nv);
             }),
             icon: const Icon(Icons.remove_circle_outline),
           ),
@@ -384,7 +383,8 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
             iconSize: 18,
             color: AppColors.sage,
             onPressed: () => setState(() {
-              _variants[idx] = ProductVariant(id: v.id, name: v.name, price: v.price, stock: v.stock + 1);
+              final cur = _variants[idx];
+              _variants[idx] = ProductVariant(id: cur.id, name: cur.name, price: cur.price, stock: cur.stock + 1);
             }),
             icon: const Icon(Icons.add_circle_outline),
           ),
