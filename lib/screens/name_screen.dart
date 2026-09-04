@@ -1,32 +1,34 @@
 import 'package:flutter/material.dart';
 import '../services/local_store_service.dart';
+import '../services/firestore_service.dart';
+import '../services/subscription_service.dart';
 import '../theme.dart';
-
+ 
 class NameScreen extends StatefulWidget {
   final bool editMode;
   final VoidCallback? onSaved;
   const NameScreen({super.key, this.editMode = false, this.onSaved});
-
+ 
   @override
   State<NameScreen> createState() => _NameScreenState();
 }
-
+ 
 class _NameScreenState extends State<NameScreen> {
   final _controller = TextEditingController();
   String? _error;
-
+ 
   @override
   void initState() {
     super.initState();
     if (widget.editMode) _loadExisting();
   }
-
+ 
   Future<void> _loadExisting() async {
     final name = await LocalStoreService.instance
         .getString(StorageKeys.username);
     if (name != null) _controller.text = name;
   }
-
+ 
   Future<void> _save() async {
     final val = _controller.text.trim();
     if (val.isEmpty) {
@@ -34,6 +36,18 @@ class _NameScreenState extends State<NameScreen> {
       return;
     }
     await LocalStoreService.instance.setString(StorageKeys.username, val);
+    if (widget.editMode) {
+      // العميل عدّل اسمه بنفسه من داخل التطبيق — لازم ننعكس فورًا على
+      // مستند الجهاز بفايرستور، وإلا بضل الاسم القديم (أول اسم انسجل)
+      // ظاهر بلوحة الأدمن حتى لو غيّره العميل عدة مرات بعدها.
+      try {
+        final deviceId = await SubscriptionService.instance.getDeviceId();
+        await FirestoreService.instance.updateDeviceName(deviceId, val);
+      } catch (_) {
+        // بدون إنترنت: الاسم بيضل محفوظ محليًا، وبينعكس على فايرستور
+        // بأول مزامنة تفعيل/تشغيل لاحقة تلقائيًا.
+      }
+    }
     if (!mounted) return;
     if (widget.editMode) {
       Navigator.of(context).pop();
@@ -41,7 +55,7 @@ class _NameScreenState extends State<NameScreen> {
       widget.onSaved?.call();
     }
   }
-
+ 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
