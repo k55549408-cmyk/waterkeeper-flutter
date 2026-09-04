@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../services/pin_service.dart';
 import '../theme.dart';
 import '../app_version.dart';
-import 'app_toast.dart';
 import 'daily_summary_dialog.dart';
 import '../services/super_assistant_service.dart';
 
@@ -336,6 +336,7 @@ class _BiometricTabState extends State<_BiometricTab> {
   bool _available = false;
   bool _enabled = false;
   bool _loading = true;
+  String? _error;
   final _localAuth = LocalAuthentication();
 
   @override
@@ -357,7 +358,30 @@ class _BiometricTabState extends State<_BiometricTab> {
     });
   }
 
+  /// يحوّل كود الخطأ التقني إلى رسالة عربية مفهومة، بدل ما نعرض للعميل نص
+  /// الاستثناء الخام (PlatformException(...)).
+  String _friendlyError(Object e) {
+    if (e is PlatformException) {
+      switch (e.code) {
+        case 'NotAvailable':
+          return 'البصمة غير متاحة على هذا الجهاز حاليًا.';
+        case 'NotEnrolled':
+          return 'ما في بصمة مسجّلة على الجهاز — سجّل بصمة من إعدادات الجهاز أولاً.';
+        case 'LockedOut':
+          return 'محاولات كثيرة خاطئة بالبصمة — انتظر قليلًا وحاول مجددًا.';
+        case 'PermanentlyLockedOut':
+          return 'تم قفل البصمة نهائيًا لكثرة المحاولات — افتح الجهاز بكلمة المرور لإعادة تفعيلها من إعدادات الجهاز.';
+        case 'PasscodeNotSet':
+          return 'يجب ضبط قفل شاشة على الجهاز أولاً (نمط أو رمز أو بصمة) قبل تفعيل هذه الميزة.';
+        default:
+          return 'تعذّر تفعيل البصمة — تأكد من إعدادات البصمة بالجهاز وحاول مرة أخرى.';
+      }
+    }
+    return 'تعذّر تفعيل البصمة — حاول مرة أخرى.';
+  }
+
   Future<void> _enable() async {
+    setState(() => _error = null);
     try {
       final ok = await _localAuth.authenticate(
         localizedReason: 'تفعيل الدخول بالبصمة إلى المتجر الافتراضي',
@@ -368,10 +392,11 @@ class _BiometricTabState extends State<_BiometricTab> {
       }
     } catch (e) {
       // كانت الأخطاء تُبلع بصمت هون، فكان الزر يبين وكأنه "ما بيتفاعل".
-      // منعرض السبب الحقيقي للعميل (عادة: الجهاز نفسه رافض المصادقة أو ماعندوش
-      // بصمة مسجّلة بإعدادات النظام) بدل ما نسكت.
+      // منعرض رسالة عربية واضحة داخل نفس التبويب (مو عبر SnackBar) لأن
+      // ScaffoldMessenger بيربط بالـ Scaffold يلي تحت النافذة المنبثقة، فكان
+      // التنبيه يظهر خلف النافذة بدل فوقها.
       if (mounted) {
-        AppToast.show(context, 'تعذّر تفعيل البصمة: ${e.toString()}');
+        setState(() => _error = _friendlyError(e));
       }
     }
   }
@@ -400,6 +425,13 @@ class _BiometricTabState extends State<_BiometricTab> {
             const Text('جهازك لا يدعم البصمة أو لم تُفعَّل من إعدادات النظام.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.sage, fontSize: 12)),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(_error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.danger, fontSize: 12)),
+            ),
           const SizedBox(height: 20),
           if (_available)
             ElevatedButton(
