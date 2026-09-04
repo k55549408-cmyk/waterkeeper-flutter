@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import '../services/pin_service.dart';
-import '../services/chat_mode_service.dart';
 import '../theme.dart';
 import '../app_version.dart';
-import '../services/super_assistant_service.dart';
+import 'app_toast.dart';
 import 'daily_summary_dialog.dart';
+import '../services/super_assistant_service.dart';
 
 /// يطابق appGuideOverlay بالأصل: نافذة فيها 3 تبويبات (دليل / المساعد /
 /// البصمة)، تُفتح من زر عائم بالشاشة الرئيسية.
@@ -137,10 +137,9 @@ class _ChatTab extends StatefulWidget {
 }
 
 class _ChatTabState extends State<_ChatTab> {
-  ChatMode? _mode;
-  bool _loadingMode = true;
+  bool _loading = true;
   bool _sending = false;
-  bool _checkingConnectivity = false;
+  bool _unavailable = false;
   int? _quotaRemaining;
   int? _quotaLimit;
   final _messages = <_ChatMessage>[
@@ -156,12 +155,13 @@ class _ChatTabState extends State<_ChatTab> {
   }
 
   Future<void> _init() async {
-    final m = await ChatModeService.instance.getMode();
+    final ok = await SuperAssistantService.instance.checkConnectivity();
+    if (!mounted) return;
     setState(() {
-      _mode = m;
-      _loadingMode = false;
+      _unavailable = !ok;
+      _loading = false;
     });
-    if (m == ChatMode.superMode) _refreshQuota();
+    if (ok) _refreshQuota();
   }
 
   Future<void> _refreshQuota() async {
@@ -174,26 +174,6 @@ class _ChatTabState extends State<_ChatTab> {
     }
   }
 
-  Future<void> _chooseMode(ChatMode mode) async {
-    if (mode == ChatMode.superMode) {
-      setState(() => _checkingConnectivity = true);
-      final ok = await SuperAssistantService.instance.checkConnectivity();
-      if (!mounted) return;
-      setState(() => _checkingConnectivity = false);
-      if (!ok) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('تعذّر الوصول للمساعد الفائق الآن — تحقق من الاتصال')),
-          );
-        }
-        return;
-      }
-    }
-    await ChatModeService.instance.setMode(mode);
-    setState(() => _mode = mode);
-    if (mode == ChatMode.superMode) _refreshQuota();
-  }
-
   Future<void> _send() async {
     final text = _input.text.trim();
     if (text.isEmpty || _sending) return;
@@ -203,19 +183,14 @@ class _ChatTabState extends State<_ChatTab> {
       _sending = true;
     });
 
-    String reply;
-    if (_mode == ChatMode.superMode) {
-      final history = _messages
-          .take(_messages.length - 1)
-          .where((m) => m != _messages.first)
-          .map((m) => {'role': m.fromUser ? 'user' : 'assistant', 'content': m.text})
-          .toList();
-      final answer = await SuperAssistantService.instance.ask(text, history);
-      reply = answer ?? 'ما قدرت أوصل جواب دقيق حاليًا — جرّب لاحقًا أو بالمساعد العادي.';
-      _refreshQuota();
-    } else {
-      reply = 'لا توجد إجابة مطابقة بقاعدة المعرفة المحلية بعد.';
-    }
+    final history = _messages
+        .take(_messages.length - 1)
+        .where((m) => m != _messages.first)
+        .map((m) => {'role': m.fromUser ? 'user' : 'assistant', 'content': m.text})
+        .toList();
+    final answer = await SuperAssistantService.instance.ask(text, history);
+    final reply = answer ?? 'ما قدرت أوصل جواب دقيق حاليًا — جرّب لاحقًا.';
+    _refreshQuota();
 
     if (!mounted) return;
     setState(() {
@@ -226,49 +201,54 @@ class _ChatTabState extends State<_ChatTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loadingMode) {
+    if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 10, 12, 4),
           child: Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text('تُمسح هذه المحادثة تلقائيًا بعد 12 ساعة',
                     style: TextStyle(color: AppColors.sage, fontSize: 11)),
               ),
-              if (_mode != null)
-                TextButton.icon(
-                  onPressed: () => setState(() => _mode = null),
-                  icon: const Icon(Icons.sync_alt, size: 14, color: AppColors.goldBright),
-                  label: Text(
-                    _mode == ChatMode.superMode ? '⚡ الفائق' : '◦ العادي',
-                    style: const TextStyle(color: AppColors.goldBright, fontSize: 12),
-                  ),
-                ),
             ],
           ),
         ),
-        if (_mode == ChatMode.superMode) _quotaBadge(),
-        if (_mode != null)
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: TextButton.icon(
-                onPressed: () => showDialog(
-                  context: context,
-                  builder: (_) => const DailySummaryDialog(),
-                ),
-                icon: const Icon(Icons.summarize_outlined, size: 15, color: AppColors.goldBright),
-                label: const Text('الملخص اليومي', style: TextStyle(color: AppColors.goldBright, fontSize: 12)),
+        if (_unavailable)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              margin: const EdgeInsets.only(bottom: 6),
+              decoration: BoxDecoration(
+                color: AppColors.danger.withOpacity(.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.danger.withOpacity(.4)),
               ),
+              child: const Text('تعذّر الوصول للمساعد الآن — تحقق من الاتصال',
+                  style: TextStyle(color: AppColors.danger, fontSize: 12)),
             ),
           ),
+        _quotaBadge(),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: TextButton.icon(
+              onPressed: () => showDialog(
+                context: context,
+                builder: (_) => const DailySummaryDialog(),
+              ),
+              icon: const Icon(Icons.summarize_outlined, size: 15, color: AppColors.goldBright),
+              label: const Text('الملخص اليومي', style: TextStyle(color: AppColors.goldBright, fontSize: 12)),
+            ),
+          ),
+        ),
         Expanded(
-          child: _mode == null ? _modeSelectBubble() : _messagesList(),
+          child: _messagesList(),
         ),
         Padding(
           padding: const EdgeInsets.all(10),
@@ -277,7 +257,6 @@ class _ChatTabState extends State<_ChatTab> {
               Expanded(
                 child: TextField(
                   controller: _input,
-                  enabled: _mode != null,
                   style: const TextStyle(color: AppColors.ivory, fontSize: 13),
                   decoration: InputDecoration(
                     hintText: 'اكتب سؤالك...',
@@ -291,7 +270,7 @@ class _ChatTabState extends State<_ChatTab> {
                 ),
               ),
               IconButton(
-                onPressed: _mode == null || _sending ? null : _send,
+                onPressed: _sending ? null : _send,
                 icon: _sending
                     ? const SizedBox(
                         width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -318,49 +297,6 @@ class _ChatTabState extends State<_ChatTab> {
       ),
       child: Text('الأسئلة الذكية المتبقية اليوم: $_quotaRemaining من $_quotaLimit',
           style: const TextStyle(color: AppColors.goldBright, fontSize: 11)),
-    );
-  }
-
-  Widget _modeSelectBubble() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('اختر نوع المساعد قبل ما تسأل:',
-                style: TextStyle(color: AppColors.ivory)),
-            const SizedBox(height: 14),
-            if (_checkingConnectivity)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 10),
-                child: Text('جاري التحقق من الاتصال...',
-                    style: TextStyle(color: AppColors.sage, fontSize: 12)),
-              ),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              alignment: WrapAlignment.center,
-              children: [
-                OutlinedButton(
-                  onPressed: _checkingConnectivity ? null : () => _chooseMode(ChatMode.basic),
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.ivory,
-                      side: const BorderSide(color: AppColors.gold)),
-                  child: const Text('المساعد العادي'),
-                ),
-                ElevatedButton(
-                  onPressed: _checkingConnectivity ? null : () => _chooseMode(ChatMode.superMode),
-                  style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.goldBright,
-                      foregroundColor: const Color(0xFF1B1206)),
-                  child: const Text('المساعد الفائق'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -430,7 +366,14 @@ class _BiometricTabState extends State<_BiometricTab> {
         await PinService.instance.setBiometricEnabled(true);
         setState(() => _enabled = true);
       }
-    } catch (_) {}
+    } catch (e) {
+      // كانت الأخطاء تُبلع بصمت هون، فكان الزر يبين وكأنه "ما بيتفاعل".
+      // منعرض السبب الحقيقي للعميل (عادة: الجهاز نفسه رافض المصادقة أو ماعندوش
+      // بصمة مسجّلة بإعدادات النظام) بدل ما نسكت.
+      if (mounted) {
+        AppToast.show(context, 'تعذّر تفعيل البصمة: ${e.toString()}');
+      }
+    }
   }
 
   Future<void> _disable() async {
