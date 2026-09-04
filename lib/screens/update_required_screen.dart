@@ -90,8 +90,7 @@ class _UpdateRequiredScreenState extends State<UpdateRequiredScreen> {
                       style: AppFonts.tajawal(
                         color: AppColors.goldBright,
                         fontSize: 12,
-                        decoration: TextDecoration.underline,
-                      ),
+                      ).copyWith(decoration: TextDecoration.underline),
                     ),
                   ),
                 ),
