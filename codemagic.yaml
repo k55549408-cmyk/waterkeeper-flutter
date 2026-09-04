@@ -5,12 +5,21 @@ workflows:
     environment:
       flutter: stable
       android_signing:
-        - waterkeeper_keystore
+        - waterkeeper_keystore_v2
     scripts:
       - name: Generate missing platform folders (android)
         script: |
           if [ ! -d "android" ]; then
             flutter create . --platforms=android --org com.waterkeeper --project-name waterkeeper_flutter
+          fi
+      - name: Set app display name
+        script: |
+          # android/ بينولّد من الصفر بكل بيلد، فلازم نضبط اسم التطبيق (يلي
+          # بيبين تحت الأيقونة عالموبايل) هون بكل مرة وإلا بيرجع لاسم المشروع
+          # الافتراضي "waterkeeper_flutter".
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            perl -pi -e 's/android:label="[^"]*"/android:label="المتجر الافتراضي"/' "$MANIFEST"
           fi
       - name: Fix local_auth (fingerprint) Android setup
         script: |
