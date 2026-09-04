@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
 import '../widgets/crest_icon.dart';
 import '../services/subscription_service.dart';
@@ -16,6 +17,7 @@ class UpdateRequiredScreen extends StatefulWidget {
 class _UpdateRequiredScreenState extends State<UpdateRequiredScreen> {
   String? _url;
   bool _copied = false;
+  String? _openError;
 
   @override
   void initState() {
@@ -32,6 +34,23 @@ class _UpdateRequiredScreenState extends State<UpdateRequiredScreen> {
     if (_url == null) return;
     await Clipboard.setData(ClipboardData(text: _url!));
     if (mounted) setState(() => _copied = true);
+  }
+
+  Future<void> _openLink() async {
+    if (_url == null) return;
+    setState(() => _openError = null);
+    final uri = Uri.tryParse(_url!);
+    try {
+      final launched = uri != null &&
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && mounted) {
+        setState(() => _openError = 'تعذّر فتح الرابط تلقائيًا، انسخه وافتحه من المتصفح.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _openError = 'تعذّر فتح الرابط تلقائيًا، انسخه وافتحه من المتصفح.');
+      }
+    }
   }
 
   @override
@@ -55,20 +74,46 @@ class _UpdateRequiredScreenState extends State<UpdateRequiredScreen> {
               ),
               if (_url != null) ...[
                 const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.panel,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.gold.withOpacity(.35)),
-                  ),
-                  child: SelectableText(
-                    _url!,
-                    textAlign: TextAlign.center,
-                    style: AppFonts.tajawal(color: AppColors.ivory, fontSize: 12),
+                InkWell(
+                  onTap: _openLink,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.panel,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.gold.withOpacity(.35)),
+                    ),
+                    child: Text(
+                      _url!,
+                      textAlign: TextAlign.center,
+                      style: AppFonts.tajawal(
+                        color: AppColors.goldBright,
+                        fontSize: 12,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
                   ),
                 ),
+                if (_openError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _openError!,
+                    textAlign: TextAlign.center,
+                    style: AppFonts.tajawal(color: AppColors.danger, fontSize: 11),
+                  ),
+                ],
                 const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: _openLink,
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: const Text('فتح رابط التحديث'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.goldBright,
+                    foregroundColor: const Color(0xFF1B1206),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: _copy,
                   icon: Icon(_copied ? Icons.check : Icons.copy, size: 16),
