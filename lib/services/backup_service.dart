@@ -41,7 +41,7 @@ class BackupService {
 
   /// يعيد null لو الملف غير صالح، أو خريطة البيانات المستخرجة للتأكيد قبل الاستبدال.
   Future<Map<String, dynamic>?> pickAndValidateBackupFile() async {
-    final result = await FilePicker.pickFiles(
+    final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['json'],
     );
