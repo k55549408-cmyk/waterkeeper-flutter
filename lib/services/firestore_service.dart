@@ -184,4 +184,3 @@ class FirestoreService {
   Future<void> dismissUnansweredQuestion(String id) =>
       _db.collection('assistant_kb_unanswered').doc(id).delete();
 }
- 
