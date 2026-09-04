@@ -45,7 +45,6 @@ class SubscriptionService {
 
   final _local = LocalStoreService.instance;
 
-  // ---------- معرّف الجهاز ----------
   Future<String> getDeviceId() async {
     var id = await _local.getString(StorageKeys.deviceId);
     if (id == null || id.isEmpty) {
@@ -57,7 +56,6 @@ class SubscriptionService {
     return id;
   }
 
-  // ---------- تاريخ الانتهاء ----------
   Future<bool> hasStoredExpiry() async {
     final saved = await _local.getString(StorageKeys.expiryDate);
     return saved != null && saved.isNotEmpty;
@@ -92,13 +90,10 @@ class SubscriptionService {
         await FirestoreService.instance
             .registerOrUpdateDevice(deviceId, activeUntil: iso);
       } else {
-        // إصلاح مطابق للـ PWA: "غير موجود" من الكاش المحلي لا يُعتبر دليلًا
-        // كافيًا — نتجاهل هذه الكتابة ونتركها لمحاولة لاحقة بدل المخاطرة
-        // بإنشاء مستند مكرر لعميل مسجَّل فعليًا على السيرفر.
         if (doc.metadata.isFromCache) return;
         final alreadyRegistered =
             await _local.getBool(StorageKeys.deviceRegistered);
-        if (alreadyRegistered) return; // حُذف عمدًا من الأدمن، لا نعيد إنشاءه
+        if (alreadyRegistered) return;
         await FirestoreService.instance.registerOrUpdateDevice(
           deviceId,
           activeUntil: iso,
@@ -106,26 +101,18 @@ class SubscriptionService {
         );
       }
       await _local.setBool(StorageKeys.deviceRegistered, true);
-    } catch (_) {
-      // بدون إنترنت أو تعذر الوصول: التفعيل المحلي يبقى شغالًا، وتُعاد المزامنة لاحقًا
-    }
+    } catch (_) {}
   }
 
-  /// يسجّل الجهاز أو يزامن حالته من Firestore عند بدء التطبيق.
-  /// يعيد true إذا تأكد أن الأدمن حذف هذا الجهاز حذفًا نهائيًا صريحًا
-  /// (deleted:true) — عندها يكون التخزين المحلي قد أُعيد تصفيره بالكامل
-  /// (باستثناء هوية الجهاز) والمتصل عليه إعادة تشغيل تسلسل الإقلاع من الصفر.
   Future<bool> syncDeviceStatusFromFirebase() async {
     try {
       final deviceId = await getDeviceId();
       final doc = await FirestoreService.instance.fetchDeviceDoc(deviceId);
       if (!doc.exists) {
-        // نفس حذر الـ PWA: رد "غير موجود" من الكاش المحلي لا يُعامَل كتأكيد
-        // — نتجاهله ونعتمد على آخر قيمة محلية موثوقة لحين تأكيد حقيقي من السيرفر.
         if (doc.metadata.isFromCache) return false;
         final alreadyRegistered =
             await _local.getBool(StorageKeys.deviceRegistered);
-        if (alreadyRegistered) return false; // نعتمد على آخر حالة محفوظة محليًا
+        if (alreadyRegistered) return false;
         final name = await _local.getString(StorageKeys.username) ?? '';
         await FirestoreService.instance.registerOrUpdateDevice(
           deviceId,
@@ -133,13 +120,6 @@ class SubscriptionService {
           name: name,
         );
         await _local.setBool(StorageKeys.deviceRegistered, true);
-        // نطابق محليًا نفس القيم الافتراضية يلي كتبناها للتو على السيرفر
-        // (verified: false, blocked: false) — قبل هالسطرين كان المفتاح
-        // المحلي waterkeeper_verified_v1 يضل غير موجود إطلاقًا لجهاز جديد،
-        // وبما إن isVerified() كانت ترجع "true" افتراضيًا لو المفتاح مش
-        // موجود، كانت شارة التوثيق تظهر بمجرد ما العميل يفعّل الاشتراك
-        // بكود التجديد — بدون أي إجراء فعلي من لوحة تحكم المطوّر. هلق صار
-        // التوثيق يعتمد حصرًا على "استعادة التوثيق" من لوحتك، متل ما لازم.
         await _local.setBool(StorageKeys.blocked, false);
         await _local.setBool(StorageKeys.verified, false);
         return false;
@@ -149,7 +129,6 @@ class SubscriptionService {
       }
       final status = DeviceStatus.fromMap(doc.id, doc.data()!);
       if (status.deleted) {
-        // تأكيد صريح من لوحة الأدمن — نصفّر كل شيء محليًا فيما عدا هوية الجهاز.
         await _local.resetKeepingDeviceIdentity();
         return true;
       }
@@ -160,12 +139,10 @@ class SubscriptionService {
       await _local.setBool(StorageKeys.verified, status.verified);
       return false;
     } catch (_) {
-      // لا اتصال؛ نعتمد على القيم المحلية المخزنة سابقًا
       return false;
     }
   }
 
-  // ---------- رمز التجديد ----------
   Future<String> getRenewalCode() async {
     return await _local.getString(StorageKeys.renewalCode) ?? _defaultRenewalCode;
   }
@@ -182,9 +159,6 @@ class SubscriptionService {
       if (code is String && code.trim().isNotEmpty) {
         await _local.setString(StorageKeys.renewalCode, code.trim());
       }
-      // ---------- فرض التحديث ----------
-      // نفس رابط الإعدادات البعيدة (gist) يحمل كمان "أقل رقم بناء مسموح"
-      // ورابط تحميل النسخة الجديدة — بدون أي قراءة إضافية من Firestore.
       final minBuild = data['min_build'];
       if (minBuild is int) {
         await _setInt(_minBuildKey, minBuild);
@@ -196,17 +170,12 @@ class SubscriptionService {
       if (downloadUrl is String && downloadUrl.trim().isNotEmpty) {
         await _local.setString(_updateUrlKey, downloadUrl.trim());
       }
-    } catch (_) {
-      // بدون إنترنت: يبقى يعتمد على آخر كود/رقم بناء محفوظ محليًا
-    }
+    } catch (_) {}
   }
 
   static const _minBuildKey = 'waterkeeper_min_build_v1';
   static const _updateUrlKey = 'waterkeeper_update_url_v1';
 
-  /// true فقط إذا وصلنا سابقًا (من الإعدادات البعيدة) رقم بناء أعلى من
-  /// النسخة المثبَّتة حاليًا فعليًا. جهاز لم يتصل بالإنترنت أبدًا يبقى
-  /// يعمل بشكل طبيعي (fail-open) لحد ما يتأكد الفحص فعليًا من السيرفر.
   Future<bool> isUpdateRequired() async {
     final minBuild = await _getInt(_minBuildKey);
     return minBuild > kAppBuildNumber;
@@ -214,7 +183,6 @@ class SubscriptionService {
 
   Future<String?> getUpdateDownloadUrl() => _local.getString(_updateUrlKey);
 
-  // ---------- محاولات وقفل مؤقت لرمز التجديد ----------
   Future<int> _getInt(String key) async =>
       int.tryParse(await _local.getString(key) ?? '0') ?? 0;
   Future<void> _setInt(String key, int v) async =>
@@ -236,7 +204,6 @@ class SubscriptionService {
     return DateTime.now().millisecondsSinceEpoch < until;
   }
 
-  /// يعيد: null إذا نجح التجديد، أو رسالة الخطأ، أو مدة القفل بالثواني عبر lockoutSeconds.
   Future<RenewalResult> tryRenewal(String input) async {
     if (await isRenewalLockedOut()) {
       final until = await getRenewalLockoutUntil();
@@ -270,15 +237,12 @@ class SubscriptionService {
   Future<bool> isVerified() async =>
       await _local.getBool(StorageKeys.verified, fallback: false);
 
-  /// شارة التوثيق الذهبية تظهر فقط إذا الاشتراك ساري وغير ملغى التوثيق يدويًا.
   Future<bool> shouldShowVerifiedBadge() async {
     final expired = await isExpired();
     final verified = await isVerified();
     return !expired && verified;
   }
 
-  /// فحص حيّ (من السيرفر مباشرة) لحالة إيقاف الشكاوى — يُستخدم عند فتح
-  /// نافذة الإبلاغ عن مشكلة. يعيد null لو تعذّر الوصول (بلا إنترنت).
   Future<bool?> checkIssuesBlockedFresh() async {
     try {
       final deviceId = await getDeviceId();
