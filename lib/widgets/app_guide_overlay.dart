@@ -4,9 +4,8 @@ import '../services/pin_service.dart';
 import '../services/chat_mode_service.dart';
 import '../theme.dart';
 import '../app_version.dart';
-import 'app_toast.dart';
-import 'daily_summary_dialog.dart';
 import '../services/super_assistant_service.dart';
+import 'daily_summary_dialog.dart';
 
 /// يطابق appGuideOverlay بالأصل: نافذة فيها 3 تبويبات (دليل / المساعد /
 /// البصمة)، تُفتح من زر عائم بالشاشة الرئيسية.
@@ -431,14 +430,7 @@ class _BiometricTabState extends State<_BiometricTab> {
         await PinService.instance.setBiometricEnabled(true);
         setState(() => _enabled = true);
       }
-    } catch (e) {
-      // كانت الأخطاء تُبلع بصمت هون، فكان الزر يبين وكأنه "ما بيتفاعل".
-      // منعرض السبب الحقيقي للعميل (عادة: الجهاز نفسه رافض المصادقة أو ماعندوش
-      // بصمة مسجّلة بإعدادات النظام) بدل ما نسكت.
-      if (mounted) {
-        AppToast.show(context, 'تعذّر تفعيل البصمة: ${e.toString()}');
-      }
-    }
+    } catch (_) {}
   }
 
   Future<void> _disable() async {
