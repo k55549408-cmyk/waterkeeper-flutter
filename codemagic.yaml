@@ -12,15 +12,6 @@ workflows:
           if [ ! -d "android" ]; then
             flutter create . --platforms=android --org com.waterkeeper --project-name waterkeeper_flutter
           fi
-      - name: Set app display name
-        script: |
-          # android/ بينولّد من الصفر بكل بيلد، فلازم نضبط اسم التطبيق (يلي
-          # بيبين تحت الأيقونة عالموبايل) هون بكل مرة وإلا بيرجع لاسم المشروع
-          # الافتراضي "waterkeeper_flutter".
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if [ -f "$MANIFEST" ]; then
-            perl -pi -e 's/android:label="[^"]*"/android:label="المتجر الافتراضي"/' "$MANIFEST"
-          fi
       - name: Fix local_auth (fingerprint) Android setup
         script: |
           # local_auth محتاج الـ Activity الرئيسية تكون FlutterFragmentActivity
@@ -28,15 +19,29 @@ workflows:
           # authenticate() بترمي استثناء بصمت ويظل زر "تفعيل البصمة" ما بيستجيب.
           # وبما إن مجلد android بينولّد من الصفر بكل بيلد، لازم نصلّحه هون
           # بعد كل "flutter create" وقبل البناء.
+          # نجرب Kotlin أولاً، وإذا القالب طلع بصيغة Java منجرب هيك كمان
+          # (قبل هيك كان السكربت بيصلّح Kotlin بس، وبسكت إذا الملف كان Java).
           MAIN_ACTIVITY=$(find android/app/src/main -name "MainActivity.kt")
           if [ -n "$MAIN_ACTIVITY" ]; then
             sed -i 's/io\.flutter\.embedding\.android\.FlutterActivity/io.flutter.embedding.android.FlutterFragmentActivity/' "$MAIN_ACTIVITY"
             sed -i 's/: *FlutterActivity()/: FlutterFragmentActivity()/' "$MAIN_ACTIVITY"
           fi
+          MAIN_ACTIVITY_JAVA=$(find android/app/src/main -name "MainActivity.java")
+          if [ -n "$MAIN_ACTIVITY_JAVA" ]; then
+            sed -i 's/io\.flutter\.embedding\.android\.FlutterActivity/io.flutter.embedding.android.FlutterFragmentActivity/' "$MAIN_ACTIVITY_JAVA"
+            sed -i 's/extends FlutterActivity/extends FlutterFragmentActivity/' "$MAIN_ACTIVITY_JAVA"
+          fi
+          if [ -z "$MAIN_ACTIVITY" ] && [ -z "$MAIN_ACTIVITY_JAVA" ]; then
+            echo "تحذير: ما لقيت MainActivity.kt ولا MainActivity.java — البصمة رح تفشل!"
+          fi
 
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ] && ! grep -q "USE_BIOMETRIC" "$MANIFEST"; then
             perl -0777 -pi -e 's/(<manifest[^>]*>)/$1\n    <uses-permission android:name="android.permission.USE_BIOMETRIC"\/>/' "$MANIFEST"
+          fi
+          if [ -f "$MANIFEST" ] && ! grep -q "USE_FINGERPRINT" "$MANIFEST"; then
+            # مطلوبة للأجهزة الأقدم من أندرويد 9 (API < 28)
+            perl -0777 -pi -e 's/(<manifest[^>]*>)/$1\n    <uses-permission android:name="android.permission.USE_FINGERPRINT"\/>/' "$MANIFEST"
           fi
       - name: Configure release signing (same key every build)
         script: |
