@@ -4,7 +4,7 @@ import '../services/pin_service.dart';
 import '../theme.dart';
 import '../widgets/crest_icon.dart';
 
-enum _Mode { setup, confirm, verify }
+enum _Mode { setup, verify }
 
 class LockScreen extends StatefulWidget {
   final VoidCallback onUnlocked;
@@ -17,7 +17,6 @@ class LockScreen extends StatefulWidget {
 class _LockScreenState extends State<LockScreen> {
   _Mode _mode = _Mode.verify;
   String _buffer = '';
-  String _firstEntry = '';
   String? _error;
   bool _shake = false;
   int? _lockoutSeconds;
@@ -82,24 +81,9 @@ class _LockScreenState extends State<LockScreen> {
   Future<void> _handleComplete() async {
     switch (_mode) {
       case _Mode.setup:
-        setState(() {
-          _firstEntry = _buffer;
-          _buffer = '';
-          _mode = _Mode.confirm;
-        });
-        break;
-      case _Mode.confirm:
-        if (_buffer == _firstEntry) {
-          await PinService.instance.setPin(_buffer);
-          widget.onUnlocked();
-        } else {
-          _doShake('الرمزان غير متطابقين، حاول مجددًا');
-          setState(() {
-            _mode = _Mode.setup;
-            _buffer = '';
-            _firstEntry = '';
-          });
-        }
+        // إدخال واحد فقط: يُحفظ الرمز فورًا بلا خطوة تأكيد ثانية.
+        await PinService.instance.setPin(_buffer);
+        widget.onUnlocked();
         break;
       case _Mode.verify:
         final result = await PinService.instance.attempt(_buffer);
@@ -147,8 +131,6 @@ class _LockScreenState extends State<LockScreen> {
     switch (_mode) {
       case _Mode.setup:
         return 'إنشاء رمز الدخول';
-      case _Mode.confirm:
-        return 'تأكيد الرمز';
       case _Mode.verify:
         return 'أدخل رمز الدخول';
     }
@@ -158,8 +140,6 @@ class _LockScreenState extends State<LockScreen> {
     switch (_mode) {
       case _Mode.setup:
         return 'اختر رمزًا مكوّنًا من 4 أرقام لحماية التطبيق';
-      case _Mode.confirm:
-        return 'أدخل نفس الرمز مرة أخرى';
       case _Mode.verify:
         return 'لحماية سجل المتجر';
     }
