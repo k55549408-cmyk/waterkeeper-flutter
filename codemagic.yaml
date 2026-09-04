@@ -5,7 +5,7 @@ workflows:
     environment:
       flutter: stable
       android_signing:
-        - waterkeeper_keystore_v2
+        - waterkeeper_keystore
     scripts:
       - name: Generate missing platform folders (android)
         script: |
