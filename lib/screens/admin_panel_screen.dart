@@ -219,11 +219,14 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                           return FirestoreService.instance
                               .adminSetActiveUntil(deviceId, in100Years);
                         })),
-                    if (isBlocked)
-                      _actionBtn('فك الحظر', AppColors.sage,
-                          () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, false))),
                     _actionBtn('إيقاف', AppColors.sage, () => _act(() =>
                         FirestoreService.instance.adminSetActiveUntil(deviceId, null))),
+                    if (isBlocked)
+                      _actionBtn('فك الحظر', AppColors.sage,
+                          () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, false)))
+                    else
+                      _actionBtn('حظر', AppColors.danger,
+                          () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, true))),
                     _actionBtn(isVerified ? 'إلغاء التوثيق' : 'استعادة التوثيق', AppColors.sage,
                         () => _act(() =>
                             FirestoreService.instance.adminSetVerified(deviceId, !isVerified))),
