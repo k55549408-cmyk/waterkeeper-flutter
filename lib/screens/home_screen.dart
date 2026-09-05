@@ -14,6 +14,7 @@ import 'debts_screen.dart';
 import 'sales_screen.dart';
 import 'name_screen.dart';
 import '../widgets/backup_dialog.dart';
+import '../widgets/daily_summary_dialog.dart';
 import '../services/local_store_service.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -102,6 +103,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final backupTile = _HomeTile('نسخة احتياطية', (c) => BackupIcon(color: c), () {
       showDialog(context: context, builder: (_) => const BackupDialog());
     });
+    final summaryTile = _HomeTile('الملخص', (c) => Icon(Icons.summarize_outlined, color: c, size: 24), () {
+      showDialog(context: context, builder: (_) => const DailySummaryDialog());
+    });
 
     return Scaffold(
       backgroundColor: AppColors.bgGradientBottom,
@@ -134,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const CrestIcon.gold(size: 52),
                       _TopIconButton(
                         icon: Icons.help_outline,
-                        tooltip: 'دليل الاستخدام والمساعد',
+                        tooltip: 'دليل استخدام التطبيق',
                         onTap: () => showDialog(
                           context: context,
                           builder: (_) => const AppGuideOverlay(),
@@ -196,6 +200,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: SizedBox(
                             width: rectWidth,
                             child: _RectTileWidget(tile: backupTile),
+                          ),
+                        ),
+                        const SizedBox(height: gap),
+                        Center(
+                          child: SizedBox(
+                            width: rectWidth,
+                            child: _RectTileWidget(tile: summaryTile),
                           ),
                         ),
                       ],
