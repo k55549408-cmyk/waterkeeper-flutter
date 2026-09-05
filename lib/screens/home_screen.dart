@@ -33,6 +33,8 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadExpiry();
     _loadUserName();
     _loadVerified();
+    // يعادل تحديث updateExpiryCountdown()/updateVerifiedBadge() بالـ PWA فور
+    // وصول أي تحديث فوري من لوحة تحكم المطوّر أثناء وجود العميل على الرئيسية.
     RealtimeStatusService.instance.statusTick.addListener(_onStatusChanged);
   }
 
@@ -85,7 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
           MaterialPageRoute(builder: (_) => const CustomerScreen()),
         );
       }),
-      _HomeTile('الديون', (c) => AppIcon(AppIcon.debts, color: c), () {
+      _HomeTile('الديون', (c) => DebtsIcon(color: c), () {
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const DebtsScreen()),
         );
@@ -101,8 +103,16 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     return Scaffold(
-      backgroundColor: AppColors.ink,
-      body: SafeArea(
+      backgroundColor: AppColors.bgGradientBottom,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [AppColors.bgGradientTop, AppColors.bgGradientBottom],
+          ),
+        ),
+        child: SafeArea(
         child: Stack(
           children: [
             SingleChildScrollView(
@@ -113,20 +123,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       _TopIconButton(
-                        icon: Icons.help_outline,
-                        tooltip: 'دليل الاستخدام والمساعد',
-                        onTap: () => showDialog(
-                          context: context,
-                          builder: (_) => const AppGuideOverlay(),
-                        ),
-                      ),
-                      const CrestIcon.gold(size: 52),
-                      _TopIconButton(
                         icon: Icons.chat_bubble_outline,
                         tooltip: 'الإبلاغ عن مشكلة',
                         onTap: () => showDialog(
                           context: context,
                           builder: (_) => const ReportIssueDialog(),
+                        ),
+                      ),
+                      const CrestIcon.gold(size: 52),
+                      _TopIconButton(
+                        icon: Icons.help_outline,
+                        tooltip: 'دليل الاستخدام والمساعد',
+                        onTap: () => showDialog(
+                          context: context,
+                          builder: (_) => const AppGuideOverlay(),
                         ),
                       ),
                     ],
@@ -148,6 +158,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 28),
+                  // بلاطة "نسخة احتياطية" مستطيلة: عرضها محسوب بحيث تبدأ عند
+                  // منتصف بلاطة "الديون" (العمود الأيسر) وتنتهي عند منتصف
+                  // بلاطة "سجل المبيعات" (العمود الأيمن) — أي عرض = عرض عمود
+                  // واحد + المسافة بين العمودين، وتترکّز أفقيًا تلقائيًا تحت
+                  // الشبكة. هي تحت البلاطتين تمامًا، ما فيها أي تراكب معهم.
                   LayoutBuilder(builder: (context, constraints) {
                     const gap = 16.0;
                     final tileWidth = (constraints.maxWidth - gap) / 2;
@@ -185,6 +200,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
+            // ملاحظة: هذا الـ Positioned لازم يكون آخر عنصر بالـ Stack (بعد
+            // SingleChildScrollView) وليس قبله — لأن ترتيب أبناء الـ Stack
+            // بفلاتر يحدد أولوية استقبال اللمس (آخر عنصر = فوق الكل عمليًا).
+            // لو حطيناه قبل الـ ScrollView، منطقة اللمس الخاصة بالتمرير كانت
+            // "تبلع" أي ضغط مطوّل على شارة عداد الاشتراك فما توصل الإيماءة
+            // أصلًا لعداد الاشتراك، فما تفتح لوحة تحكم المطوّر أبدًا.
             Positioned(
               top: 12,
               right: 12,
@@ -203,10 +224,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
+      ),
     );
   }
 }
 
+/// زر دائري صغير أعلى الشاشة (مثل زر "؟" وزر الدردشة بجانب شعار التطبيق).
 class _TopIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -246,6 +269,8 @@ class _HomeTile {
   _HomeTile(this.title, this.icon, this.onTap);
 }
 
+/// شارة أيام الاشتراك المتبقية — ضغط مطوّل فقط (ثانيتين) يفتح لوحة تحكم
+/// المطوّر المخفية. لا يوجد أي إجراء للضغطة العادية.
 class _CountdownBadge extends StatelessWidget {
   final int daysLeft;
   final String text;
@@ -280,6 +305,8 @@ class _CountdownBadge extends StatelessWidget {
   }
 }
 
+/// يطابق userBadge بالأصل: شارة توثيق ذهبية (تظهر فقط لو الاشتراك ساري وغير
+/// ملغى التوثيق يدويًا من الأدمن) + اسم المستخدم + قلم تعديل.
 class _UserBadge extends StatelessWidget {
   final String name;
   final bool verified;
@@ -373,7 +400,6 @@ class _RectTileWidget extends StatelessWidget {
     );
   }
 }
-
 class _TileWidget extends StatelessWidget {
   final _HomeTile tile;
   const _TileWidget({required this.tile});
