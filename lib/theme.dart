@@ -44,6 +44,8 @@ class AppFonts {
 
 class AppColors {
   static const ink = Color(0xFF053B42);
+  static const bgGradientTop = Color(0xFF244C51);
+  static const bgGradientBottom = Color(0xFF0F272B);
   static const panel = Color(0xFF0E4D55);
   static const panel2 = Color(0xFF146069);
   static const gold = Color(0xFFB4915A);
