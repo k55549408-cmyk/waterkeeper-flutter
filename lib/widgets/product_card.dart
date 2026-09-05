@@ -58,8 +58,7 @@ class ProductCard extends StatelessWidget {
               ...product.variants.map((v) => _variantRow(v.name, v.price, v.stock > 0, v.stock))
             else
               _variantRow('', product.price, !out, product.stock),
-            const Spacer(),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
