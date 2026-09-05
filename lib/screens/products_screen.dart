@@ -182,16 +182,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           child: Text('لا توجد نتائج',
                               style: TextStyle(color: AppColors.sage)),
                         )
-                      : GridView.builder(
+                      : ListView.separated(
                           padding: const EdgeInsets.all(16),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 14,
-                            crossAxisSpacing: 14,
-                            childAspectRatio: .78,
-                          ),
                           itemCount: filtered.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 14),
                           itemBuilder: (context, i) {
                             final p = filtered[i];
                             return ProductCard(
