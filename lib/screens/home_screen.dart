@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../theme.dart';
 import '../widgets/crest_icon.dart';
 import '../widgets/app_icons.dart';
@@ -142,10 +143,18 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  AppFonts.gradientTitle('المتجر الافتراضي'),
+                  Text(
+                    'المتجر الافتراضي',
+                    style: GoogleFonts.amiri(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.goldBright,
+                      letterSpacing: .5,
+                    ),
+                  ),
                   const SizedBox(height: 14),
                   Container(
-                    height: 1,
+                    height: 3,
                     width: 220,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
