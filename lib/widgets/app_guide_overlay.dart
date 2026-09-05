@@ -4,11 +4,9 @@ import 'package:local_auth/local_auth.dart';
 import '../services/pin_service.dart';
 import '../theme.dart';
 import '../app_version.dart';
-import 'daily_summary_dialog.dart';
-import '../services/super_assistant_service.dart';
 
-/// يطابق appGuideOverlay بالأصل: نافذة فيها 3 تبويبات (دليل / المساعد /
-/// البصمة)، تُفتح من زر عائم بالشاشة الرئيسية.
+/// نافذة الدليل: تبويبان (دليل استخدام شامل / البصمة)، تُفتح من زر "؟"
+/// بالشاشة الرئيسية.
 class AppGuideOverlay extends StatefulWidget {
   const AppGuideOverlay({super.key});
 
@@ -18,7 +16,7 @@ class AppGuideOverlay extends StatefulWidget {
 
 class _AppGuideOverlayState extends State<AppGuideOverlay>
     with SingleTickerProviderStateMixin {
-  late final TabController _tab = TabController(length: 3, vsync: this);
+  late final TabController _tab = TabController(length: 2, vsync: this);
 
   @override
   void dispose() {
@@ -48,7 +46,6 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
                       indicatorColor: AppColors.goldBright,
                       tabs: const [
                         Tab(text: 'الدليل'),
-                        Tab(text: 'المساعد'),
                         Tab(text: 'البصمة'),
                       ],
                     ),
@@ -66,7 +63,6 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
                 controller: _tab,
                 children: const [
                   _GuideTab(),
-                  _ChatTab(),
                   _BiometricTab(),
                 ],
               ),
@@ -79,15 +75,69 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
 }
 
 // ---------------- تبويب الدليل ----------------
+class _GuideSection {
+  final String title;
+  final IconData icon;
+  final List<String> points;
+  const _GuideSection(this.title, this.icon, this.points);
+}
+
 class _GuideTab extends StatelessWidget {
   const _GuideTab();
 
   static const _sections = [
-    ('المنتجات', 'أضف منتجاتك وأنواعها (يجب نوع واحد على الأقل لكل منتج)، وحدد الكمية المتوفرة والباركود إن وجد.'),
-    ('الزبون', 'اختر المنتجات وسجّل عملية بيع مباشرة، أو حوّلها لدين إذا لم يدفع الزبون فورًا.'),
-    ('الديون', 'سجّل ديون الزبائن، وسدّدها كاملة أو جزئيًا لاحقًا، أو عدّل الأغراض المرتبطة بها.'),
-    ('سجل المبيعات', 'راجع كل عمليات البيع السابقة مع التاريخ والتفاصيل.'),
-    ('نسخة احتياطية', 'صدّر بياناتك أو استوردها لحماية سجل المتجر.'),
+    _GuideSection('الشاشة الرئيسية', Icons.home_outlined, [
+      'قطرة الماء بالأعلى: شعار التطبيق، للعرض فقط.',
+      'اسم المتجر وجانبه شارة توثيق ذهبية: تظهر الشارة فقط إذا كان الاشتراك مفعّلًا ومُوثّقًا من المتجر — الضغط على قلم التعديل بجانب الاسم يفتح شاشة تغيير الاسم (متاح مرتين كحد أقصى).',
+      'باقي X يومًا: يعرض عدد أيام الاشتراك المتبقية، ويتحول للون الأحمر عند اقتراب الانتهاء (3 أيام أو أقل).',
+      'أيقونة (؟): تفتح هذه النافذة (الدليل).',
+      'أيقونة الرسالة: تفتح نافذة "الإبلاغ عن مشكلة" لإرسال ملاحظة أو مشكلة للمتجر مباشرة.',
+      'المربعات الأربعة (الزبون، المنتجات، سجل المبيعات، الديون): تفتح كل شاشة من شاشات التطبيق الرئيسية.',
+      'زر "نسخة احتياطية": يفتح نافذة تصدير بياناتك لملف أو استيراد نسخة محفوظة سابقًا.',
+      'زر "الملخص": يفتح ملخصًا لمجموع المبيعات والديون الجديدة، مع إمكانية التبديل بين اليوم والأسبوع والشهر.',
+    ]),
+    _GuideSection('المنتجات', Icons.inventory_2_outlined, [
+      'زر الإضافة (+): يفتح نافذة إضافة منتج جديد.',
+      'شرط الحفظ: يجب إضافة نوع واحد على الأقل لكل منتج، وتحديد سعره الخاص. زر "+ إضافة نوع" يضيف نوعًا جديدًا للمنتج (مثلًا: حجم أو لون مختلف).',
+      'أيقونتا + و− بجانب كل نوع: لزيادة أو إنقاص الكمية المتوفرة منه.',
+      'أيقونة الحذف بجانب كل نوع: تحذف هذا النوع من المنتج.',
+      'قائمة "ترتيب": تفرز المنتجات حسب الاسم، السعر (الأقل/الأعلى)، أو الأكثر طلبًا.',
+      'خانة البحث: تفلتر المنتجات المعروضة فورًا أثناء الكتابة.',
+    ]),
+    _GuideSection('الزبون', Icons.storefront_outlined, [
+      'اختيار المنتجات والكمية يضيفها لقائمة الزبون (السلة) بالأسفل.',
+      'أيقونة الحذف بجانب أي عنصر بالسلة: تزيله من القائمة.',
+      'زر "سعر المشتريات": يحسب المجموع الكلي لكل ما بالسلة.',
+      'زر "تم الدفع": يسجّل العملية كفاتورة مكتملة الدفع في سجل المبيعات. شرطه: يجب أن تحتوي القائمة على منتج واحد على الأقل.',
+      'زر "دين": يسجّل قيمة العملية كدين على اسم الزبون بدل الدفع الفوري، وتظهر لاحقًا في شاشة الديون. له نفس شرط زر "تم الدفع".',
+    ]),
+    _GuideSection('الديون', Icons.checklist_outlined, [
+      'زر "+ إضافة دين": يسجّل دينًا جديدًا. شرطه: كتابة اسم الزبون وإدخال مبلغ أكبر من صفر.',
+      'أيقونة الحذف بجانب أي غرض مرتبط بالدين: تحذف هذا الغرض من قائمة الدين.',
+      'الضغط على أي دين مسجّل يفتح نافذة "تعديل / تسديد الدين" لعرض الأغراض المرتبطة والمبلغ المتبقي.',
+      'زر "تطبيق" داخل نافذة التعديل: يحفظ التسديد الكامل أو الجزئي الذي أدخلته.',
+    ]),
+    _GuideSection('سجل المبيعات', Icons.receipt_long_outlined, [
+      'يعرض كل الفواتير المسجّلة سابقًا بتاريخها وتفاصيلها وسعرها النهائي.',
+      'زر "حذف الفاتورة": يحذف فاتورة معينة نهائيًا من السجل.',
+    ]),
+    _GuideSection('نسخة احتياطية', Icons.backup_outlined, [
+      'زر "تنزيل نسخة احتياطية": يحفظ نسخة من كل بياناتك (منتجات، مبيعات، ديون) في ملف على جهازك.',
+      'زر "استيراد من ملف": يستعيد بيانات من نسخة احتياطية محفوظة مسبقًا. تنبيه: هذا الإجراء يستبدل بياناتك الحالية بالكامل، ويطلب تأكيدًا صريحًا قبل التنفيذ لأنه لا يمكن التراجع عنه.',
+    ]),
+    _GuideSection('الإبلاغ عن مشكلة', Icons.chat_bubble_outline, [
+      'اكتب مشكلتك أو ملاحظتك وأرسلها مباشرة للمتجر.',
+      'زر "عرض رسائلي وردود المتجر": يعرض المحادثة السابقة وأي ردود وصلتك.',
+      'قد تكون إمكانية الإرسال موقوفة مؤقتًا من قبل المتجر لبعض الحسابات؛ في هذه الحالة تظهر رسالة توضيحية بدل نافذة الإرسال.',
+    ]),
+    _GuideSection('تعديل الاسم', Icons.edit_outlined, [
+      'يمكن تغيير اسم المتجر من هنا مرتين كحد أقصى فقط. بعد الوصول لهذا الحد، يظهر تنبيه بأن التعديل لم يعد متاحًا ويُعطَّل زر "حفظ".',
+    ]),
+    _GuideSection('تجديد الاشتراك', Icons.vpn_key_outlined, [
+      'عند انتهاء الاشتراك تظهر شاشة تطلب رمز التجديد.',
+      'إدخال رمز خاطئ عدة مرات متتالية يؤدي لقفل مؤقت يزداد تدريجيًا كإجراء حماية.',
+      'أثناء إرسال الرمز يُعطَّل زر "تجديد" مؤقتًا لمنع أي ضغط مكرر قد يمدّد الاشتراك أكثر من مرة بالخطأ.',
+    ]),
   ];
 
   @override
@@ -98,14 +148,36 @@ class _GuideTab extends StatelessWidget {
         ..._sections.map((s) => Theme(
               data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
-                title: Text(s.$1,
+                leading: Icon(s.icon, color: AppColors.goldBright, size: 20),
+                title: Text(s.title,
                     style: const TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
                 iconColor: AppColors.goldBright,
                 collapsedIconColor: AppColors.sage,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                    child: Text(s.$2, style: const TextStyle(color: AppColors.sage, fontSize: 13)),
+                    padding: const EdgeInsets.fromLTRB(4, 0, 12, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: s.points
+                          .map((p) => Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 3, left: 6),
+                                      child: Icon(Icons.circle, size: 5, color: AppColors.sage),
+                                    ),
+                                    Expanded(
+                                      child: Text(p,
+                                          style: const TextStyle(
+                                              color: AppColors.sage, fontSize: 13, height: 1.5)),
+                                    ),
+                                  ],
+                                ),
+                              ))
+                          .toList(),
+                    ),
                   ),
                 ],
               ),
@@ -118,208 +190,6 @@ class _GuideTab extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-// ---------------- تبويب المساعد (عادي / فائق) ----------------
-class _ChatMessage {
-  final String text;
-  final bool fromUser;
-  _ChatMessage(this.text, this.fromUser);
-}
-
-class _ChatTab extends StatefulWidget {
-  const _ChatTab();
-
-  @override
-  State<_ChatTab> createState() => _ChatTabState();
-}
-
-class _ChatTabState extends State<_ChatTab> {
-  bool _loading = true;
-  bool _sending = false;
-  bool _unavailable = false;
-  int? _quotaRemaining;
-  int? _quotaLimit;
-  final _messages = <_ChatMessage>[
-    _ChatMessage(
-        'مرحبًا! أنا مساعد التطبيق. اسألني عن أي قسم أو زر بالتطبيق.', false),
-  ];
-  final _input = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    final ok = await SuperAssistantService.instance.checkConnectivity();
-    if (!mounted) return;
-    setState(() {
-      _unavailable = !ok;
-      _loading = false;
-    });
-    if (ok) _refreshQuota();
-  }
-
-  Future<void> _refreshQuota() async {
-    final q = await SuperAssistantService.instance.remainingQuota();
-    if (mounted && q != null) {
-      setState(() {
-        _quotaRemaining = q.remaining;
-        _quotaLimit = q.limit;
-      });
-    }
-  }
-
-  Future<void> _send() async {
-    final text = _input.text.trim();
-    if (text.isEmpty || _sending) return;
-    setState(() {
-      _messages.add(_ChatMessage(text, true));
-      _input.clear();
-      _sending = true;
-    });
-
-    final history = _messages
-        .take(_messages.length - 1)
-        .where((m) => m != _messages.first)
-        .map((m) => {'role': m.fromUser ? 'user' : 'assistant', 'content': m.text})
-        .toList();
-    final answer = await SuperAssistantService.instance.ask(text, history);
-    final reply = answer ?? 'ما قدرت أوصل جواب دقيق حاليًا — جرّب لاحقًا.';
-    _refreshQuota();
-
-    if (!mounted) return;
-    setState(() {
-      _messages.add(_ChatMessage(reply, false));
-      _sending = false;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    return Column(
-      children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(12, 10, 12, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text('تُمسح هذه المحادثة تلقائيًا بعد 12 ساعة',
-                    style: TextStyle(color: AppColors.sage, fontSize: 11)),
-              ),
-            ],
-          ),
-        ),
-        if (_unavailable)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              margin: const EdgeInsets.only(bottom: 6),
-              decoration: BoxDecoration(
-                color: AppColors.danger.withOpacity(.12),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.danger.withOpacity(.4)),
-              ),
-              child: const Text('تعذّر الوصول للمساعد الآن — تحقق من الاتصال',
-                  style: TextStyle(color: AppColors.danger, fontSize: 12)),
-            ),
-          ),
-        _quotaBadge(),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: TextButton.icon(
-              onPressed: () => showDialog(
-                context: context,
-                builder: (_) => const DailySummaryDialog(),
-              ),
-              icon: const Icon(Icons.summarize_outlined, size: 15, color: AppColors.goldBright),
-              label: const Text('الملخص اليومي', style: TextStyle(color: AppColors.goldBright, fontSize: 12)),
-            ),
-          ),
-        ),
-        Expanded(
-          child: _messagesList(),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _input,
-                  style: const TextStyle(color: AppColors.ivory, fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'اكتب سؤالك...',
-                    hintStyle: const TextStyle(color: Colors.white38),
-                    filled: true,
-                    fillColor: AppColors.panel,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
-                  ),
-                ),
-              ),
-              IconButton(
-                onPressed: _sending ? null : _send,
-                icon: _sending
-                    ? const SizedBox(
-                        width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.send, color: AppColors.goldBright),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _quotaBadge() {
-    // مطابقة لشارة الحصة اليومية بالأصل — تُخفى بدون اتصال أو بدون خادم فعلي
-    // مربوط (fail-open، بدون تعطيل الاستخدام).
-    if (_quotaRemaining == null || _quotaLimit == null) return const SizedBox.shrink();
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.gold.withOpacity(.12),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.gold),
-      ),
-      child: Text('الأسئلة الذكية المتبقية اليوم: $_quotaRemaining من $_quotaLimit',
-          style: const TextStyle(color: AppColors.goldBright, fontSize: 11)),
-    );
-  }
-
-  Widget _messagesList() {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      itemCount: _messages.length,
-      itemBuilder: (context, i) {
-        final m = _messages[i];
-        return Align(
-          alignment: m.fromUser ? Alignment.centerLeft : Alignment.centerRight,
-          child: Container(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            constraints: const BoxConstraints(maxWidth: 260),
-            decoration: BoxDecoration(
-              color: m.fromUser ? AppColors.goldBright.withOpacity(.15) : AppColors.panel,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(m.text, style: const TextStyle(color: AppColors.ivory, fontSize: 13)),
-          ),
-        );
-      },
     );
   }
 }
