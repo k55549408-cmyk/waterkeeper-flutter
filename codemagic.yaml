@@ -5,7 +5,7 @@ workflows:
     environment:
       flutter: stable
       android_signing:
-        - waterkeeper_keystore
+        - waterkeeper_keystore_v2
     scripts:
       - name: Generate missing platform folders (android)
         script: |
@@ -23,6 +23,10 @@ workflows:
           if [ -f "$GRADLE_KTS" ]; then
             sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' "$GRADLE_KTS"
             sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 36/' "$GRADLE_KTS"
+            if ! grep -q "^android {" "$GRADLE_KTS" | true; then :; fi
+            if ! grep -Eq "^android[[:space:]]*\{[[:space:]]*$" "$GRADLE_KTS" || ! grep -q "compileSdk = 36" "$GRADLE_KTS"; then
+              printf '\nandroid {\n    compileSdk = 36\n}\n' >> "$GRADLE_KTS"
+            fi
           fi
           GRADLE_GROOVY="android/app/build.gradle"
           if [ -f "$GRADLE_GROOVY" ]; then
@@ -30,6 +34,9 @@ workflows:
             sed -i 's/compileSdk flutter.compileSdkVersion/compileSdk 36/' "$GRADLE_GROOVY"
             sed -i 's/targetSdkVersion flutter.targetSdkVersion/targetSdkVersion 36/' "$GRADLE_GROOVY"
             sed -i 's/targetSdk flutter.targetSdkVersion/targetSdk 36/' "$GRADLE_GROOVY"
+            if ! grep -q "compileSdkVersion 36\|compileSdk 36" "$GRADLE_GROOVY"; then
+              printf '\nandroid {\n    compileSdkVersion 36\n}\n' >> "$GRADLE_GROOVY"
+            fi
           fi
           if [ ! -f "$GRADLE_KTS" ] && [ ! -f "$GRADLE_GROOVY" ]; then
             echo "تحذير: ما لقيت android/app/build.gradle(.kts) — البيلد رح يفشل بخطأ compileSdk!"
