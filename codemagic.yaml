@@ -12,31 +12,41 @@ workflows:
           if [ ! -d "android" ]; then
             flutter create . --platforms=android --org com.waterkeeper --project-name waterkeeper_flutter
           fi
-      - name: Bump compileSdk/targetSdk to 36 (file_picker AAR metadata check)
+      - name: Bump compileSdk to 36 for all modules (file_picker AAR metadata check)
         script: |
-          # flutter.compileSdkVersion الافتراضي يلي بيحطه "flutter create" كان
-          # عم يترجم لـ 34، بينما إحدى تبعيات file_picker (flutter_plugin_android_lifecycle)
-          # بتفرض compileSdk 36 على الأقل، فكان البيلد يفشل بخطأ
-          # "checkReleaseAarMetadata". نفس الشي لازم ينصلّح بكل بيلد لأنه مجلد
-          # android بينولّد من الصفر (متل قصة local_auth تمامًا).
-          GRADLE_KTS="android/app/build.gradle.kts"
-          if [ -f "$GRADLE_KTS" ]; then
-            sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' "$GRADLE_KTS"
-            sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 36/' "$GRADLE_KTS"
-            if ! grep -q "^android {" "$GRADLE_KTS" | true; then :; fi
-            if ! grep -Eq "^android[[:space:]]*\{[[:space:]]*$" "$GRADLE_KTS" || ! grep -q "compileSdk = 36" "$GRADLE_KTS"; then
-              printf '\nandroid {\n    compileSdk = 36\n}\n' >> "$GRADLE_KTS"
-            fi
+          # الخطأ كان بموديول file_picker نفسه (موديول Gradle منفصل جوا
+          # ~/.pub-cache)، مش بموديول التطبيق. تعديل android/app/build.gradle.kts
+          # ما كان كافي لأنه بيأثر بس على موديول التطبيق. الحل الصحيح: نفرض
+          # compileSdk=36 على كل الموديولات (بما فيها موديولات البلاجنز) من
+          # android/build.gradle.kts (الجذر) عبر subprojects.
+          ROOT_GRADLE_KTS="android/build.gradle.kts"
+          if [ -f "$ROOT_GRADLE_KTS" ] && ! grep -q "force-compileSdk-36" "$ROOT_GRADLE_KTS"; then
+            cat >> "$ROOT_GRADLE_KTS" << 'EOF'
+
+// force-compileSdk-36: يفرض compileSdk=36 على كل الموديولات (تطبيق + بلاجنز)
+// لحل تعارض flutter_plugin_android_lifecycle مع compileSdk الافتراضي.
+subprojects {
+    afterEvaluate {
+        extensions.findByType(com.android.build.gradle.BaseExtension::class.java)?.let { ext ->
+            ext.compileSdkVersion(36)
+        }
+    }
+}
+EOF
           fi
-          GRADLE_GROOVY="android/app/build.gradle"
-          if [ -f "$GRADLE_GROOVY" ]; then
-            sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/' "$GRADLE_GROOVY"
-            sed -i 's/compileSdk flutter.compileSdkVersion/compileSdk 36/' "$GRADLE_GROOVY"
-            sed -i 's/targetSdkVersion flutter.targetSdkVersion/targetSdkVersion 36/' "$GRADLE_GROOVY"
-            sed -i 's/targetSdk flutter.targetSdkVersion/targetSdk 36/' "$GRADLE_GROOVY"
-            if ! grep -q "compileSdkVersion 36\|compileSdk 36" "$GRADLE_GROOVY"; then
-              printf '\nandroid {\n    compileSdkVersion 36\n}\n' >> "$GRADLE_GROOVY"
-            fi
+          ROOT_GRADLE_GROOVY="android/build.gradle"
+          if [ -f "$ROOT_GRADLE_GROOVY" ] && ! grep -q "force-compileSdk-36" "$ROOT_GRADLE_GROOVY"; then
+            cat >> "$ROOT_GRADLE_GROOVY" << 'EOF'
+
+// force-compileSdk-36
+subprojects {
+    afterEvaluate { project ->
+        if (project.hasProperty("android")) {
+            project.android.compileSdkVersion 36
+        }
+    }
+}
+EOF
           fi
           if [ ! -f "$GRADLE_KTS" ] && [ ! -f "$GRADLE_GROOVY" ]; then
             echo "تحذير: ما لقيت android/app/build.gradle(.kts) — البيلد رح يفشل بخطأ compileSdk!"
