@@ -4,7 +4,7 @@ import 'crest_icon.dart';
 
 /// يطابق noInternetOverlay بالأصل: نافذة "لا يوجد اتصال" منفصلة عن شاشة
 /// فحص الإنترنت الأولية، تُستخدم أي وقت لاحق لو انقطع الاتصال أثناء عملية
-/// تحتاج إنترنت (مثل المساعد الفائق أو مزامنة الاشتراك).
+/// تحتاج إنترنت (مثل مزامنة الاشتراك).
 class NoInternetDialog {
   static Future<void> show(BuildContext context, {VoidCallback? onRetry}) {
     return showDialog(
