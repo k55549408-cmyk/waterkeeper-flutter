@@ -22,6 +22,11 @@ workflows:
           # بس :app ما منقدر نستخدم عليه afterEvaluate لأنه أصلاً بينعمله
           # evaluationDependsOn ذاتي أول ما تشتغل subprojects{} (رح يرمي
           # "already evaluated")، فبنستثنيه ونعتمد على تعديل ملفه مباشرة.
+          #
+          # ملاحظة: استبدلنا كل "sed -i" بـ "perl -pi -e" لأنو Codemagic عم يشغل
+          # البيلد على ماك (macOS)، وصيغة sed -i تبع Linux (GNU sed) بترمي خطأ
+          # "command a expects \ followed by text" على BSD sed تبع ماك وبتفشل
+          # بصمت بدون ما توقف البيلد.
           ROOT_GRADLE_KTS="android/build.gradle.kts"
           if [ -f "$ROOT_GRADLE_KTS" ] && ! grep -q "force-compileSdk-36" "$ROOT_GRADLE_KTS"; then
             printf '\n// force-compileSdk-36\nsubprojects {\n    if (name != "app") {\n        afterEvaluate {\n            extensions.findByType(com.android.build.gradle.LibraryExtension::class.java)?.let {\n                it.compileSdk = 36\n            }\n        }\n    }\n}\n' >> "$ROOT_GRADLE_KTS"
@@ -32,15 +37,15 @@ workflows:
           fi
           GRADLE_KTS="android/app/build.gradle.kts"
           if [ -f "$GRADLE_KTS" ]; then
-            sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' "$GRADLE_KTS"
-            sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 36/' "$GRADLE_KTS"
+            perl -pi -e 's/compileSdk = flutter\.compileSdkVersion/compileSdk = 36/' "$GRADLE_KTS"
+            perl -pi -e 's/targetSdk = flutter\.targetSdkVersion/targetSdk = 36/' "$GRADLE_KTS"
           fi
           GRADLE_GROOVY="android/app/build.gradle"
           if [ -f "$GRADLE_GROOVY" ]; then
-            sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/' "$GRADLE_GROOVY"
-            sed -i 's/compileSdk flutter.compileSdkVersion/compileSdk 36/' "$GRADLE_GROOVY"
-            sed -i 's/targetSdkVersion flutter.targetSdkVersion/targetSdkVersion 36/' "$GRADLE_GROOVY"
-            sed -i 's/targetSdk flutter.targetSdkVersion/targetSdk 36/' "$GRADLE_GROOVY"
+            perl -pi -e 's/compileSdkVersion flutter\.compileSdkVersion/compileSdkVersion 36/' "$GRADLE_GROOVY"
+            perl -pi -e 's/compileSdk flutter\.compileSdkVersion/compileSdk 36/' "$GRADLE_GROOVY"
+            perl -pi -e 's/targetSdkVersion flutter\.targetSdkVersion/targetSdkVersion 36/' "$GRADLE_GROOVY"
+            perl -pi -e 's/targetSdk flutter\.targetSdkVersion/targetSdk 36/' "$GRADLE_GROOVY"
           fi
           if [ ! -f "$ROOT_GRADLE_KTS" ] && [ ! -f "$ROOT_GRADLE_GROOVY" ]; then
             echo "تحذير: ما لقيت android/build.gradle(.kts) — البيلد رح يفشل بخطأ compileSdk!"
@@ -58,20 +63,25 @@ workflows:
         script: |
           # local_auth محتاج الـ Activity الرئيسية تكون FlutterFragmentActivity
           # (مو FlutterActivity الافتراضية يلي بيولّدها flutter create) وإلا
-          # authenticate() بترمي استثناء بصمت ويظل زر "تفعيل البصمة" ما بيستجيب.
+          # authenticate() بترمي no_fragment_activity ويظل زر "تفعيل البصمة" ما بيستجيب.
           # وبما إن مجلد android بينولّد من الصفر بكل بيلد، لازم نصلّحه هون
           # بعد كل "flutter create" وقبل البناء.
-          # نجرب Kotlin أولاً، وإذا القالب طلع بصيغة Java منجرب هيك كمان
-          # (قبل هيك كان السكربت بيصلّح Kotlin بس، وبسكت إذا الملف كان Java).
+          #
+          # ملاحظة مهمة: استبدلنا sed -i بـ perl -pi -e لأنو Codemagic عم يشغل
+          # هالبيلد على ماك (macOS)، وصيغة "sed -i 's/.../.../' file" تشتغل فقط
+          # على Linux (GNU sed). على ماك كانت عم ترمي خطأ:
+          #   sed: 1: "...": command a expects \ followed by text
+          # وبالتالي الباتش ما كان يتنفذ أبداً من زمان — وهاد كان السبب الحقيقي
+          # وراء استمرار ظهور no_fragment_activity رغم وجود هالخطوة.
           MAIN_ACTIVITY=$(find android/app/src/main -name "MainActivity.kt")
           if [ -n "$MAIN_ACTIVITY" ]; then
-            sed -i 's/io\.flutter\.embedding\.android\.FlutterActivity/io.flutter.embedding.android.FlutterFragmentActivity/' "$MAIN_ACTIVITY"
-            sed -i 's/: *FlutterActivity()/: FlutterFragmentActivity()/' "$MAIN_ACTIVITY"
+            perl -pi -e 's/io\.flutter\.embedding\.android\.FlutterActivity/io.flutter.embedding.android.FlutterFragmentActivity/' "$MAIN_ACTIVITY"
+            perl -pi -e 's/:\s*FlutterActivity\(\)/: FlutterFragmentActivity()/' "$MAIN_ACTIVITY"
           fi
           MAIN_ACTIVITY_JAVA=$(find android/app/src/main -name "MainActivity.java")
           if [ -n "$MAIN_ACTIVITY_JAVA" ]; then
-            sed -i 's/io\.flutter\.embedding\.android\.FlutterActivity/io.flutter.embedding.android.FlutterFragmentActivity/' "$MAIN_ACTIVITY_JAVA"
-            sed -i 's/extends FlutterActivity/extends FlutterFragmentActivity/' "$MAIN_ACTIVITY_JAVA"
+            perl -pi -e 's/io\.flutter\.embedding\.android\.FlutterActivity/io.flutter.embedding.android.FlutterFragmentActivity/' "$MAIN_ACTIVITY_JAVA"
+            perl -pi -e 's/extends\s+FlutterActivity/extends FlutterFragmentActivity/' "$MAIN_ACTIVITY_JAVA"
           fi
           if [ -z "$MAIN_ACTIVITY" ] && [ -z "$MAIN_ACTIVITY_JAVA" ]; then
             echo "تحذير: ما لقيت MainActivity.kt ولا MainActivity.java — البصمة رح تفشل!"
@@ -84,6 +94,13 @@ workflows:
           if [ -f "$MANIFEST" ] && ! grep -q "USE_FINGERPRINT" "$MANIFEST"; then
             # مطلوبة للأجهزة الأقدم من أندرويد 9 (API < 28)
             perl -0777 -pi -e 's/(<manifest[^>]*>)/$1\n    <uses-permission android:name="android.permission.USE_FINGERPRINT"\/>/' "$MANIFEST"
+          fi
+
+          # تحقق نهائي: اطبع محتوى MainActivity بعد التعديل بالـ log عشان نتأكد
+          # بعين العين إنو التعديل انطبق فعلاً
+          if [ -n "$MAIN_ACTIVITY" ]; then
+            echo "--- MainActivity.kt after patch ---"
+            cat "$MAIN_ACTIVITY"
           fi
       - name: Configure release signing (same key every build)
         script: |
