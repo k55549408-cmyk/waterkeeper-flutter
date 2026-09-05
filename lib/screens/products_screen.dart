@@ -217,6 +217,27 @@ class _ProductEditorDialog extends StatefulWidget {
   State<_ProductEditorDialog> createState() => _ProductEditorDialogState();
 }
 
+/// يحوّل الأرقام العربية/الهندية (٠-٩) والفارسية (۰-۹) لأرقام لاتينية عادية
+/// عشان double.tryParse يقدر يفهمها. بدون هالتحويل، لو الكيبورد رجع رقم
+/// عربي، السعر كان يترجم 0 بصمت ويوهم المستخدم إنه ما ضاف نوع صالح.
+String _normalizeDigits(String input) {
+  const easternArabic = '٠١٢٣٤٥٦٧٨٩';
+  const persian = '۰۱۲۳۴۵۶۷۸۹';
+  final buffer = StringBuffer();
+  for (final ch in input.split('')) {
+    final eastIdx = easternArabic.indexOf(ch);
+    final persIdx = persian.indexOf(ch);
+    if (eastIdx != -1) {
+      buffer.write(eastIdx.toString());
+    } else if (persIdx != -1) {
+      buffer.write(persIdx.toString());
+    } else {
+      buffer.write(ch);
+    }
+  }
+  return buffer.toString();
+}
+
 class _ProductEditorDialogState extends State<_ProductEditorDialog> {
   late final TextEditingController _name;
   late String _category;
@@ -358,7 +379,7 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
               onChanged: (val) => _variants[idx] = ProductVariant(
                   id: _variants[idx].id,
                   name: _variants[idx].name,
-                  price: double.tryParse(val) ?? 0,
+                  price: double.tryParse(_normalizeDigits(val)) ?? 0,
                   stock: _variants[idx].stock),
             ),
           ),
