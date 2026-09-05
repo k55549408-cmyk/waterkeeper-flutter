@@ -3,7 +3,9 @@ import 'package:intl/intl.dart';
 import '../services/local_store_service.dart';
 import '../theme.dart';
 
-/// يطابق dailySummaryOverlay بالأصل: ملخص مبيعات وديون اليوم فقط.
+enum _SummaryPeriod { day, week, month }
+
+/// ملخص مبيعات وديون قابل للتبديل بين اليوم / آخر 7 أيام / الشهر الحالي.
 class DailySummaryDialog extends StatefulWidget {
   const DailySummaryDialog({super.key});
 
@@ -13,6 +15,7 @@ class DailySummaryDialog extends StatefulWidget {
 
 class _DailySummaryDialogState extends State<DailySummaryDialog> {
   bool _loading = true;
+  _SummaryPeriod _period = _SummaryPeriod.day;
   double _salesTotal = 0;
   int _salesCount = 0;
   double _debtsTotal = 0;
@@ -27,53 +30,182 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
   bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
+  bool _inPeriod(DateTime d, DateTime now) {
+    switch (_period) {
+      case _SummaryPeriod.day:
+        return _sameDay(d, now);
+      case _SummaryPeriod.week:
+        final start = now.subtract(const Duration(days: 6));
+        final startDay = DateTime(start.year, start.month, start.day);
+        final endDay = DateTime(now.year, now.month, now.day, 23, 59, 59);
+        return !d.isBefore(startDay) && !d.isAfter(endDay);
+      case _SummaryPeriod.month:
+        return d.year == now.year && d.month == now.month;
+    }
+  }
+
   Future<void> _load() async {
-    final today = DateTime.now();
+    final now = DateTime.now();
     final sales = await LocalStoreService.instance.loadSales();
     final debts = await LocalStoreService.instance.loadDebts();
 
-    final todaySales = sales.where((s) => _sameDay(s.date, today)).toList();
-    final todayDebts = debts.where((d) => _sameDay(d.date, today)).toList();
+    final periodSales = sales.where((s) => _inPeriod(s.date, now)).toList();
+    final periodDebts = debts.where((d) => _inPeriod(d.date, now)).toList();
 
     setState(() {
-      _salesTotal = todaySales.fold<double>(0, (sum, s) => sum + s.total);
-      _salesCount = todaySales.length;
-      _debtsTotal = todayDebts.fold<double>(0, (sum, d) => sum + d.amount);
-      _debtsCount = todayDebts.length;
+      _salesTotal = periodSales.fold<double>(0, (sum, s) => sum + s.total);
+      _salesCount = periodSales.length;
+      _debtsTotal = periodDebts.fold<double>(0, (sum, d) => sum + d.amount);
+      _debtsCount = periodDebts.length;
       _loading = false;
     });
   }
 
+  void _changePeriod(_SummaryPeriod p) {
+    if (p == _period) return;
+    setState(() {
+      _period = p;
+      _loading = true;
+    });
+    _load();
+  }
+
+  String get _subtitle {
+    final now = DateTime.now();
+    switch (_period) {
+      case _SummaryPeriod.day:
+        return DateFormat('d MMMM yyyy', 'ar').format(now);
+      case _SummaryPeriod.week:
+        final start = now.subtract(const Duration(days: 6));
+        return '${DateFormat('d MMMM', 'ar').format(start)} — ${DateFormat('d MMMM yyyy', 'ar').format(now)}';
+      case _SummaryPeriod.month:
+        return DateFormat('MMMM yyyy', 'ar').format(now);
+    }
+  }
+
+  String get _salesEmptyLabel {
+    switch (_period) {
+      case _SummaryPeriod.day:
+        return 'لا توجد مبيعات اليوم بعد';
+      case _SummaryPeriod.week:
+        return 'لا توجد مبيعات هذا الأسبوع بعد';
+      case _SummaryPeriod.month:
+        return 'لا توجد مبيعات هذا الشهر بعد';
+    }
+  }
+
+  String get _debtsEmptyLabel {
+    switch (_period) {
+      case _SummaryPeriod.day:
+        return 'لا توجد ديون جديدة اليوم';
+      case _SummaryPeriod.week:
+        return 'لا توجد ديون جديدة هذا الأسبوع';
+      case _SummaryPeriod.month:
+        return 'لا توجد ديون جديدة هذا الشهر';
+    }
+  }
+
+  String get _salesLabel {
+    switch (_period) {
+      case _SummaryPeriod.day:
+        return 'المبيعات اليوم';
+      case _SummaryPeriod.week:
+        return 'المبيعات هذا الأسبوع';
+      case _SummaryPeriod.month:
+        return 'المبيعات هذا الشهر';
+    }
+  }
+
+  String get _debtsLabel {
+    switch (_period) {
+      case _SummaryPeriod.day:
+        return 'الديون الجديدة اليوم';
+      case _SummaryPeriod.week:
+        return 'الديون الجديدة هذا الأسبوع';
+      case _SummaryPeriod.month:
+        return 'الديون الجديدة هذا الشهر';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final dateStr = DateFormat('d MMMM yyyy', 'ar').format(DateTime.now());
     return AlertDialog(
       backgroundColor: AppColors.panel2,
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('الملخص اليومي', style: TextStyle(color: AppColors.ivory)),
-          Text(dateStr, style: const TextStyle(color: AppColors.sage, fontSize: 12)),
+          const Text('الملخص', style: TextStyle(color: AppColors.ivory)),
+          Text(_subtitle, style: const TextStyle(color: AppColors.sage, fontSize: 12)),
         ],
       ),
-      content: _loading
-          ? const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()))
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _row('المبيعات اليوم', fmtPrice(_salesTotal),
-                    _salesCount > 0 ? '$_salesCount فاتورة' : 'لا توجد مبيعات اليوم بعد'),
-                const SizedBox(height: 14),
-                _row('الديون الجديدة اليوم', fmtPrice(_debtsTotal),
-                    _debtsCount > 0 ? '$_debtsCount دين جديد' : 'لا توجد ديون جديدة اليوم'),
-              ],
-            ),
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _periodSelector(),
+            const SizedBox(height: 14),
+            if (_loading)
+              const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()))
+            else
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _row(_salesLabel, fmtPrice(_salesTotal),
+                      _salesCount > 0 ? '$_salesCount فاتورة' : _salesEmptyLabel),
+                  const SizedBox(height: 14),
+                  _row(_debtsLabel, fmtPrice(_debtsTotal),
+                      _debtsCount > 0 ? '$_debtsCount دين جديد' : _debtsEmptyLabel),
+                ],
+              ),
+          ],
+        ),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('إغلاق', style: TextStyle(color: AppColors.sage)),
         ),
       ],
+    );
+  }
+
+  Widget _periodSelector() {
+    Widget seg(String label, _SummaryPeriod p) {
+      final selected = _period == p;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => _changePeriod(p),
+          child: Container(
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.goldBright : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                    color: selected ? const Color(0xFF1B1206) : AppColors.sage,
+                    fontSize: 12,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AppColors.panel,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: [
+          seg('اليوم', _SummaryPeriod.day),
+          seg('الأسبوع', _SummaryPeriod.week),
+          seg('الشهر', _SummaryPeriod.month),
+        ],
+      ),
     );
   }
 
