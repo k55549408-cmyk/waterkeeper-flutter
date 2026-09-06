@@ -171,15 +171,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 28),
-                  // بلاطة "نسخة احتياطية" مستطيلة: عرضها محسوب بحيث تبدأ عند
-                  // منتصف بلاطة "الديون" (العمود الأيسر) وتنتهي عند منتصف
-                  // بلاطة "سجل المبيعات" (العمود الأيمن) — أي عرض = عرض عمود
-                  // واحد + المسافة بين العمودين، وتترکّز أفقيًا تلقائيًا تحت
-                  // الشبكة. هي تحت البلاطتين تمامًا، ما فيها أي تراكب معهم.
+                  // صفّ ثالث تحت الشبكة مباشرة: بلاطة "الملخص" بعرض عمود
+                  // واحد تحت بلاطة "الديون" (يمين، لأنو أول عنصر بصف RTL
+                  // بيوقع يمين)، وبلاطة "نسخة احتياطية" تحت بلاطة "سجل
+                  // المبيعات" (يسار، آخر عنصر بصف RTL بيوقع يسار).
                   LayoutBuilder(builder: (context, constraints) {
                     const gap = 16.0;
                     final tileWidth = (constraints.maxWidth - gap) / 2;
-                    final rectWidth = tileWidth + gap;
                     return Column(
                       children: [
                         GridView.builder(
@@ -196,23 +194,23 @@ class _HomeScreenState extends State<HomeScreen> {
                           itemBuilder: (context, i) => _TileWidget(tile: gridTiles[i]),
                         ),
                         const SizedBox(height: gap),
-                        Center(
-                          child: SizedBox(
-                            width: rectWidth,
-                            child: _RectTileWidget(tile: backupTile),
-                          ),
-                        ),
-                        const SizedBox(height: gap),
-                        Center(
-                          child: SizedBox(
-                            width: rectWidth,
-                            child: _RectTileWidget(tile: summaryTile),
-                          ),
+                        Row(
+                          children: [
+                            SizedBox(
+                              width: tileWidth,
+                              child: _RectTileWidget(tile: summaryTile),
+                            ),
+                            const SizedBox(width: gap),
+                            SizedBox(
+                              width: tileWidth,
+                              child: _RectTileWidget(tile: backupTile),
+                            ),
+                          ],
                         ),
                       ],
                     );
                   }),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 6),
                   const Text('صمم بواسطة',
                       style: TextStyle(color: AppColors.sage, fontSize: 11)),
                   const SizedBox(height: 8),
