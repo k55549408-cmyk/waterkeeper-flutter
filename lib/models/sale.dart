@@ -1,15 +1,32 @@
 class SaleItem {
   final String name;
   final double price;
+  // معرّفا المنتج والنوع (إن وُجد) — يُستخدمان فقط لخصم الكمية من المخزون
+  // وقت البيع/تسجيل الدين. اختياريان (null) حتى تبقى الفواتير والديون
+  // القديمة المخزّنة قبل هذه الإضافة قابلة للقراءة بدون أي مشكلة.
+  final String? productId;
+  final String? variantId;
 
-  SaleItem({required this.name, required this.price});
+  SaleItem({
+    required this.name,
+    required this.price,
+    this.productId,
+    this.variantId,
+  });
 
   factory SaleItem.fromJson(Map<String, dynamic> json) => SaleItem(
         name: json['name'] ?? '',
         price: (json['price'] ?? 0).toDouble(),
+        productId: json['productId'],
+        variantId: json['variantId'],
       );
 
-  Map<String, dynamic> toJson() => {'name': name, 'price': price};
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'price': price,
+        if (productId != null) 'productId': productId,
+        if (variantId != null) 'variantId': variantId,
+      };
 }
 
 class Sale {
