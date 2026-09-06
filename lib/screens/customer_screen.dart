@@ -52,6 +52,8 @@ class _CustomerScreenState extends State<CustomerScreen> {
       _cart.add(SaleItem(
         name: variant != null ? '${p.name} — ${variant.name}' : p.name,
         price: variant?.price ?? p.price,
+        productId: p.id,
+        variantId: variant?.id,
       ));
       _searchController.clear();
       _results = [];
@@ -91,7 +93,10 @@ class _CustomerScreenState extends State<CustomerScreen> {
     );
     sales.insert(0, sale);
     await LocalStoreService.instance.saveSales(sales);
+    await LocalStoreService.instance.decrementStockForItems(_cart);
+    final refreshed = await LocalStoreService.instance.loadProducts();
     setState(() {
+      _products = refreshed;
       _totalMessage = 'تم تسجيل الفاتورة: ${fmtPrice(_total)}';
       _nameController.clear();
       _cart.clear();
@@ -119,7 +124,10 @@ class _CustomerScreenState extends State<CustomerScreen> {
     );
     debts.insert(0, debt);
     await LocalStoreService.instance.saveDebts(debts);
+    await LocalStoreService.instance.decrementStockForItems(_cart);
+    final refreshed = await LocalStoreService.instance.loadProducts();
     setState(() {
+      _products = refreshed;
       _totalMessage = 'تم تسجيل الدين: ${fmtPrice(_total)}';
       _nameController.clear();
       _cart.clear();
