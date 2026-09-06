@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../services/subscription_service.dart';
 import '../theme.dart';
@@ -37,6 +38,16 @@ class _InternetCheckScreenState extends State<InternetCheckScreen> {
     if (_verified) return;
     setState(() => _status = 'جاري التحقق من الاتصال...');
     try {
+      // فحص حقيقي للاتصال: SubscriptionService.sync* مصممة أصلًا "تبلع" أي
+      // خطأ وترجع بهدوء (fail-open) عشان الاستخدام العادي داخل التطبيق يعتمد
+      // على آخر بيانات محفوظة محليًا لو انقطع النت — هيك كان Future.wait
+      // ينجح دايمًا حتى لو النت مقطوع فعليًا، وهاي كانت المشكلة بالضبط.
+      // هون لازم تأكيد حقيقي مستقل قبل ما نسمح للعميل يكمل.
+      final lookup = await InternetAddress.lookup('google.com')
+          .timeout(const Duration(seconds: 5));
+      if (lookup.isEmpty || lookup[0].rawAddress.isEmpty) {
+        throw const SocketException('لا يوجد اتصال بالإنترنت');
+      }
       await Future.wait([
         SubscriptionService.instance.syncRenewalCodeFromRemote(),
         SubscriptionService.instance.syncDeviceStatusFromFirebase(),
