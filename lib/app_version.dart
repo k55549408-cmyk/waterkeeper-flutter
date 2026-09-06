@@ -9,4 +9,4 @@ const int kAppBuildNumber = 7;
 
 /// رقم النسخة المعروض للمستخدم (يطابق version: بملف pubspec.yaml قبل الـ "+").
 /// حدّثه يدويًا مع كل نسخة جديدة بالتوازي مع kAppBuildNumber وpubspec.yaml.
-const String kAppVersionName = '1.0.2';
+const String kAppVersionName = '1.0.3';
