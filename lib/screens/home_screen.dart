@@ -210,10 +210,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     );
                   }),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 30),
                   const Text('صمم بواسطة',
                       style: TextStyle(color: AppColors.sage, fontSize: 11)),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 20),
                   Image.asset('assets/images/name-signature.png', height: 46),
                 ],
               ),
