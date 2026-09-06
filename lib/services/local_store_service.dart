@@ -51,6 +51,40 @@ class LocalStoreService {
 
   List<Product> _defaultProducts() => [];
 
+  /// ينقص كمية المخزون (المتوفر) لكل عنصر تم بيعه أو تسجيله كدين، بالاعتماد
+  /// على productId/variantId المخزّنين مع كل SaleItem. عناصر بدون معرّف
+  /// (فواتير/ديون قديمة، أو منتج تم حذفه لاحقًا) تُتجاهل بأمان. الكمية لا
+  /// تنزل تحت الصفر أبدًا.
+  Future<void> decrementStockForItems(List<SaleItem> items) async {
+    if (items.isEmpty) return;
+    final products = await loadProducts();
+    var changed = false;
+    for (final item in items) {
+      if (item.productId == null) continue;
+      final pIndex = products.indexWhere((p) => p.id == item.productId);
+      if (pIndex == -1) continue;
+      final product = products[pIndex];
+      if (item.variantId != null) {
+        final vIndex =
+            product.variants.indexWhere((v) => v.id == item.variantId);
+        if (vIndex == -1) continue;
+        final v = product.variants[vIndex];
+        if (v.stock <= 0) continue;
+        product.variants[vIndex] = ProductVariant(
+          id: v.id,
+          name: v.name,
+          price: v.price,
+          stock: v.stock - 1,
+        );
+        changed = true;
+      } else if (product.stock > 0) {
+        product.stock -= 1;
+        changed = true;
+      }
+    }
+    if (changed) await saveProducts(products);
+  }
+
   // ---------- المبيعات ----------
   Future<List<Sale>> loadSales() async {
     final prefs = await _prefs;
