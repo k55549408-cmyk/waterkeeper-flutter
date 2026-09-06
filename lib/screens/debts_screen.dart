@@ -63,6 +63,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
       _newDebtItems.add(SaleItem(
         name: v != null ? '${p.name} — ${v.name}' : p.name,
         price: v?.price ?? p.price,
+        productId: p.id,
+        variantId: v?.id,
       ));
       final total = _newDebtItems.fold<double>(0, (s, it) => s + it.price);
       _amountController.text = total.toStringAsFixed(2);
@@ -98,6 +100,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
       _newDebtItems.clear();
     });
     await _persistDebts();
+    await LocalStoreService.instance.decrementStockForItems(debt.items);
+    final refreshed = await LocalStoreService.instance.loadProducts();
+    if (mounted) setState(() => _products = refreshed);
   }
 
   Future<void> _payDebt(Debt debt) async {
