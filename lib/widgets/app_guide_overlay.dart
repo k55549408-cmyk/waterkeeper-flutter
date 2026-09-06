@@ -184,9 +184,25 @@ class _GuideTab extends StatelessWidget {
             )),
         const SizedBox(height: 16),
         Center(
-          child: Text(
-            'الإصدار $kAppVersionName ($kAppBuildNumber)',
-            style: const TextStyle(color: AppColors.sage, fontSize: 11),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.panel,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppColors.goldBright.withOpacity(.5)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.verified_outlined, size: 13, color: AppColors.goldBright),
+                const SizedBox(width: 6),
+                Text(
+                  'الإصدار $kAppVersionName ($kAppBuildNumber)',
+                  style: const TextStyle(
+                      color: AppColors.goldBright, fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
           ),
         ),
       ],
