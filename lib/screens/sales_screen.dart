@@ -46,9 +46,23 @@ class _SalesScreenState extends State<SalesScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _sales.isEmpty
-              ? const Center(
-                  child: Text('لا توجد مبيعات بعد',
-                      style: TextStyle(color: AppColors.sage)),
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.receipt_long_outlined,
+                            size: 56, color: AppColors.gold.withOpacity(.4)),
+                        const SizedBox(height: 16),
+                        Text('لا توجد فواتير بعد', style: AppFonts.screenTitle(color: AppColors.ivory).copyWith(fontSize: 16)),
+                        const SizedBox(height: 6),
+                        Text('كل عملية بيع تسجّلها من شاشة الزبون رح تظهر هون',
+                            textAlign: TextAlign.center,
+                            style: AppFonts.caption()),
+                      ],
+                    ),
+                  ),
                 )
               : ListView(
                   padding: const EdgeInsets.all(16),
