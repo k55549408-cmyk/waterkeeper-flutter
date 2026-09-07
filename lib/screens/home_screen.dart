@@ -128,7 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       _TopIconButton(
-                        icon: Icons.chat_bubble_outline,
+                        iconBuilder: (c) => ChatIcon(color: c),
                         tooltip: 'الإبلاغ عن مشكلة',
                         onTap: () => showDialog(
                           context: context,
@@ -137,7 +137,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const CrestIcon.gold(size: 52),
                       _TopIconButton(
-                        icon: Icons.help_outline,
+                        iconBuilder: (c) => HelpIcon(color: c),
                         tooltip: 'دليل استخدام التطبيق',
                         onTap: () => showDialog(
                           context: context,
@@ -249,10 +249,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
 /// زر دائري صغير أعلى الشاشة (مثل زر "؟" وزر الدردشة بجانب شعار التطبيق).
 class _TopIconButton extends StatelessWidget {
-  final IconData icon;
+  final Widget Function(Color) iconBuilder;
   final String tooltip;
   final VoidCallback onTap;
-  const _TopIconButton({required this.icon, required this.tooltip, required this.onTap});
+  const _TopIconButton({required this.iconBuilder, required this.tooltip, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -271,8 +271,11 @@ class _TopIconButton extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(color: AppColors.gold.withOpacity(.5)),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(.2), blurRadius: 10, offset: const Offset(0, 3)),
+              ],
             ),
-            child: Icon(icon, size: 20, color: AppColors.goldBright),
+            child: iconBuilder(AppColors.goldBright),
           ),
         ),
       ),
@@ -306,6 +309,9 @@ class _CountdownBadge extends StatelessWidget {
           color: AppColors.panel,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: (daysLeft <= 3 ? AppColors.danger : AppColors.gold).withOpacity(.5)),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(.2), blurRadius: 10, offset: const Offset(0, 3)),
+          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -338,6 +344,9 @@ class _UserBadge extends StatelessWidget {
         color: AppColors.panel,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: AppColors.gold.withOpacity(.35)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(.2), blurRadius: 10, offset: const Offset(0, 3)),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -358,7 +367,7 @@ class _UserBadge extends StatelessWidget {
             ),
             child: const Padding(
               padding: EdgeInsets.all(2),
-              child: Icon(Icons.edit_outlined, size: 13, color: AppColors.goldBright),
+              child: EditIcon(size: 13, color: AppColors.goldBright),
             ),
           ),
         ],
