@@ -304,10 +304,26 @@ class _DebtsScreenState extends State<DebtsScreen> {
           ),
           const SizedBox(height: 10),
           if (filtered.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 30),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 30),
               child: Center(
-                child: Text('لا توجد ديون مسجّلة', style: TextStyle(color: AppColors.sage)),
+                child: Column(
+                  children: [
+                    Icon(Icons.check_circle_outline,
+                        size: 56, color: AppColors.gold.withOpacity(.4)),
+                    const SizedBox(height: 16),
+                    Text(
+                        _debtsQuery.isEmpty ? 'لا توجد ديون مسجّلة' : 'لا نتائج مطابقة',
+                        style: AppFonts.screenTitle(color: AppColors.ivory).copyWith(fontSize: 16)),
+                    const SizedBox(height: 6),
+                    Text(
+                        _debtsQuery.isEmpty
+                            ? 'أضف دينًا جديدًا من الأعلى وتابع أرصدة زبائنك من هون'
+                            : 'جرّب اسم زبون تاني',
+                        textAlign: TextAlign.center,
+                        style: AppFonts.caption()),
+                  ],
+                ),
               ),
             )
           else
