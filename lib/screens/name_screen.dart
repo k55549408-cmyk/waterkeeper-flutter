@@ -118,7 +118,7 @@ class _NameScreenState extends State<NameScreen> {
                   const SizedBox(height: 8),
                   Text(
                     _limitReached
-                        ? 'وصلت للحد الأقصى لتغيير الاسم (مرتين). تواصل مع الدعم إذا لازم تعديل إضافي.'
+                        ? 'عزيزي العميل لقد وصلت للحد الأقصى لتغيير اسم متجرك، لا يمكن تعديل الاسم بعد الآن'
                         : 'باقيلك ${_maxChanges - _changeCount} من ${_maxChanges} تغييرات للاسم.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
