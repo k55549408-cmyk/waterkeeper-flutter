@@ -20,6 +20,7 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
   int _salesCount = 0;
   double _debtsTotal = 0;
   int _debtsCount = 0;
+  List<double> _trend = List.filled(7, 0);
 
   @override
   void initState() {
@@ -52,11 +53,23 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
     final periodSales = sales.where((s) => _inPeriod(s.date, now)).toList();
     final periodDebts = debts.where((d) => _inPeriod(d.date, now)).toList();
 
+    // اتجاه ثابت لآخر 7 أيام: يُحسب مرة واحدة ويبقى كما هو بنفس المكان
+    // بالتصميم بغض النظر عن التبويب المختار (يوم/أسبوع/شهر).
+    final trend = List<double>.filled(7, 0);
+    for (var i = 0; i < 7; i++) {
+      final day = now.subtract(Duration(days: 6 - i));
+      final dayTotal = sales
+          .where((s) => _sameDay(s.date, day))
+          .fold<double>(0, (sum, s) => sum + s.total);
+      trend[i] = dayTotal;
+    }
+
     setState(() {
       _salesTotal = periodSales.fold<double>(0, (sum, s) => sum + s.total);
       _salesCount = periodSales.length;
       _debtsTotal = periodDebts.fold<double>(0, (sum, d) => sum + d.amount);
       _debtsCount = periodDebts.length;
+      _trend = trend;
       _loading = false;
     });
   }
@@ -156,6 +169,8 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
                   const SizedBox(height: 14),
                   _row(_debtsLabel, fmtPrice(_debtsTotal),
                       _debtsCount > 0 ? '$_debtsCount دين جديد' : _debtsEmptyLabel),
+                  const SizedBox(height: 14),
+                  _trendChart(),
                 ],
               ),
           ],
@@ -167,6 +182,58 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
           child: const Text('إغلاق', style: TextStyle(color: AppColors.sage)),
         ),
       ],
+    );
+  }
+
+  Widget _trendChart() {
+    final maxVal = _trend.fold<double>(0, (m, v) => v > m ? v : m);
+    final labels = List.generate(7, (i) {
+      final day = DateTime.now().subtract(Duration(days: 6 - i));
+      return DateFormat('E', 'ar').format(day)[0];
+    });
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: AppColors.panel, borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('اتجاه المبيعات (آخر 7 أيام)',
+              style: TextStyle(color: AppColors.sage, fontSize: 12)),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 60,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: List.generate(7, (i) {
+                final ratio = maxVal > 0 ? (_trend[i] / maxVal) : 0.0;
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: Container(
+                      height: 6 + (ratio * 54),
+                      decoration: BoxDecoration(
+                        color: AppColors.goldBright,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: labels
+                .map((l) => Expanded(
+                      child: Center(
+                        child: Text(l, style: const TextStyle(color: AppColors.sage, fontSize: 10)),
+                      ),
+                    ))
+                .toList(),
+          ),
+        ],
+      ),
     );
   }
 
