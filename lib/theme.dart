@@ -16,6 +16,20 @@ class AppFonts {
   }) =>
       GoogleFonts.tajawal(fontSize: fontSize, fontWeight: fontWeight, color: color);
 
+  /// تسلسل هرمي موحّد للخطوط: يُستخدم بدل كتابة TextStyle متفرقة بكل شاشة،
+  /// عشان يصير في فرق واضح ومتّسق بين العناوين والنصوص الثانوية بكل التطبيق.
+  static TextStyle screenTitle({Color color = AppColors.ivory}) =>
+      GoogleFonts.tajawal(fontSize: 22, fontWeight: FontWeight.w800, color: color);
+
+  static TextStyle sectionLabel({Color color = AppColors.goldBright}) =>
+      GoogleFonts.tajawal(fontSize: 13, fontWeight: FontWeight.w700, color: color, letterSpacing: .2);
+
+  static TextStyle body({Color color = AppColors.ivory}) =>
+      GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w500, color: color);
+
+  static TextStyle caption({Color color = AppColors.sage}) =>
+      GoogleFonts.tajawal(fontSize: 11, fontWeight: FontWeight.w400, color: color);
+
   /// عنوان الشاشة الرئيسية بتدرّج ذهبي، يطابق h1 بالأصل.
   static Widget gradientTitle(String text, {double fontSize = 34}) {
     return ShaderMask(
