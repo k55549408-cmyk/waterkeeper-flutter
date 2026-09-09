@@ -4,6 +4,7 @@ class DeviceStatus {
   final bool blocked;
   final bool verified;
   final bool deleted;
+  final String? uniqueCodeRequest;
 
   DeviceStatus({
     required this.deviceId,
@@ -11,6 +12,7 @@ class DeviceStatus {
     this.blocked = false,
     this.verified = false,
     this.deleted = false,
+    this.uniqueCodeRequest,
   });
 
   factory DeviceStatus.fromMap(String id, Map<String, dynamic> map) =>
@@ -20,6 +22,7 @@ class DeviceStatus {
         blocked: map['blocked'] ?? false,
         verified: map['verified'] ?? false,
         deleted: map['deleted'] ?? false,
+        uniqueCodeRequest: map['unique_code_request'],
       );
 
   Map<String, dynamic> toMap() => {
@@ -27,5 +30,6 @@ class DeviceStatus {
         'blocked': blocked,
         'verified': verified,
         'deleted': deleted,
+        if (uniqueCodeRequest != null) 'unique_code_request': uniqueCodeRequest,
       };
 }
