@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/local_store_service.dart';
 import '../services/firestore_service.dart';
 import '../services/subscription_service.dart';
+import '../services/store_directory_service.dart';
 import '../theme.dart';
 
 class NameScreen extends StatefulWidget {
@@ -45,6 +46,7 @@ class _NameScreenState extends State<NameScreen> {
       return;
     }
     await LocalStoreService.instance.setString(StorageKeys.username, val);
+    StoreDirectoryService.instance.pushToDirectory();
     if (widget.editMode) {
       final newCount = _changeCount + 1;
       await LocalStoreService.instance
