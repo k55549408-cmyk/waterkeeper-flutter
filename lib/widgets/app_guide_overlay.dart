@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import '../services/pin_service.dart';
+import '../services/subscription_service.dart';
+import '../services/store_directory_service.dart';
 import '../theme.dart';
 import '../app_version.dart';
 
@@ -16,7 +18,7 @@ class AppGuideOverlay extends StatefulWidget {
 
 class _AppGuideOverlayState extends State<AppGuideOverlay>
     with SingleTickerProviderStateMixin {
-  late final TabController _tab = TabController(length: 2, vsync: this);
+  late final TabController _tab = TabController(length: 3, vsync: this);
 
   @override
   void dispose() {
@@ -47,6 +49,7 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
                       tabs: const [
                         Tab(text: 'الدليل'),
                         Tab(text: 'البصمة'),
+                        Tab(text: 'الرقم الفريد'),
                       ],
                     ),
                   ),
@@ -64,6 +67,7 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
                 children: const [
                   _GuideTab(),
                   _BiometricTab(),
+                  _UniqueCodeTab(),
                 ],
               ),
             ),
@@ -327,6 +331,110 @@ class _BiometricTabState extends State<_BiometricTab> {
                 foregroundColor: _enabled ? AppColors.ivory : const Color(0xFF1B1206),
               ),
               child: Text(_enabled ? 'تعطيل البصمة' : 'تفعيل البصمة'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- تبويب الرقم الفريد ----------------
+class _UniqueCodeTab extends StatefulWidget {
+  const _UniqueCodeTab();
+
+  @override
+  State<_UniqueCodeTab> createState() => _UniqueCodeTabState();
+}
+
+class _UniqueCodeTabState extends State<_UniqueCodeTab> {
+  bool _loading = true;
+  bool _requesting = false;
+  String? _status; // null / pending / granted / denied
+  String? _code;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final status = await SubscriptionService.instance.getUniqueCodeRequestStatus();
+    String? code;
+    if (status == 'granted') {
+      code = await StoreDirectoryService.instance.getOrCreateStoreCode();
+    }
+    if (mounted) setState(() {
+      _status = status;
+      _code = code;
+      _loading = false;
+    });
+  }
+
+  Future<void> _request() async {
+    setState(() => _requesting = true);
+    await SubscriptionService.instance.requestUniqueCode();
+    if (mounted) setState(() {
+      _status = 'pending';
+      _requesting = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.confirmation_number_outlined, size: 48, color: AppColors.goldBright),
+          const SizedBox(height: 14),
+          const Text('الرقم الفريد لمتجرك',
+              style: TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          const Text('رقم مميز يعرّف متجرك، يمكن منحه من قبل إدارة التطبيق.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.sage, fontSize: 12)),
+          const SizedBox(height: 20),
+          if (_status == 'granted' && _code != null)
+            Text(_code!,
+                style: const TextStyle(
+                    color: Color(0xFF6FCF97), fontWeight: FontWeight.w800, fontSize: 26))
+          else if (_status == 'denied')
+            const Text('لم يتم منحك رقم فريد بموجب قرار من إدارة التطبيق',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600))
+          else if (_status == 'pending')
+            Column(
+              children: [
+                ElevatedButton(
+                  onPressed: null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.goldBright.withOpacity(.4),
+                    foregroundColor: const Color(0xFF1B1206),
+                  ),
+                  child: const Text('طلب رقمي الفريد'),
+                ),
+                const SizedBox(height: 10),
+                const Text('تم إرسال طلبك، بانتظار اتخاذ قرار من الإدارة',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.sage, fontSize: 12)),
+              ],
+            )
+          else
+            ElevatedButton(
+              onPressed: _requesting ? null : _request,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.goldBright,
+                foregroundColor: const Color(0xFF1B1206),
+              ),
+              child: _requesting
+                  ? const SizedBox(
+                      height: 16,
+                      width: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF1B1206)))
+                  : const Text('طلب رقمي الفريد'),
             ),
         ],
       ),
