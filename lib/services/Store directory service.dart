@@ -1,1 +1,75 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'local_store_service.dart';
+import 'subscription_service.dart';
 
+/// يربط المتجر بجدول "دليل المتاجر" على Cloudflare D1، عشان يصير عندك رقم
+/// مميز لكل متجر قابل للاستخدام لاحقًا من تطبيق الزبون (بدون أي علاقة
+/// بحصة Firestore إطلاقًا — D1 خدمة منفصلة كليًا).
+///
+/// ⚠️ لازم تعبّي الثلاث قيم تحت من لوحة تحكم Cloudflare (Workers & Pages →
+/// D1 → قاعدة البيانات → واجهة REST API) قبل ما تشتغل الميزة:
+class D1Config {
+  static const accountId = 'ضع_account_id_هون';
+  static const databaseId = 'ضع_database_id_هون';
+  static const apiToken = 'ضع_api_token_هون';
+
+  static Uri get _endpoint => Uri.parse(
+      'https://api.cloudflare.com/client/v4/accounts/$accountId/d1/database/$databaseId/query');
+}
+
+class StoreDirectoryService {
+  StoreDirectoryService._();
+  static final instance = StoreDirectoryService._();
+
+  static const _storeCodeKey = 'store_directory_code_v1';
+
+  /// كود مميز قصير (6 أرقام) يُنشأ مرة وحدة لكل متجر ويبقى ثابتًا بعدها.
+  Future<String> getOrCreateStoreCode() async {
+    final existing = await LocalStoreService.instance.getString(_storeCodeKey);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final code = (100000 + DateTime.now().millisecondsSinceEpoch % 900000).toString();
+    await LocalStoreService.instance.setString(_storeCodeKey, code);
+    return code;
+  }
+
+  Future<void> _query(String sql, List<Object?> params) async {
+    await http.post(
+      D1Config._endpoint,
+      headers: {
+        'Authorization': 'Bearer ${D1Config.apiToken}',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({'sql': sql, 'params': params}),
+    );
+  }
+
+  /// يرفع/يحدّث بيانات المتجر (الاسم وحالة التوثيق) بجدول D1، بالاعتماد على
+  /// الاسم وحالة التوثيق المخزّنين محليًا أصلًا. استدعها بعد أي تغيير على
+  /// الاسم، أو دوريًا عند فتح التطبيق، حتى يضل الدليل محدّثًا.
+  Future<void> pushToDirectory() async {
+    try {
+      final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
+      if (requestStatus != 'granted') return;
+      final code = await getOrCreateStoreCode();
+      final name =
+          await LocalStoreService.instance.getString(StorageKeys.username) ?? '';
+      final verified = await SubscriptionService.instance.shouldShowVerifiedBadge();
+      if (name.isEmpty) return;
+      await _query(
+        '''
+        INSERT INTO stores (code, name, verified, updated_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(code) DO UPDATE SET
+          name = excluded.name,
+          verified = excluded.verified,
+          updated_at = excluded.updated_at
+        ''',
+        [code, name, verified ? 1 : 0, DateTime.now().toIso8601String()],
+      );
+    } catch (_) {
+      // نفس فلسفة sync الحالية بالتطبيق: فشل التزامن هون ما لازم يوقف أو
+      // يعطّل استخدام صاحب المحل للتطبيق — الدليل هيتحدّث بالمحاولة الجاية.
+    }
+  }
+}
