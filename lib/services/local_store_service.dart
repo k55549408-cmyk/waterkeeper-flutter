@@ -19,6 +19,7 @@ class StorageKeys {
   static const username = 'waterkeeper_username_v1';
   static const biometricEnabled = 'waterkeeper_biometric_enabled_v1';
   static const nameChangeCount = 'waterkeeper_name_change_count_v1';
+  static const uniqueCodeRequest = 'waterkeeper_unique_code_request_v1';
 }
 
 class LocalStoreService {
