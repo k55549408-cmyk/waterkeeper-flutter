@@ -10,9 +10,9 @@ import 'subscription_service.dart';
 /// ⚠️ لازم تعبّي الثلاث قيم تحت من لوحة تحكم Cloudflare (Workers & Pages →
 /// D1 → قاعدة البيانات → واجهة REST API) قبل ما تشتغل الميزة:
 class D1Config {
-  static const accountId = 'ضع_account_id_هون';
-  static const databaseId = 'ضع_database_id_هون';
-  static const apiToken = 'ضع_api_token_هون';
+  static const accountId = '8033e00cfa8b4803216edbce26fa76c4';
+  static const databaseId = '356b54f6-b1df-4f93-b484-0e87ab5237e3';
+  static const apiToken = 'cfat_U87tT0YGVdN2yAB39lMXQSTMQY1LscqxErCpDXtU81d7068b';
 
   static Uri get _endpoint => Uri.parse(
       'https://api.cloudflare.com/client/v4/accounts/$accountId/d1/database/$databaseId/query');
