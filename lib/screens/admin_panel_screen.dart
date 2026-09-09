@@ -4,6 +4,7 @@ import '../services/firestore_service.dart';
 import '../theme.dart';
 
 import 'admin_issues_screen.dart';
+import 'admin_unique_code_requests_screen.dart';
 class AdminPanelScreen extends StatefulWidget {
   const AdminPanelScreen({super.key});
 
@@ -88,6 +89,13 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         foregroundColor: AppColors.ivory,
         title: const Text('لوحة تحكم الزباين'),
         actions: [
+          IconButton(
+            tooltip: 'طلبات الرقم الفريد',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AdminUniqueCodeRequestsScreen()),
+            ),
+            icon: const Icon(Icons.confirmation_number_outlined),
+          ),
           IconButton(
             tooltip: 'الشكاوى والمشكلات',
             onPressed: () => Navigator.of(context).push(
