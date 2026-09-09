@@ -56,6 +56,31 @@ class FirestoreService {
     }, SetOptions(merge: true));
   }
 
+  /// العميل بيطلب رقمه المميز من واجهة الدليل — حالة "pending" لحد ما
+  /// يقرر المطوّر (منح/عدم منح) من لوحة تحكمه.
+  Future<void> requestUniqueCode(String deviceId) =>
+      _db.collection('devices').doc(deviceId).set(
+          {'unique_code_request': 'pending'}, SetOptions(merge: true));
+
+  Future<void> adminGrantUniqueCode(String deviceId) =>
+      _db.collection('devices').doc(deviceId).set(
+          {'unique_code_request': 'granted', ..._adminAuth}, SetOptions(merge: true));
+
+  Future<void> adminDenyUniqueCode(String deviceId) =>
+      _db.collection('devices').doc(deviceId).set(
+          {'unique_code_request': 'denied', ..._adminAuth}, SetOptions(merge: true));
+
+  /// كل الأجهزة يلي طلبت رقمها المميز ولسا بانتظار قرار (pending) — تُعرض
+  /// كبطاقات بواجهة المطوّر المخصصة لهاد الطلبات.
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      fetchPendingUniqueCodeRequests() async {
+    final snap = await _db
+        .collection('devices')
+        .where('unique_code_request', isEqualTo: 'pending')
+        .get(const GetOptions(source: Source.server));
+    return snap.docs;
+  }
+
   // ---------- devices (admin) ----------
   static const adminPageSize = 20;
 
