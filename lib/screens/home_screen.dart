@@ -16,6 +16,7 @@ import 'name_screen.dart';
 import '../widgets/backup_dialog.dart';
 import '../widgets/daily_summary_dialog.dart';
 import '../services/local_store_service.dart';
+import '../services/store_directory_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -35,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadExpiry();
     _loadUserName();
     _loadVerified();
+    StoreDirectoryService.instance.pushToDirectory();
     // يعادل تحديث updateExpiryCountdown()/updateVerifiedBadge() بالـ PWA فور
     // وصول أي تحديث فوري من لوحة تحكم المطوّر أثناء وجود العميل على الرئيسية.
     RealtimeStatusService.instance.statusTick.addListener(_onStatusChanged);
@@ -49,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _onStatusChanged() {
     _loadExpiry();
     _loadVerified();
+    StoreDirectoryService.instance.pushToDirectory();
   }
 
   Future<void> _loadVerified() async {
