@@ -4,6 +4,8 @@ import 'package:local_auth/local_auth.dart';
 import '../services/pin_service.dart';
 import '../services/subscription_service.dart';
 import '../services/store_directory_service.dart';
+import '../services/local_store_service.dart';
+import '../screens/digital_identity_screen.dart';
 import '../theme.dart';
 import '../app_version.dart';
 
@@ -351,6 +353,13 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
   bool _requesting = false;
   String? _status; // null / pending / granted / denied
   String? _code;
+  bool _verified = false;
+  bool _built = false;
+  int _editCount = 0;
+  String _name = '';
+  String _email = '';
+  String _whatsapp = '';
+  String _instagram = '';
 
   @override
   void initState() {
@@ -364,11 +373,32 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
     if (status == 'granted') {
       code = await StoreDirectoryService.instance.getOrCreateStoreCode();
     }
+    final verified = await SubscriptionService.instance.shouldShowVerifiedBadge();
+    final built = await LocalStoreService.instance.getBool(StorageKeys.identityBuilt);
+    final editRaw = await LocalStoreService.instance.getString(StorageKeys.identityEditCount);
+    final name = await LocalStoreService.instance.getString(StorageKeys.username) ?? '';
+    final email = await LocalStoreService.instance.getString(StorageKeys.identityEmail) ?? '';
+    final whatsapp = await LocalStoreService.instance.getString(StorageKeys.identityWhatsapp) ?? '';
+    final instagram = await LocalStoreService.instance.getString(StorageKeys.identityInstagram) ?? '';
     if (mounted) setState(() {
       _status = status;
       _code = code;
+      _verified = verified;
+      _built = built;
+      _editCount = int.tryParse(editRaw ?? '0') ?? 0;
+      _name = name;
+      _email = email;
+      _whatsapp = whatsapp;
+      _instagram = instagram;
       _loading = false;
     });
+  }
+
+  Future<void> _openIdentityScreen() async {
+    final result = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => DigitalIdentityScreen(storeName: _name, storeCode: _code ?? ''),
+    ));
+    if (result == true) _load();
   }
 
   Future<void> _request() async {
@@ -383,6 +413,12 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_status == 'granted' && _code != null && !_verified) {
+      return _suspendedView();
+    }
+    if (_status == 'granted' && _code != null && _verified && _built) {
+      return _identityBuiltView();
+    }
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -397,11 +433,28 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.sage, fontSize: 12)),
           const SizedBox(height: 20),
-          if (_status == 'granted' && _code != null)
+          if (_status == 'granted' && _code != null) ...[
             Text(_code!,
                 style: const TextStyle(
-                    color: Color(0xFF6FCF97), fontWeight: FontWeight.w800, fontSize: 26))
-          else if (_status == 'denied')
+                    color: Color(0xFF6FCF97), fontWeight: FontWeight.w800, fontSize: 26)),
+            if (_verified) ...[
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _openIdentityScreen,
+                  icon: const Icon(Icons.badge_outlined),
+                  label: const Text('بناء هوية متجري'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.goldBright,
+                    foregroundColor: const Color(0xFF1B1206),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                  ),
+                ),
+              ),
+            ],
+          ] else if (_status == 'denied')
             const Text('لم يتم منحك رقم فريد بموجب قرار من إدارة التطبيق',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600))
@@ -436,6 +489,118 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                       child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF1B1206)))
                   : const Text('طلب رقمي الفريد'),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _suspendedView() {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.lock_outline, size: 48, color: AppColors.danger),
+          const SizedBox(height: 14),
+          const Text('تم إيقاف الرقم الفريد والهوية الرقمية',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          const Text('تواصل مع المطور واطلب التوثيق',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
+  Widget _identityBuiltView() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          const Text('هوية المتجر الرقمية',
+              style: TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 16),
+          AspectRatio(
+            aspectRatio: 1.58,
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.panel2, AppColors.ink],
+                ),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.goldBright, width: 1.4),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(text: _name, style: AppFonts.tajawal(fontSize: 16, fontWeight: FontWeight.w700)),
+                            const WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: EdgeInsets.only(right: 6),
+                                child: Icon(Icons.verified, color: AppColors.goldBright, size: 15),
+                              ),
+                            ),
+                          ]),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (_email.isNotEmpty) _infoRow(Icons.email_outlined, _email),
+                  if (_whatsapp.isNotEmpty) _infoRow(Icons.chat_outlined, _whatsapp),
+                  if (_instagram.isNotEmpty) _infoRow(Icons.camera_alt_outlined, _instagram),
+                  const Spacer(),
+                  Divider(color: AppColors.goldBright.withOpacity(.25)),
+                  const SizedBox(height: 4),
+                  Text('الرقم الفريد', style: AppFonts.tajawal(color: AppColors.sage, fontSize: 11)),
+                  Text(_code ?? '',
+                      style: const TextStyle(
+                          color: AppColors.goldBright, fontWeight: FontWeight.w800, fontSize: 22, letterSpacing: 2)),
+                ],
+              ),
+            ),
+          ),
+          if (_editCount < 2) ...[
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _openIdentityScreen,
+                icon: const Icon(Icons.edit_outlined, color: AppColors.goldBright),
+                label: const Text('تعديل بيانات هوية متجري', style: TextStyle(color: AppColors.goldBright)),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.goldBright),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _infoRow(IconData icon, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 13, color: AppColors.sage),
+          const SizedBox(width: 6),
+          Expanded(child: Text(text, style: AppFonts.tajawal(fontSize: 11, color: AppColors.sage), overflow: TextOverflow.ellipsis)),
         ],
       ),
     );
