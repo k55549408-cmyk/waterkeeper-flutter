@@ -60,16 +60,25 @@ class StoreDirectoryService {
       await _query('DELETE FROM products WHERE store_code = ?', [code]);
       final now = DateTime.now().toIso8601String();
       for (final p in products) {
-        final price = p.variants.isNotEmpty
-            ? p.variants.map((v) => v.price).reduce((a, b) => a < b ? a : b)
-            : p.price;
-        await _query(
-          '''
-          INSERT INTO products (store_code, id, name, category, price, available, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
-          ''',
-          [code, p.id, p.name, p.category, price, p.inStock ? 1 : 0, now],
-        );
+        if (p.variants.isNotEmpty) {
+          for (final v in p.variants) {
+            await _query(
+              '''
+              INSERT INTO products (store_code, id, variant_id, name, variant_name, category, price, available, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ''',
+              [code, p.id, v.id, p.name, v.name, p.category, v.price, v.stock > 0 ? 1 : 0, now],
+            );
+          }
+        } else {
+          await _query(
+            '''
+            INSERT INTO products (store_code, id, variant_id, name, variant_name, category, price, available, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''',
+            [code, p.id, '', p.name, '', p.category, p.price, p.inStock ? 1 : 0, now],
+          );
+        }
       }
     } catch (_) {
       // نفس فلسفة pushToDirectory: فشل الرفع ما لازم يعطّل استخدام
