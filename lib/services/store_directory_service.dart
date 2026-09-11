@@ -111,4 +111,29 @@ class StoreDirectoryService {
       // يعطّل استخدام صاحب المحل للتطبيق — الدليل هيتحدّث بالمحاولة الجاية.
     }
   }
+
+  /// يرفع حقول "الهوية الرقمية" الاختيارية (إيميل / واتساب / إنستغرام)
+  /// لسطر المتجر بجدول stores. يتطلب وجود الأعمدة email/whatsapp/instagram
+  /// بالجدول — لو ما ضفتهم بعد، شغّل على D1:
+  /// ALTER TABLE stores ADD COLUMN email TEXT;
+  /// ALTER TABLE stores ADD COLUMN whatsapp TEXT;
+  /// ALTER TABLE stores ADD COLUMN instagram TEXT;
+  Future<void> pushIdentity({
+    required String email,
+    required String whatsapp,
+    required String instagram,
+  }) async {
+    try {
+      final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
+      if (requestStatus != 'granted') return;
+      final code = await getOrCreateStoreCode();
+      await _query(
+        'UPDATE stores SET email = ?, whatsapp = ?, instagram = ? WHERE code = ?',
+        [email, whatsapp, instagram, code],
+      );
+    } catch (_) {
+      // نفس فلسفة باقي دوال المزامنة: فشل الرفع ما بيعطّل استخدام صاحب
+      // المحل للتطبيق.
+    }
+  }
 }
