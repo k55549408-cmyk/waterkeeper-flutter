@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'local_store_service.dart';
 import 'subscription_service.dart';
+import '../models/product.dart';
 
 /// يربط المتجر بجدول "دليل المتاجر" على Cloudflare D1، عشان يصير عندك رقم
 /// مميز لكل متجر قابل للاستخدام لاحقًا من تطبيق الزبون (بدون أي علاقة
@@ -47,6 +48,35 @@ class StoreDirectoryService {
   /// يرفع/يحدّث بيانات المتجر (الاسم وحالة التوثيق) بجدول D1، بالاعتماد على
   /// الاسم وحالة التوثيق المخزّنين محليًا أصلًا. استدعها بعد أي تغيير على
   /// الاسم، أو دوريًا عند فتح التطبيق، حتى يضل الدليل محدّثًا.
+  /// يرفع/يحدّث كتالوج منتجات المتجر بالكامل على D1 (اسم، فئة، سعر،
+  /// توفر) — يُستدعى بعد أي تعديل فعلي على قائمة المنتجات (إضافة، تعديل،
+  /// حذف، أو نقص مخزون تلقائي وقت البيع). نفس شرط pushToDirectory: ما
+  /// بيصير شي إلا إذا الطلب "granted" فعليًا من الإدارة.
+  Future<void> pushProducts(List<Product> products) async {
+    try {
+      final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
+      if (requestStatus != 'granted') return;
+      final code = await getOrCreateStoreCode();
+      await _query('DELETE FROM products WHERE store_code = ?', [code]);
+      final now = DateTime.now().toIso8601String();
+      for (final p in products) {
+        final price = p.variants.isNotEmpty
+            ? p.variants.map((v) => v.price).reduce((a, b) => a < b ? a : b)
+            : p.price;
+        await _query(
+          '''
+          INSERT INTO products (store_code, id, name, category, price, available, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+          ''',
+          [code, p.id, p.name, p.category, price, p.inStock ? 1 : 0, now],
+        );
+      }
+    } catch (_) {
+      // نفس فلسفة pushToDirectory: فشل الرفع ما لازم يعطّل استخدام
+      // صاحب المحل للتطبيق — بتنرفع بيانات محدّثة بأول عملية حفظ لاحقة.
+    }
+  }
+
   Future<void> pushToDirectory() async {
     try {
       final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
