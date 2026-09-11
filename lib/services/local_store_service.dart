@@ -20,6 +20,11 @@ class StorageKeys {
   static const biometricEnabled = 'waterkeeper_biometric_enabled_v1';
   static const nameChangeCount = 'waterkeeper_name_change_count_v1';
   static const uniqueCodeRequest = 'waterkeeper_unique_code_request_v1';
+  static const identityEmail = 'waterkeeper_identity_email_v1';
+  static const identityWhatsapp = 'waterkeeper_identity_whatsapp_v1';
+  static const identityInstagram = 'waterkeeper_identity_instagram_v1';
+  static const identityBuilt = 'waterkeeper_identity_built_v1';
+  static const identityEditCount = 'waterkeeper_identity_edit_count_v1';
 }
 
 class LocalStoreService {
