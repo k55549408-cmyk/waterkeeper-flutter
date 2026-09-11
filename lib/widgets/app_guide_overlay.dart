@@ -515,65 +515,86 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
   }
 
   Widget _identityBuiltView() {
+    final remaining = 2 - _editCount;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         children: [
-          const Text('هوية المتجر الرقمية',
-              style: TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700, fontSize: 16)),
-          const SizedBox(height: 16),
-          AspectRatio(
-            aspectRatio: 1.58,
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.panel2, AppColors.ink],
-                ),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.goldBright, width: 1.4),
+          Text('هوية المتجر الرقمية', style: AppFonts.amiri(fontSize: 20)),
+          const SizedBox(height: 18),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.panel2, AppColors.ink, Color(0xFF071C1F)],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(children: [
-                            TextSpan(text: _name, style: AppFonts.tajawal(fontSize: 16, fontWeight: FontWeight.w700)),
-                            const WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: EdgeInsets.only(right: 6),
-                                child: Icon(Icons.verified, color: AppColors.goldBright, size: 15),
-                              ),
-                            ),
-                          ]),
-                          overflow: TextOverflow.ellipsis,
-                        ),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: AppColors.goldBright.withOpacity(.7), width: 1.1),
+              boxShadow: [
+                BoxShadow(color: AppColors.goldBright.withOpacity(.16), blurRadius: 26, spreadRadius: 1),
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Icon(Icons.verified, color: AppColors.goldBright, size: 17),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        _name,
+                        style: AppFonts.tajawal(fontSize: 19, fontWeight: FontWeight.w700),
+                        overflow: TextOverflow.ellipsis,
                       ),
+                    ),
+                  ],
+                ),
+                if (_email.isNotEmpty || _whatsapp.isNotEmpty || _instagram.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      if (_whatsapp.isNotEmpty) _infoChip(Icons.chat_outlined, _whatsapp),
+                      if (_email.isNotEmpty) _infoChip(Icons.email_outlined, _email),
+                      if (_instagram.isNotEmpty) _infoChip(Icons.camera_alt_outlined, _instagram),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  if (_email.isNotEmpty) _infoRow(Icons.email_outlined, _email),
-                  if (_whatsapp.isNotEmpty) _infoRow(Icons.chat_outlined, _whatsapp),
-                  if (_instagram.isNotEmpty) _infoRow(Icons.camera_alt_outlined, _instagram),
-                  const Spacer(),
-                  Divider(color: AppColors.goldBright.withOpacity(.25)),
-                  const SizedBox(height: 4),
-                  Text('الرقم الفريد', style: AppFonts.tajawal(color: AppColors.sage, fontSize: 11)),
-                  Text(_code ?? '',
-                      style: const TextStyle(
-                          color: AppColors.goldBright, fontWeight: FontWeight.w800, fontSize: 22, letterSpacing: 2)),
                 ],
-              ),
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(child: Divider(color: AppColors.goldBright.withOpacity(.3))),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Icon(Icons.diamond_outlined, color: AppColors.goldBright.withOpacity(.7), size: 13),
+                    ),
+                    Expanded(child: Divider(color: AppColors.goldBright.withOpacity(.3))),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text('الرقم الفريد', style: AppFonts.tajawal(color: AppColors.sage, fontSize: 11)),
+                const SizedBox(height: 4),
+                Text(_code ?? '',
+                    style: const TextStyle(
+                        color: AppColors.goldBright, fontWeight: FontWeight.w800, fontSize: 26, letterSpacing: 4)),
+              ],
             ),
           ),
           if (_editCount < 2) ...[
             const SizedBox(height: 20),
+            Text(
+              remaining == 1 ? 'متبقٍ لك تعديل واحد فقط على بيانات هويتك' : 'متبقٍ لك تعديلان على بيانات هويتك',
+              textAlign: TextAlign.center,
+              style: AppFonts.tajawal(color: AppColors.sage, fontSize: 12),
+            ),
+            const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -593,14 +614,21 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
     );
   }
 
-  Widget _infoRow(IconData icon, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+  Widget _infoChip(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.goldBright.withOpacity(.08),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: AppColors.goldBright.withOpacity(.3)),
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(icon, size: 13, color: AppColors.sage),
+          Icon(icon, size: 13, color: AppColors.goldBright),
           const SizedBox(width: 6),
-          Expanded(child: Text(text, style: AppFonts.tajawal(fontSize: 11, color: AppColors.sage), overflow: TextOverflow.ellipsis)),
+          Text(text, style: AppFonts.tajawal(fontSize: 11, color: AppColors.ivory)),
         ],
       ),
     );
