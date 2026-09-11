@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../models/product.dart';
 import '../services/local_store_service.dart';
+import '../services/store_directory_service.dart';
 import '../theme.dart';
 import '../widgets/product_card.dart';
 
@@ -35,10 +36,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
       _all = items;
       _loading = false;
     });
+    // يضمن وصول المنتجات لدليل D1 حتى لو صار منح الرقم الفريد بعد إضافتها.
+    StoreDirectoryService.instance.pushProducts(items);
   }
 
   Future<void> _persist() async {
     await LocalStoreService.instance.saveProducts(_all);
+    StoreDirectoryService.instance.pushProducts(_all);
   }
 
   List<Product> get _filtered {
