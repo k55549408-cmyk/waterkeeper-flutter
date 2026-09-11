@@ -129,74 +129,62 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
   /// الكرت نفسه — شكل هوية شخصية حقيقية: مستطيل، حواف مذهّبة، الاسم
   /// وشارة التوثيق أعلاه، الرقم الفريد بخط ذهبي أسفله.
   Widget _idCard() {
-    return AspectRatio(
-      aspectRatio: 1.58, // نسبة بطاقة هوية قياسية
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppColors.panel2, AppColors.ink],
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.goldBright, width: 1.4),
-          boxShadow: [
-            BoxShadow(color: AppColors.goldBright.withOpacity(.18), blurRadius: 20, spreadRadius: 1),
-          ],
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.panel2, AppColors.ink, Color(0xFF071C1F)],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.gold.withOpacity(.6)),
-                  ),
-                  child: const Icon(Icons.water_drop_outlined, color: AppColors.goldBright, size: 20),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: AppColors.goldBright.withOpacity(.7), width: 1.1),
+        boxShadow: [
+          BoxShadow(color: AppColors.goldBright.withOpacity(.16), blurRadius: 26, spreadRadius: 1),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const Icon(Icons.verified, color: AppColors.goldBright, size: 17),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  widget.storeName,
+                  style: AppFonts.tajawal(fontSize: 19, fontWeight: FontWeight.w700),
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(
-                        text: widget.storeName,
-                        style: AppFonts.tajawal(fontSize: 17, fontWeight: FontWeight.w700),
-                      ),
-                      const WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Padding(
-                          padding: EdgeInsets.only(right: 6),
-                          child: Icon(Icons.verified, color: AppColors.goldBright, size: 16),
-                        ),
-                      ),
-                    ]),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const Spacer(),
-            Divider(color: AppColors.goldBright.withOpacity(.25)),
-            const SizedBox(height: 6),
-            Text('الرقم الفريد', style: AppFonts.tajawal(color: AppColors.sage, fontSize: 11)),
-            const SizedBox(height: 2),
-            Text(
-              widget.storeCode,
-              style: const TextStyle(
-                color: AppColors.goldBright,
-                fontWeight: FontWeight.w800,
-                fontSize: 24,
-                letterSpacing: 2,
               ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Row(
+            children: [
+              Expanded(child: Divider(color: AppColors.goldBright.withOpacity(.3))),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Icon(Icons.diamond_outlined, color: AppColors.goldBright.withOpacity(.7), size: 13),
+              ),
+              Expanded(child: Divider(color: AppColors.goldBright.withOpacity(.3))),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text('الرقم الفريد', style: AppFonts.tajawal(color: AppColors.sage, fontSize: 11)),
+          const SizedBox(height: 4),
+          Text(
+            widget.storeCode,
+            style: const TextStyle(
+              color: AppColors.goldBright,
+              fontWeight: FontWeight.w800,
+              fontSize: 26,
+              letterSpacing: 4,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
