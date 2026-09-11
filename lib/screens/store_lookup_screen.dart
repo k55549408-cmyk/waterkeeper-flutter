@@ -146,24 +146,22 @@ class _StoreLookupScreenState extends State<StoreLookupScreen> {
           ),
           child: Column(
             children: [
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: r.name,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      r.name,
                       style: AppFonts.tajawal(fontSize: 18, fontWeight: FontWeight.w700),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    if (r.verified)
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Icon(Icons.verified, color: AppColors.goldBright, size: 16),
-                        ),
-                      ),
+                  ),
+                  if (r.verified) ...[
+                    const SizedBox(width: 6),
+                    const Icon(Icons.verified, color: AppColors.goldBright, size: 16),
                   ],
-                ),
-                textAlign: TextAlign.center,
+                ],
               ),
               if (r.verified) ...[
                 const SizedBox(height: 6),
