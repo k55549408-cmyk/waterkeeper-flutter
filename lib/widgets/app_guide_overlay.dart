@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:local_auth/local_auth.dart';
 import '../services/pin_service.dart';
 import '../services/subscription_service.dart';
@@ -555,15 +556,12 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                   ],
                 ),
                 if (_email.isNotEmpty || _whatsapp.isNotEmpty || _instagram.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 10,
-                    runSpacing: 8,
+                  const SizedBox(height: 18),
+                  Column(
                     children: [
-                      if (_whatsapp.isNotEmpty) _infoChip(Icons.chat_outlined, _whatsapp),
-                      if (_email.isNotEmpty) _infoChip(Icons.email_outlined, _email),
-                      if (_instagram.isNotEmpty) _infoChip(Icons.camera_alt_outlined, _instagram),
+                      if (_whatsapp.isNotEmpty) _infoRow(whatsappBrandSvg, _whatsapp),
+                      if (_email.isNotEmpty) _infoRow(mailBrandSvg, _email),
+                      if (_instagram.isNotEmpty) _infoRow(instagramBrandSvg, _instagram),
                     ],
                   ),
                 ],
@@ -614,22 +612,29 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
     );
   }
 
-  Widget _infoChip(IconData icon, String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: AppColors.goldBright.withOpacity(.08),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.goldBright.withOpacity(.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(icon, size: 13, color: AppColors.goldBright),
-          const SizedBox(width: 6),
-          Text(text, style: AppFonts.tajawal(fontSize: 11, color: AppColors.ivory)),
-        ],
+  Widget _infoRow(String iconSvg, String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: AppColors.goldBright.withOpacity(.06),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.goldBright.withOpacity(.25)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SvgPicture.string(iconSvg, width: 20, height: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(text,
+                  style: AppFonts.tajawal(fontSize: 12.5, color: AppColors.ivory),
+                  overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
       ),
     );
   }
