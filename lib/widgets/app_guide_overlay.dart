@@ -549,7 +549,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                     Flexible(
                       child: Text(
                         _name,
-                        style: AppFonts.tajawal(fontSize: 19, fontWeight: FontWeight.w700),
+                        style: AppFonts.tajawal(fontSize: 19, fontWeight: FontWeight.w700).copyWith(height: 1),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
