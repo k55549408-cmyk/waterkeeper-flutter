@@ -357,7 +357,10 @@ class _UserBadge extends StatelessWidget {
           if (verified) ...[
             Tooltip(
               message: 'الاشتراك مفعّل',
-              child: Icon(Icons.verified, size: 14, color: AppColors.goldBright),
+              child: Transform.translate(
+                offset: const Offset(0, -2),
+                child: const Icon(Icons.verified, size: 14, color: AppColors.goldBright),
+              ),
             ),
             const SizedBox(width: 4),
           ],
