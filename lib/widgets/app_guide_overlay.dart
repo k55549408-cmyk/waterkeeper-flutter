@@ -201,7 +201,10 @@ class _GuideTab extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.verified_outlined, size: 13, color: AppColors.goldBright),
+                Transform.translate(
+                  offset: const Offset(0, -2),
+                  child: const Icon(Icons.verified_outlined, size: 13, color: AppColors.goldBright),
+                ),
                 const SizedBox(width: 6),
                 Text(
                   'الإصدار $kAppVersionName ($kAppBuildNumber)',
@@ -544,7 +547,10 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Icon(Icons.verified, color: AppColors.goldBright, size: 17),
+                    Transform.translate(
+                      offset: const Offset(0, -2),
+                      child: const Icon(Icons.verified, color: AppColors.goldBright, size: 17),
+                    ),
                     const SizedBox(width: 7),
                     Flexible(
                       child: Text(
@@ -683,7 +689,10 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                             ),
                           ),
                           const SizedBox(width: 6),
-                          const Icon(Icons.verified, color: AppColors.goldBright, size: 16),
+                          Transform.translate(
+                            offset: const Offset(0, -2),
+                            child: const Icon(Icons.verified, color: AppColors.goldBright, size: 16),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 6),
