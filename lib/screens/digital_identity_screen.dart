@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../services/local_store_service.dart';
 import '../services/store_directory_service.dart';
 import '../theme.dart';
@@ -128,11 +129,11 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
                   children: [
                     _idCard(),
                     const SizedBox(height: 28),
-                    _field(_email, 'الإيميل (اختياري)', Icons.email_outlined, TextInputType.emailAddress),
+                    _field(_email, 'الإيميل (اختياري)', mailBrandSvg, TextInputType.emailAddress),
                     const SizedBox(height: 14),
-                    _field(_whatsapp, 'رقم واتساب (اختياري)', Icons.chat_outlined, TextInputType.phone),
+                    _field(_whatsapp, 'رقم واتساب (اختياري)', whatsappBrandSvg, TextInputType.phone),
                     const SizedBox(height: 14),
-                    _field(_instagram, 'رابط إنستغرام (اختياري)', Icons.camera_alt_outlined, TextInputType.url),
+                    _field(_instagram, 'رابط إنستغرام (اختياري)', instagramBrandSvg, TextInputType.url),
                     const SizedBox(height: 24),
                     SizedBox(
                       width: double.infinity,
@@ -183,12 +184,15 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Icon(Icons.verified, color: AppColors.goldBright, size: 17),
+              Transform.translate(
+                offset: const Offset(0, -2),
+                child: const Icon(Icons.verified, color: AppColors.goldBright, size: 17),
+              ),
               const SizedBox(width: 7),
               Flexible(
                 child: Text(
                   widget.storeName,
-                  style: AppFonts.tajawal(fontSize: 19, fontWeight: FontWeight.w700),
+                  style: AppFonts.tajawal(fontSize: 19, fontWeight: FontWeight.w700).copyWith(height: 1),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -222,7 +226,7 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
     );
   }
 
-  Widget _field(TextEditingController c, String label, IconData icon, TextInputType type) {
+  Widget _field(TextEditingController c, String label, String iconSvg, TextInputType type) {
     return TextField(
       controller: c,
       keyboardType: type,
@@ -230,7 +234,11 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
       decoration: InputDecoration(
         labelText: label,
         labelStyle: const TextStyle(color: AppColors.sage),
-        prefixIcon: Icon(icon, color: AppColors.sage),
+        prefixIcon: Padding(
+          padding: const EdgeInsets.all(10),
+          child: SvgPicture.string(iconSvg, width: 26, height: 26),
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 46, minHeight: 46),
         filled: true,
         fillColor: AppColors.panel,
         border: OutlineInputBorder(
