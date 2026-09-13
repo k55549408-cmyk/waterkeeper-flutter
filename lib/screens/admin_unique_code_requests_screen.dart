@@ -89,7 +89,10 @@ class _AdminUniqueCodeRequestsScreenState
                   style: const TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
               if (isVerified) ...[
                 const SizedBox(width: 6),
-                const Icon(Icons.verified, size: 16, color: AppColors.goldBright),
+                Transform.translate(
+                  offset: const Offset(0, -2),
+                  child: const Icon(Icons.verified, size: 16, color: AppColors.goldBright),
+                ),
               ],
             ],
           ),
