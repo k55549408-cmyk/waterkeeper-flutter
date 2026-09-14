@@ -86,7 +86,8 @@ class _GuideSection {
   final String title;
   final IconData icon;
   final List<String> points;
-  const _GuideSection(this.title, this.icon, this.points);
+  final Widget? preview;
+  const _GuideSection(this.title, this.icon, this.points, {this.preview});
 }
 
 class _GuideTab extends StatelessWidget {
@@ -95,14 +96,49 @@ class _GuideTab extends StatelessWidget {
   static const _sections = [
     _GuideSection('الشاشة الرئيسية', Icons.home_outlined, [
       'قطرة الماء بالأعلى: شعار التطبيق، للعرض فقط.',
-      'اسم المتجر وجانبه شارة توثيق ذهبية: تظهر الشارة فقط إذا كان الاشتراك مفعّلًا ومُوثّقًا من المتجر — الضغط على قلم التعديل بجانب الاسم يفتح شاشة تغيير الاسم (متاح مرتين كحد أقصى).',
+      'اسم المتجر وجانبه شارة توثيق ذهبية: تظهر الشارة فقط إذا كان الاشتراك مفعّلًا ومُوثّقًا من المتجر (تفاصيل الشرط كاملة بقسم "شارة التوثيق" تحت) — الضغط على قلم التعديل بجانب الاسم يفتح شاشة تغيير الاسم (متاح مرتين كحد أقصى).',
       'باقي X يومًا: يعرض عدد أيام الاشتراك المتبقية، ويتحول للون الأحمر عند اقتراب الانتهاء (3 أيام أو أقل).',
       'أيقونة (؟): تفتح هذه النافذة (الدليل).',
       'أيقونة الرسالة: تفتح نافذة "الإبلاغ عن مشكلة" لإرسال ملاحظة أو مشكلة للمتجر مباشرة.',
-      'المربعات الأربعة (الزبون، المنتجات، سجل المبيعات، الديون): تفتح كل شاشة من شاشات التطبيق الرئيسية.',
-      'زر "نسخة احتياطية": يفتح نافذة تصدير بياناتك لملف أو استيراد نسخة محفوظة سابقًا.',
-      'زر "الملخص": يفتح ملخصًا لمجموع المبيعات والديون الجديدة، مع إمكانية التبديل بين اليوم والأسبوع والشهر.',
+      'بلاطة "المنتجات": فائدتها إدارة مخزونك بالكامل — إضافة منتجات جديدة، تعديل أنواعها وأسعارها، ومتابعة الكميات المتوفرة أولًا بأول.',
+      'بلاطة "الزبون": فائدتها تسجيل عملية بيع جديدة بسرعة — تختار المنتجات والكميات، والتطبيق يحسب المجموع ويسجّله كفاتورة أو كدين حسب طريقة الدفع.',
+      'بلاطة "الديون": فائدتها متابعة كل الديون المفتوحة على الزبائن باسم كل واحد، مع إمكانية تسجيل تسديد كامل أو جزئي لأي دين بأي وقت.',
+      'بلاطة "سجل المبيعات": فائدتها الرجوع لأي فاتورة سابقة بتاريخها وتفاصيلها الكاملة، لأي مراجعة أو توثيق لاحق.',
+      'بلاطة "الملخص": فائدتها إعطاؤك نظرة سريعة على أداء متجرك — مجموع المبيعات والديون الجديدة، مع تبديل فوري بين عرض اليوم، الأسبوع، أو الشهر.',
+      'بلاطة "نسخة احتياطية": فائدتها حماية بياناتك من الضياع — تصدير كل شيء (منتجات، مبيعات، ديون) لملف واحد تقدر تحتفظ فيه أو تستعيده لاحقًا.',
     ]),
+    _GuideSection(
+      'شارة التوثيق',
+      Icons.verified,
+      [
+        'الشكل: شارة ذهبية دائرية بعلامة صح ✓ بداخلها (شاهدها بالمعاينة فوق)، تظهر مباشرة بجانب اسم متجرك.',
+        'أماكن ظهورها: بجانب اسم المتجر بالشاشة الرئيسية، وبجانب اسم متجرك عند أي زبون يبحث عنك بتطبيق الزبون.',
+        'كيفية الحصول عليها: قرار إداري بحت من فريق التطبيق، وليس إجراءً تفعّله بنفسك من داخل التطبيق. الطريق: تطلب "الرقم الفريد" من تبويب "الرقم الفريد" أعلاه، وبعدها تقرر الإدارة توثيقك بناءً على تواصل مباشر معك (خارج التطبيق).',
+        'شرط استمرارها: لازم يكون اشتراكك فعّالًا (غير منتهي) بالإضافة للتوثيق معًا — إذا انتهى الاشتراك تختفي الشارة تلقائيًا حتى لو كنت موثّقًا أصلًا، وترجع فور تجديد الاشتراك دون أي إجراء إضافي منك.',
+        'تأثيرها على باقي أزرار وأيقونات التطبيق: زر "بناء هوية متجري" بتبويب "الرقم الفريد" ما يظهر إلا بعد التوثيق. لو انسحب التوثيق بعد ما كان فعّالًا، تظهر شاشة "تم إيقاف الرقم الفريد والهوية الرقمية" بدل محتوى التبويب وتطلب التواصل مع المطوّر. وعند الزبون، هي الفيصل بين ظهور متجرك كـ"موثّق" أو كمتجر عادي بنتيجة البحث وصفحة المنتجات.',
+      ],
+      preview: Container(
+        margin: const EdgeInsets.fromLTRB(4, 4, 12, 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.panel,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.goldBright.withOpacity(.3)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('اسم متجرك',
+                style: TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700, fontSize: 15)),
+            const SizedBox(width: 6),
+            Transform.translate(
+              offset: const Offset(0, -2),
+              child: const Icon(Icons.verified, color: AppColors.goldBright, size: 17),
+            ),
+          ],
+        ),
+      ),
+    ),
     _GuideSection('المنتجات', Icons.inventory_2_outlined, [
       'زر الإضافة (+): يفتح نافذة إضافة منتج جديد.',
       'شرط الحفظ: يجب إضافة نوع واحد على الأقل لكل منتج، وتحديد سعره الخاص. زر "+ إضافة نوع" يضيف نوعًا جديدًا للمنتج (مثلًا: حجم أو لون مختلف).',
@@ -141,12 +177,28 @@ class _GuideTab extends StatelessWidget {
       'يمكن تغيير اسم المتجر من هنا مرتين كحد أقصى فقط. بعد الوصول لهذا الحد، يظهر تنبيه بأن التعديل لم يعد متاحًا ويُعطَّل زر "حفظ".',
     ]),
     _GuideSection('هوية المتجر الرقمية', Icons.badge_outlined, [
-      'من الشاشة الرئيسية تقدر تبني "هوية متجر رقمية" تحتوي واتساب، إيميل، وإنستغرام متجرك.',
+      'من زر "؟" بالشاشة الرئيسية، ثم تبويب "الرقم الفريد" أعلى النافذة، تقدر تبني "هوية متجر رقمية" تحتوي واتساب، إيميل، وإنستغرام متجرك.',
       'حقل واتساب لازم يحتوي مفتاح الدولة قبل الرقم بدون صفر البداية (مثال: 962791234567 للأردن)، وإلا زر واتساب عند الزبون ما رح يفتح المحادثة الصحيحة.',
       'زر "بناء هويتي" (أول مرة) أو "حفظ التعديلات" (بعد البناء): يحفظ البيانات محليًا ويرفعها لخادم التطبيق ليتم ربطها برقم متجرك.',
       'زر "تعديل بيانات هوية متجري" الذهبي: يفتح نفس شاشة البناء لتعديل البيانات. متاح مرتين كحد أقصى — بعد استنفاد المحاولتين يختفي هذا الزر تلقائيًا.',
       'زر "عرض بطاقة هويتي في تطبيق الزبون": يظهر مكان زر التعديل (تحته إذا كان لا يزال متاحًا، أو بمكانه إذا اختفى). الضغط عليه يفعّل ظهور بطاقة هويتك (واتساب/إيميل/إنستغرام) للزبائن الذين يبحثون عن متجرك بتطبيق الزبون.',
       'زر "إلغاء عرض بطاقة هويتي في تطبيق الزبون" (ذهبي معبّأ): يظهر مكان الزر السابق بعد تفعيله. الضغط عليه يخفي بطاقة الهوية عن الزبائن فورًا، ويعود تطبيق الزبون لعرض اسم المتجر وحالة التوثيق والمنتجات فقط، دون أي أثر على بيانات هويتك المحفوظة — تقدر تعيد التفعيل بأي وقت.',
+    ]),
+    _GuideSection('الرقم الفريد والتوثيق', Icons.confirmation_number_outlined, [
+      'يفتح من زر "؟" بالشاشة الرئيسية، ثم تبويب "الرقم الفريد" أعلى نافذة الدليل.',
+      'زر "طلب رقمي الفريد": يرسل طلبًا لإدارة التطبيق لمنحك رقمًا مميزًا يعرّف متجرك عند الزبائن (يُستخدم لاحقًا في تطبيق الزبون للبحث عن متجرك).',
+      'حالة "بانتظار قرار الإدارة": بعد إرسال الطلب، يتعطّل الزر تلقائيًا ويظهر تنبيه بأن الطلب قيد المراجعة — ما في داعي ترسل الطلب أكثر من مرة.',
+      'حالة "لم يُمنح": إذا رفضت الإدارة الطلب، تظهر رسالة حمراء توضح ذلك؛ التواصل مع المطوّر هو الطريقة لمعرفة السبب أو إعادة المحاولة.',
+      'حالة "تم المنح": يظهر رقمك المميز باللون الأخضر. هذا وحده لا يفعّل الشارة الذهبية "موثّق" ولا زر "بناء هوية متجري" — هذول يحتاجون خطوة توثيق إضافية من الإدارة.',
+      'إذا انسحب التوثيق بعد ما كان فعّالًا (مثلًا لمخالفة أو طلب من الإدارة)، تظهر شاشة "تم إيقاف الرقم الفريد والهوية الرقمية" تطلب منك التواصل مع المطوّر مباشرة.',
+      'زر "بناء هوية متجري" يظهر فقط بعد اكتمال الشرطين معًا: رقم ممنوح + توثيق فعّال — وهو نفس المدخل لقسم "هوية المتجر الرقمية" أعلاه.',
+    ]),
+    _GuideSection('الدخول بالبصمة', Icons.fingerprint, [
+      'يفتح من زر "؟" بالشاشة الرئيسية، ثم تبويب "البصمة" أعلى نافذة الدليل.',
+      'شرط الظهور: جهازك لازم يدعم البصمة (أو أي قفل بيومتري) ويكون مفعّلًا من إعدادات النظام، ووجود قفل شاشة مضبوط أصلًا (نمط/رمز/بصمة). إذا الجهاز ما يستوفي هذا الشرط، يظهر تنبيه بذلك بدل زر التفعيل.',
+      'زر "تفعيل البصمة": يطلب منك مصادقة بصمة فورية للتأكد؛ لو نجحت، يصير فتح التطبيق ممكنًا ببصمتك بدل كلمة المرور فقط.',
+      'زر "تعطيل البصمة": يوقف هذه الميزة فورًا بدون الحاجة لأي مصادقة إضافية.',
+      'رسائل خطأ محتملة تظهر بالعربي بنفس الشاشة لتوضيح السبب بالضبط: عدم وجود بصمة مسجّلة على الجهاز، قفل مؤقت بسبب محاولات خاطئة كثيرة، قفل نهائي يتطلب فتح الجهاز بكلمة المرور من إعداداته، أو عدم وجود قفل شاشة مضبوط أصلًا.',
     ]),
     _GuideSection('تجديد الاشتراك', Icons.vpn_key_outlined, [
       'عند انتهاء الاشتراك تظهر شاشة تطلب رمز التجديد.',
@@ -173,25 +225,28 @@ class _GuideTab extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(4, 0, 12, 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: s.points
-                          .map((p) => Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 3, left: 6),
-                                      child: Icon(Icons.circle, size: 5, color: AppColors.sage),
-                                    ),
-                                    Expanded(
-                                      child: Text(p,
-                                          style: const TextStyle(
-                                              color: AppColors.sage, fontSize: 13, height: 1.5)),
-                                    ),
-                                  ],
-                                ),
-                              ))
-                          .toList(),
+                      children: [
+                        if (s.preview != null) s.preview!,
+                        ...s.points
+                            .map((p) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Padding(
+                                        padding: EdgeInsets.only(top: 3, left: 6),
+                                        child: Icon(Icons.circle, size: 5, color: AppColors.sage),
+                                      ),
+                                      Expanded(
+                                        child: Text(p,
+                                            style: const TextStyle(
+                                                color: AppColors.sage, fontSize: 13, height: 1.5)),
+                                      ),
+                                    ],
+                                  ),
+                                ))
+                            .toList(),
+                      ],
                     ),
                   ),
                 ],
@@ -215,7 +270,7 @@ class _GuideTab extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'الإصدار $kAppVersionName ($kAppBuildNumber)',
+                  'الإصدار $kAppVersionName',
                   style: const TextStyle(
                       color: AppColors.goldBright, fontSize: 11, fontWeight: FontWeight.w700),
                 ),
@@ -223,6 +278,7 @@ class _GuideTab extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 28),
       ],
     );
   }
@@ -366,6 +422,8 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
   String? _status; // null / pending / granted / denied
   String? _code;
   bool _verified = false;
+  bool _rawVerified = false;
+  bool _expired = false;
   bool _built = false;
   int _editCount = 0;
   bool _identityVisible = false;
@@ -387,6 +445,8 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
       code = await StoreDirectoryService.instance.getOrCreateStoreCode();
     }
     final verified = await SubscriptionService.instance.shouldShowVerifiedBadge();
+    final rawVerified = await SubscriptionService.instance.isVerified();
+    final expired = await SubscriptionService.instance.isExpired();
     final built = await LocalStoreService.instance.getBool(StorageKeys.identityBuilt);
     final editRaw = await LocalStoreService.instance.getString(StorageKeys.identityEditCount);
     final identityVisible = await LocalStoreService.instance.getBool(StorageKeys.identityVisible);
@@ -398,6 +458,8 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
       _status = status;
       _code = code;
       _verified = verified;
+      _rawVerified = rawVerified;
+      _expired = expired;
       _built = built;
       _editCount = int.tryParse(editRaw ?? '0') ?? 0;
       _identityVisible = identityVisible;
@@ -429,7 +491,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_status == 'granted' && _code != null && !_verified) {
-      return _suspendedView();
+      return _suspendedView(subscriptionExpiredOnly: _rawVerified && _expired);
     }
     if (_status == 'granted' && _code != null && _verified && _built) {
       return _identityBuiltView();
@@ -509,7 +571,26 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
     );
   }
 
-  Widget _suspendedView() {
+  Widget _suspendedView({required bool subscriptionExpiredOnly}) {
+    if (subscriptionExpiredOnly) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.hourglass_bottom, size: 48, color: AppColors.danger),
+            const SizedBox(height: 14),
+            const Text('اشتراكك منتهي',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            const Text('جدّد اشتراكك لإعادة تفعيل التوثيق والشارة الذهبية والهوية الرقمية',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
