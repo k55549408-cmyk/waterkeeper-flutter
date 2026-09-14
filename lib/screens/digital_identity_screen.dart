@@ -131,7 +131,13 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
                     const SizedBox(height: 28),
                     _field(_email, 'الإيميل (اختياري)', mailBrandSvg, TextInputType.emailAddress),
                     const SizedBox(height: 14),
-                    _field(_whatsapp, 'رقم واتساب (اختياري)', whatsappBrandSvg, TextInputType.phone),
+                    _field(
+                      _whatsapp,
+                      'رقم واتساب (اختياري)',
+                      whatsappBrandSvg,
+                      TextInputType.phone,
+                      helperText: 'لازم تضيف مفتاح الدولة قبل الرقم بدون صفر البداية، مثال: 962791234567',
+                    ),
                     const SizedBox(height: 14),
                     _field(_instagram, 'رابط إنستغرام (اختياري)', instagramBrandSvg, TextInputType.url),
                     const SizedBox(height: 24),
@@ -226,7 +232,7 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
     );
   }
 
-  Widget _field(TextEditingController c, String label, String iconSvg, TextInputType type) {
+  Widget _field(TextEditingController c, String label, String iconSvg, TextInputType type, {String? helperText}) {
     return TextField(
       controller: c,
       keyboardType: type,
@@ -234,6 +240,9 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
       decoration: InputDecoration(
         labelText: label,
         labelStyle: const TextStyle(color: AppColors.sage),
+        helperText: helperText,
+        helperMaxLines: 2,
+        helperStyle: const TextStyle(color: AppColors.sage, fontSize: 11.5),
         prefixIcon: Padding(
           padding: const EdgeInsets.all(10),
           child: SvgPicture.string(iconSvg, width: 26, height: 26),
