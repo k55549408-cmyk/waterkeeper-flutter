@@ -136,4 +136,24 @@ class StoreDirectoryService {
       // المحل للتطبيق.
     }
   }
+
+  /// يفعّل/يعطّل ظهور بطاقة الهوية (واتساب/إيميل/إنستغرام) لصاحب المتجر
+  /// بتطبيق الزبون. لما تكون معطّلة، الزبون بيشوف اسم المتجر وحالة
+  /// التوثيق والمنتجات فقط، بدون بطاقة الهوية. يتطلب وجود عمود
+  /// identity_visible بجدول stores — لو ما ضفته بعد، شغّل على D1:
+  /// ALTER TABLE stores ADD COLUMN identity_visible INTEGER DEFAULT 0;
+  Future<void> pushIdentityVisibility(bool visible) async {
+    try {
+      final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
+      if (requestStatus != 'granted') return;
+      final code = await getOrCreateStoreCode();
+      await _query(
+        'UPDATE stores SET identity_visible = ? WHERE code = ?',
+        [visible ? 1 : 0, code],
+      );
+    } catch (_) {
+      // نفس فلسفة باقي دوال المزامنة: فشل الرفع ما بيعطّل استخدام صاحب
+      // المحل للتطبيق.
+    }
+  }
 }
