@@ -360,6 +360,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
   bool _verified = false;
   bool _built = false;
   int _editCount = 0;
+  bool _identityVisible = false;
   String _name = '';
   String _email = '';
   String _whatsapp = '';
@@ -380,6 +381,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
     final verified = await SubscriptionService.instance.shouldShowVerifiedBadge();
     final built = await LocalStoreService.instance.getBool(StorageKeys.identityBuilt);
     final editRaw = await LocalStoreService.instance.getString(StorageKeys.identityEditCount);
+    final identityVisible = await LocalStoreService.instance.getBool(StorageKeys.identityVisible);
     final name = await LocalStoreService.instance.getString(StorageKeys.username) ?? '';
     final email = await LocalStoreService.instance.getString(StorageKeys.identityEmail) ?? '';
     final whatsapp = await LocalStoreService.instance.getString(StorageKeys.identityWhatsapp) ?? '';
@@ -390,6 +392,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
       _verified = verified;
       _built = built;
       _editCount = int.tryParse(editRaw ?? '0') ?? 0;
+      _identityVisible = identityVisible;
       _name = name;
       _email = email;
       _whatsapp = whatsapp;
@@ -616,102 +619,42 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: _showCustomerPreview,
-              icon: const Icon(Icons.visibility_outlined, color: AppColors.goldBright),
-              label: const Text('عرض بطاقة هويتي في تطبيق الزبون', style: TextStyle(color: AppColors.goldBright)),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.goldBright),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-              ),
-            ),
+            child: _identityVisible
+                ? ElevatedButton.icon(
+                    onPressed: _toggleIdentityVisibility,
+                    icon: const Icon(Icons.visibility_off_outlined),
+                    label: const Text('إلغاء عرض بطاقة هويتي في تطبيق الزبون'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.goldBright,
+                      foregroundColor: const Color(0xFF1B1206),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    ),
+                  )
+                : OutlinedButton.icon(
+                    onPressed: _toggleIdentityVisibility,
+                    icon: const Icon(Icons.visibility_outlined, color: AppColors.goldBright),
+                    label: const Text('عرض بطاقة هويتي في تطبيق الزبون', style: TextStyle(color: AppColors.goldBright)),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: AppColors.goldBright),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    ),
+                  ),
           ),
         ],
       ),
     );
   }
 
-  void _showCustomerPreview() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => DraggableScrollableSheet(
-        initialChildSize: 0.55,
-        minChildSize: 0.35,
-        maxChildSize: 0.85,
-        expand: false,
-        builder: (context, scrollController) => Container(
-          decoration: const BoxDecoration(
-            color: AppColors.bgGradientBottom,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: SingleChildScrollView(
-            controller: scrollController,
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 18),
-                  decoration: BoxDecoration(
-                    color: AppColors.sage.withOpacity(.4),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                Text('هيك بالضبط بيشوفك الزبون', style: AppFonts.amiri(fontSize: 18)),
-                const SizedBox(height: 4),
-                Text('معاينة بطاقة هويتك في تطبيق الزبون',
-                    textAlign: TextAlign.center,
-                    style: AppFonts.tajawal(color: AppColors.sage, fontSize: 12)),
-                const SizedBox(height: 20),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.panel,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.gold.withOpacity(.4)),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              _name,
-                              style: AppFonts.tajawal(fontSize: 18, fontWeight: FontWeight.w700).copyWith(height: 1),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Transform.translate(
-                            offset: const Offset(0, -2),
-                            child: const Icon(Icons.verified, color: AppColors.goldBright, size: 16),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text('متجر موثّق', style: AppFonts.tajawal(color: AppColors.sage, fontSize: 12)),
-                      if (_whatsapp.isNotEmpty || _email.isNotEmpty || _instagram.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        if (_whatsapp.isNotEmpty) _infoRow(whatsappBrandSvg, _whatsapp),
-                        if (_email.isNotEmpty) _infoRow(mailBrandSvg, _email),
-                        if (_instagram.isNotEmpty) _infoRow(instagramBrandSvg, _instagram),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  /// يبدّل حالة ظهور بطاقة الهوية بتطبيق الزبون: لو فعّالة، الزبون يلي
+  /// يبحث عن المتجر بيشوف بطاقة الهوية (واتساب/إيميل/إنستغرام) فوق
+  /// المنتجات؛ لو معطّلة، بيشوف اسم المتجر وحالة التوثيق والمنتجات فقط.
+  Future<void> _toggleIdentityVisibility() async {
+    final newValue = !_identityVisible;
+    setState(() => _identityVisible = newValue);
+    await LocalStoreService.instance.setBool(StorageKeys.identityVisible, newValue);
+    await StoreDirectoryService.instance.pushIdentityVisibility(newValue);
   }
 
   Widget _infoRow(String iconSvg, String text) {
