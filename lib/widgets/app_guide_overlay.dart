@@ -123,7 +123,12 @@ class _GuideTab extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.panel,
           borderRadius: BorderRadius.all(Radius.circular(12)),
-          border: Border.fromBorderSide(BorderSide(color: Color(0x4DC9A96E))),
+          border: Border(
+            top: BorderSide(color: Color(0x4DC9A96E)),
+            right: BorderSide(color: Color(0x4DC9A96E)),
+            bottom: BorderSide(color: Color(0x4DC9A96E)),
+            left: BorderSide(color: Color(0x4DC9A96E)),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
