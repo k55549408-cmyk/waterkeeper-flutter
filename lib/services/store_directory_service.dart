@@ -94,17 +94,25 @@ class StoreDirectoryService {
       final name =
           await LocalStoreService.instance.getString(StorageKeys.username) ?? '';
       final verified = await SubscriptionService.instance.shouldShowVerifiedBadge();
+      // منفصل عن verified عمدًا: اشتراك منتهٍ لازم يوصل لتطبيق الزبون
+      // كحالة "اشتراك منتهي" وليس "توثيق موقوف"، حتى لو verified صارت
+      // false تلقائيًا بنفس اللحظة (verified = !expired && rawVerified).
+      final subscriptionActive = !await SubscriptionService.instance.isExpired();
       if (name.isEmpty) return;
+      // ⚠️ يتطلب وجود عمود subscription_active بجدول stores — لو ما ضفته
+      // بعد، شغّل على D1: ALTER TABLE stores ADD COLUMN subscription_active
+      // INTEGER DEFAULT 1;
       await _query(
         '''
-        INSERT INTO stores (code, name, verified, updated_at)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO stores (code, name, verified, subscription_active, updated_at)
+        VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(code) DO UPDATE SET
           name = excluded.name,
           verified = excluded.verified,
+          subscription_active = excluded.subscription_active,
           updated_at = excluded.updated_at
         ''',
-        [code, name, verified ? 1 : 0, DateTime.now().toIso8601String()],
+        [code, name, verified ? 1 : 0, subscriptionActive ? 1 : 0, DateTime.now().toIso8601String()],
       );
     } catch (_) {
       // نفس فلسفة sync الحالية بالتطبيق: فشل التزامن هون ما لازم يوقف أو
