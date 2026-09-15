@@ -4,19 +4,15 @@ import 'local_store_service.dart';
 import 'subscription_service.dart';
 import '../models/product.dart';
 
-/// يربط المتجر بجدول "دليل المتاجر" على Cloudflare D1، عشان يصير عندك رقم
-/// مميز لكل متجر قابل للاستخدام لاحقًا من تطبيق الزبون (بدون أي علاقة
-/// بحصة Firestore إطلاقًا — D1 خدمة منفصلة كليًا).
+/// يربط المتجر بجدول "دليل المتاجر" عبر Worker وسيط (وليس D1 مباشرة —
+/// لا يوجد أي توكن قاعدة بيانات بهذا التطبيق إطلاقًا). التوكن الحقيقي
+/// موجود فقط على Cloudflare كـD1 binding بالـWorker.
 ///
-/// ⚠️ لازم تعبّي الثلاث قيم تحت من لوحة تحكم Cloudflare (Workers & Pages →
-/// D1 → قاعدة البيانات → واجهة REST API) قبل ما تشتغل الميزة:
-class D1Config {
-  static const accountId = '8033e00cfa8b4803216edbce26fa76c4';
-  static const databaseId = '356b54f6-b1df-4f93-b484-0e87ab5237e3';
-  static const apiToken = 'cfat_U87tT0YGVdN2yAB39lMXQSTMQY1LscqxErCpDXtU81d7068b';
-
-  static Uri get _endpoint => Uri.parse(
-      'https://api.cloudflare.com/client/v4/accounts/$accountId/d1/database/$databaseId/query');
+/// ⚠️ بعد نشر الـWorker (شوف worker/README.md)، عبّي القيمتين تحت من
+/// نفس القيم يلي استخدمتها هناك:
+class WorkerConfig {
+  static const baseUrl = 'https://waterkeeper-directory-9e23.k55549408.workers.dev';
+  static const appSecret = 'Wk9x4mQp2Zv7Rt3nLc8Jh6Fs1Ey5Ab';
 }
 
 class StoreDirectoryService {
@@ -34,52 +30,53 @@ class StoreDirectoryService {
     return code;
   }
 
-  Future<void> _query(String sql, List<Object?> params) async {
+  Future<void> _post(String path, Map<String, Object?> body) async {
     await http.post(
-      D1Config._endpoint,
+      Uri.parse('${WorkerConfig.baseUrl}$path'),
       headers: {
-        'Authorization': 'Bearer ${D1Config.apiToken}',
         'Content-Type': 'application/json',
+        'X-App-Secret': WorkerConfig.appSecret,
       },
-      body: jsonEncode({'sql': sql, 'params': params}),
+      body: jsonEncode(body),
     );
   }
 
-  /// يرفع/يحدّث بيانات المتجر (الاسم وحالة التوثيق) بجدول D1، بالاعتماد على
-  /// الاسم وحالة التوثيق المخزّنين محليًا أصلًا. استدعها بعد أي تغيير على
-  /// الاسم، أو دوريًا عند فتح التطبيق، حتى يضل الدليل محدّثًا.
-  /// يرفع/يحدّث كتالوج منتجات المتجر بالكامل على D1 (اسم، فئة، سعر،
-  /// توفر) — يُستدعى بعد أي تعديل فعلي على قائمة المنتجات (إضافة، تعديل،
-  /// حذف، أو نقص مخزون تلقائي وقت البيع). نفس شرط pushToDirectory: ما
-  /// بيصير شي إلا إذا الطلب "granted" فعليًا من الإدارة.
+  /// يرفع/يحدّث كتالوج منتجات المتجر بالكامل عبر الـWorker (اسم، فئة،
+  /// سعر، توفر) — يُستدعى بعد أي تعديل فعلي على قائمة المنتجات (إضافة،
+  /// تعديل، حذف، أو نقص مخزون تلقائي وقت البيع). نفس شرط pushToDirectory:
+  /// ما بيصير شي إلا إذا الطلب "granted" فعليًا من الإدارة.
   Future<void> pushProducts(List<Product> products) async {
     try {
       final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
       if (requestStatus != 'granted') return;
       final code = await getOrCreateStoreCode();
-      await _query('DELETE FROM products WHERE store_code = ?', [code]);
-      final now = DateTime.now().toIso8601String();
+      final payload = <Map<String, Object?>>[];
       for (final p in products) {
         if (p.variants.isNotEmpty) {
           for (final v in p.variants) {
-            await _query(
-              '''
-              INSERT INTO products (store_code, id, variant_id, name, variant_name, category, price, available, updated_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-              ''',
-              [code, p.id, v.id, p.name, v.name, p.category, v.price, v.stock > 0 ? 1 : 0, now],
-            );
+            payload.add({
+              'id': p.id,
+              'variantId': v.id,
+              'name': p.name,
+              'variantName': v.name,
+              'category': p.category,
+              'price': v.price,
+              'available': v.stock > 0,
+            });
           }
         } else {
-          await _query(
-            '''
-            INSERT INTO products (store_code, id, variant_id, name, variant_name, category, price, available, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ''',
-            [code, p.id, '', p.name, '', p.category, p.price, p.inStock ? 1 : 0, now],
-          );
+          payload.add({
+            'id': p.id,
+            'variantId': '',
+            'name': p.name,
+            'variantName': '',
+            'category': p.category,
+            'price': p.price,
+            'available': p.inStock,
+          });
         }
       }
+      await _post('/products/push', {'code': code, 'products': payload});
     } catch (_) {
       // نفس فلسفة pushToDirectory: فشل الرفع ما لازم يعطّل استخدام
       // صاحب المحل للتطبيق — بتنرفع بيانات محدّثة بأول عملية حفظ لاحقة.
@@ -99,33 +96,19 @@ class StoreDirectoryService {
       // false تلقائيًا بنفس اللحظة (verified = !expired && rawVerified).
       final subscriptionActive = !await SubscriptionService.instance.isExpired();
       if (name.isEmpty) return;
-      // ⚠️ يتطلب وجود عمود subscription_active بجدول stores — لو ما ضفته
-      // بعد، شغّل على D1: ALTER TABLE stores ADD COLUMN subscription_active
-      // INTEGER DEFAULT 1;
-      await _query(
-        '''
-        INSERT INTO stores (code, name, verified, subscription_active, updated_at)
-        VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT(code) DO UPDATE SET
-          name = excluded.name,
-          verified = excluded.verified,
-          subscription_active = excluded.subscription_active,
-          updated_at = excluded.updated_at
-        ''',
-        [code, name, verified ? 1 : 0, subscriptionActive ? 1 : 0, DateTime.now().toIso8601String()],
-      );
+      await _post('/store/push', {
+        'code': code,
+        'name': name,
+        'verified': verified,
+        'subscriptionActive': subscriptionActive,
+      });
     } catch (_) {
       // نفس فلسفة sync الحالية بالتطبيق: فشل التزامن هون ما لازم يوقف أو
       // يعطّل استخدام صاحب المحل للتطبيق — الدليل هيتحدّث بالمحاولة الجاية.
     }
   }
 
-  /// يرفع حقول "الهوية الرقمية" الاختيارية (إيميل / واتساب / إنستغرام)
-  /// لسطر المتجر بجدول stores. يتطلب وجود الأعمدة email/whatsapp/instagram
-  /// بالجدول — لو ما ضفتهم بعد، شغّل على D1:
-  /// ALTER TABLE stores ADD COLUMN email TEXT;
-  /// ALTER TABLE stores ADD COLUMN whatsapp TEXT;
-  /// ALTER TABLE stores ADD COLUMN instagram TEXT;
+  /// يرفع حقول "الهوية الرقمية" الاختيارية (إيميل / واتساب / إنستغرام).
   Future<void> pushIdentity({
     required String email,
     required String whatsapp,
@@ -135,10 +118,12 @@ class StoreDirectoryService {
       final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
       if (requestStatus != 'granted') return;
       final code = await getOrCreateStoreCode();
-      await _query(
-        'UPDATE stores SET email = ?, whatsapp = ?, instagram = ? WHERE code = ?',
-        [email, whatsapp, instagram, code],
-      );
+      await _post('/store/identity', {
+        'code': code,
+        'email': email,
+        'whatsapp': whatsapp,
+        'instagram': instagram,
+      });
     } catch (_) {
       // نفس فلسفة باقي دوال المزامنة: فشل الرفع ما بيعطّل استخدام صاحب
       // المحل للتطبيق.
@@ -147,18 +132,13 @@ class StoreDirectoryService {
 
   /// يفعّل/يعطّل ظهور بطاقة الهوية (واتساب/إيميل/إنستغرام) لصاحب المتجر
   /// بتطبيق الزبون. لما تكون معطّلة، الزبون بيشوف اسم المتجر وحالة
-  /// التوثيق والمنتجات فقط، بدون بطاقة الهوية. يتطلب وجود عمود
-  /// identity_visible بجدول stores — لو ما ضفته بعد، شغّل على D1:
-  /// ALTER TABLE stores ADD COLUMN identity_visible INTEGER DEFAULT 0;
+  /// التوثيق والمنتجات فقط، بدون بطاقة الهوية.
   Future<void> pushIdentityVisibility(bool visible) async {
     try {
       final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
       if (requestStatus != 'granted') return;
       final code = await getOrCreateStoreCode();
-      await _query(
-        'UPDATE stores SET identity_visible = ? WHERE code = ?',
-        [visible ? 1 : 0, code],
-      );
+      await _post('/store/identity-visibility', {'code': code, 'visible': visible});
     } catch (_) {
       // نفس فلسفة باقي دوال المزامنة: فشل الرفع ما بيعطّل استخدام صاحب
       // المحل للتطبيق.
