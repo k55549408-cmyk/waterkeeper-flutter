@@ -117,30 +117,34 @@ class _GuideTab extends StatelessWidget {
         'شرط استمرارها: لازم يكون اشتراكك فعّالًا (غير منتهي) بالإضافة للتوثيق معًا — إذا انتهى الاشتراك تختفي الشارة تلقائيًا حتى لو كنت موثّقًا أصلًا، وترجع فور تجديد الاشتراك دون أي إجراء إضافي منك.',
         'تأثيرها على باقي أزرار وأيقونات التطبيق: زر "بناء هوية متجري" بتبويب "الرقم الفريد" ما يظهر إلا بعد التوثيق. لو انسحب التوثيق بعد ما كان فعّالًا، تظهر شاشة "تم إيقاف الرقم الفريد والهوية الرقمية" بدل محتوى التبويب وتطلب التواصل مع المطوّر. وعند الزبون، هي الفيصل بين ظهور متجرك كـ"موثّق" أو كمتجر عادي بنتيجة البحث وصفحة المنتجات.',
       ],
-      preview: const Container(
-        margin: EdgeInsets.fromLTRB(4, 4, 12, 12),
-        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.panel,
-          borderRadius: BorderRadius.all(Radius.circular(12)),
-          border: Border(
-            top: BorderSide(color: Color(0x4DC9A96E)),
-            right: BorderSide(color: Color(0x4DC9A96E)),
-            bottom: BorderSide(color: Color(0x4DC9A96E)),
-            left: BorderSide(color: Color(0x4DC9A96E)),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('اسم متجرك',
-                style: TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700, fontSize: 15)),
-            SizedBox(width: 6),
-            Padding(
-              padding: EdgeInsets.only(top: 0, bottom: 2),
-              child: Icon(Icons.verified, color: AppColors.goldBright, size: 17),
+      preview: const Padding(
+        padding: EdgeInsets.fromLTRB(4, 4, 12, 12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.panel,
+            borderRadius: BorderRadius.all(Radius.circular(12)),
+            border: Border(
+              top: BorderSide(color: Color(0x4DC9A96E)),
+              right: BorderSide(color: Color(0x4DC9A96E)),
+              bottom: BorderSide(color: Color(0x4DC9A96E)),
+              left: BorderSide(color: Color(0x4DC9A96E)),
             ),
-          ],
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('اسم متجرك',
+                    style: TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700, fontSize: 15)),
+                SizedBox(width: 6),
+                Padding(
+                  padding: EdgeInsets.only(top: 0, bottom: 2),
+                  child: Icon(Icons.verified, color: AppColors.goldBright, size: 17),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     ),
