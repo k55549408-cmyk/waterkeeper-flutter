@@ -82,10 +82,12 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   @override
   Widget build(BuildContext context) {
     final visible = _visible;
-    return Scaffold(
-      backgroundColor: AppColors.ink,
+    return LuxuryBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppColors.ink,
+        elevation: 0,
+        backgroundColor: Colors.transparent,
         foregroundColor: AppColors.ivory,
         title: const Text('لوحة تحكم الزباين'),
         actions: [
@@ -163,6 +165,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   ),
               ],
             ),
+    ),
     );
   }
 
