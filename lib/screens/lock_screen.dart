@@ -365,19 +365,26 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
   }
 
   Widget _padKey({required Widget child, required VoidCallback onTap}) {
-    return Material(
-      color: AppColors.panel,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: Center(
-          child: DefaultTextStyle(
-            style: const TextStyle(color: AppColors.ivory),
-            child: child,
+    return LayoutBuilder(builder: (context, constraints) {
+      final size = constraints.biggest.shortestSide;
+      return GlassCircle(
+        size: size.isFinite && size > 0 ? size : 62,
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            splashColor: AppColors.goldBright.withOpacity(.18),
+            child: Center(
+              child: DefaultTextStyle(
+                style: const TextStyle(color: AppColors.ivory),
+                child: child,
+              ),
+            ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
 }
