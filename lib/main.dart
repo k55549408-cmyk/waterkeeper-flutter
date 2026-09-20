@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'theme.dart';
 import 'services/local_store_service.dart';
 import 'services/subscription_service.dart';
 import 'services/nav_service.dart';
@@ -43,12 +44,145 @@ class WaterkeeperApp extends StatelessWidget {
       supportedLocales: const [Locale('ar'), Locale('en')],
       theme: ThemeData(
         useMaterial3: true,
+        scaffoldBackgroundColor: AppColors.ink,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFB4915A),
+          seedColor: const Color(0xFFC29A56),
           brightness: Brightness.dark,
-          surface: const Color(0xFF04262B),
+          surface: const Color(0xFF020F12),
+        ).copyWith(
+          primary: AppColors.goldBright,
+          secondary: AppColors.gold,
+          error: AppColors.danger,
         ),
-        textTheme: GoogleFonts.tajawalTextTheme(ThemeData(brightness: Brightness.dark).textTheme),
+        textTheme: GoogleFonts.tajawalTextTheme(ThemeData(brightness: Brightness.dark).textTheme)
+            .apply(bodyColor: AppColors.ivory, displayColor: AppColors.ivory),
+        // شريط علوي شفاف موحّد بكل الشاشات (بدل تكرار نفس الإعدادات بكل
+        // AppBar): خلفية شفافة، عنوان وأيقونات بلون ذهبي فاتح.
+        appBarTheme: AppBarTheme(
+          elevation: 0,
+          backgroundColor: Colors.transparent,
+          foregroundColor: AppColors.ivory,
+          iconTheme: const IconThemeData(color: AppColors.goldBright),
+          actionsIconTheme: const IconThemeData(color: AppColors.goldBright),
+          titleTextStyle: GoogleFonts.tajawal(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.ivory,
+          ),
+        ),
+        iconTheme: const IconThemeData(color: AppColors.goldSoft),
+        // مؤشر تحميل ذهبي بدل الأزرق الافتراضي بكل شاشات التحميل.
+        progressIndicatorTheme: const ProgressIndicatorThemeData(
+          color: AppColors.goldBright,
+        ),
+        // حقول إدخال زجاجية موحّدة: خلفية شبه شفافة، حواف مدوّرة كبسولية،
+        // وحدّ ذهبي عند التركيز — بدل كل شاشة توصّف TextField لحالها.
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: AppColors.panel.withOpacity(.55),
+          hintStyle: GoogleFonts.tajawal(color: AppColors.ivory.withOpacity(.38)),
+          labelStyle: GoogleFonts.tajawal(color: AppColors.sage),
+          prefixIconColor: AppColors.sage,
+          suffixIconColor: AppColors.sage,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: AppColors.goldSoft.withOpacity(.18)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: AppColors.goldSoft.withOpacity(.18)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: AppColors.goldBright, width: 1.4),
+          ),
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: AppColors.danger, width: 1.2),
+          ),
+        ),
+        // أزرار ElevatedButton الافتراضية (اللي ما استبدلناها يدويًا بـ
+        // AppButton) بتاخد شكل كبسولي موحّد وظل ذهبي خفيف تلقائيًا.
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            elevation: 4,
+            shadowColor: AppColors.goldDeep.withOpacity(.5),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
+            textStyle: GoogleFonts.tajawal(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.goldBright,
+            side: BorderSide(color: AppColors.goldSoft.withOpacity(.55)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+            padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 18),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: AppColors.goldBright),
+        ),
+        floatingActionButtonTheme: const FloatingActionButtonThemeData(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          focusElevation: 0,
+          hoverElevation: 0,
+          highlightElevation: 0,
+        ),
+        dialogTheme: DialogTheme(
+          backgroundColor: AppColors.panel,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: AppColors.goldSoft.withOpacity(.3)),
+          ),
+          titleTextStyle: GoogleFonts.tajawal(
+            fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.goldBright,
+          ),
+          contentTextStyle: GoogleFonts.tajawal(fontSize: 14, color: AppColors.ivory),
+        ),
+        snackBarTheme: SnackBarThemeData(
+          backgroundColor: AppColors.panel2,
+          contentTextStyle: GoogleFonts.tajawal(color: AppColors.ivory),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: AppColors.goldSoft.withOpacity(.25)),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+        switchTheme: SwitchThemeData(
+          thumbColor: MaterialStateProperty.resolveWith(
+            (states) => states.contains(MaterialState.selected) ? AppColors.goldBright : AppColors.ivory,
+          ),
+          trackColor: MaterialStateProperty.resolveWith(
+            (states) => states.contains(MaterialState.selected)
+                ? AppColors.goldDeep
+                : Colors.white.withOpacity(.15),
+          ),
+        ),
+        checkboxTheme: CheckboxThemeData(
+          fillColor: MaterialStateProperty.resolveWith(
+            (states) => states.contains(MaterialState.selected) ? AppColors.goldBright : Colors.transparent,
+          ),
+          checkColor: const MaterialStatePropertyAll(Color(0xFF1B1206)),
+          side: BorderSide(color: AppColors.goldSoft.withOpacity(.6)),
+        ),
+        radioTheme: RadioThemeData(
+          fillColor: MaterialStateProperty.resolveWith(
+            (states) => states.contains(MaterialState.selected) ? AppColors.goldBright : AppColors.goldSoft,
+          ),
+        ),
+        dividerTheme: DividerThemeData(color: AppColors.goldSoft.withOpacity(.16)),
+        tooltipTheme: TooltipThemeData(
+          decoration: BoxDecoration(
+            color: AppColors.panel2,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.goldSoft.withOpacity(.3)),
+          ),
+          textStyle: GoogleFonts.tajawal(color: AppColors.ivory, fontSize: 12),
+        ),
       ),
       home: const Directionality(
         textDirection: TextDirection.rtl,
