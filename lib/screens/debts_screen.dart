@@ -281,13 +281,8 @@ class _DebtsScreenState extends State<DebtsScreen> {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
+            child: AppButton(
               onPressed: _addDebt,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.goldBright,
-                foregroundColor: const Color(0xFF1B1206),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
               child: const Text('+ إضافة دين'),
             ),
           ),
@@ -412,10 +407,18 @@ class _DebtsScreenState extends State<DebtsScreen> {
         hintText: hint,
         hintStyle: const TextStyle(color: Colors.white38),
         filled: true,
-        fillColor: AppColors.panel,
+        fillColor: AppColors.panel.withOpacity(.6),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(color: AppColors.goldSoft.withOpacity(.16)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide(color: AppColors.goldSoft.withOpacity(.16)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(color: AppColors.goldBright, width: 1.3),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       );
@@ -559,12 +562,9 @@ class _DebtEditDialogState extends State<_DebtEditDialog> {
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('إلغاء', style: TextStyle(color: AppColors.sage)),
           ),
-          ElevatedButton(
+          AppButton(
             onPressed: _apply,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.goldBright,
-              foregroundColor: const Color(0xFF1B1206),
-            ),
+            height: 42,
             child: const Text('تطبيق'),
           ),
         ],
