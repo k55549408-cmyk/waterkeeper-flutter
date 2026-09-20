@@ -113,8 +113,9 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bgGradientBottom,
+    return LuxuryBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -163,23 +164,27 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
                 ),
               ),
             ),
+    ),
     );
   }
 
   /// الكرت نفسه — شكل هوية شخصية حقيقية: مستطيل، حواف مذهّبة، الاسم
   /// وشارة التوثيق أعلاه، الرقم الفريد بخط ذهبي أسفله.
   Widget _idCard() {
-    return Container(
+    return GoldGradientBorder(
+      radius: 26,
+      width: 1.4,
+      innerGradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppColors.panelHighlight, AppColors.panel2, AppColors.ink, Color(0xFF071C1F)],
+        stops: [0, 0.3, 0.7, 1],
+      ),
+      child: Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.panel2, AppColors.ink, Color(0xFF071C1F)],
-        ),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.goldBright.withOpacity(.7), width: 1.1),
+        borderRadius: BorderRadius.circular(24.6),
         boxShadow: [
           BoxShadow(color: AppColors.goldBright.withOpacity(.16), blurRadius: 26, spreadRadius: 1),
         ],
@@ -228,6 +233,7 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
