@@ -48,10 +48,12 @@ class _AdminUniqueCodeRequestsScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.ink,
+    return LuxuryBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppColors.ink,
+        elevation: 0,
+        backgroundColor: Colors.transparent,
         foregroundColor: AppColors.ivory,
         title: const Text('طلبات الرقم الفريد'),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
@@ -66,6 +68,7 @@ class _AdminUniqueCodeRequestsScreenState
                   padding: const EdgeInsets.all(16),
                   children: [for (final d in _docs) _requestCard(d.id, d.data())],
                 ),
+    ),
     );
   }
 
