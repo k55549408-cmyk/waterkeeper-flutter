@@ -66,23 +66,18 @@ class ProductCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
+                  child: GlassButton(
                     onPressed: onEdit,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.sage,
-                      side: BorderSide(color: Colors.white.withOpacity(.15)),
-                    ),
+                    height: 40,
                     child: const Text('تعديل'),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: OutlinedButton(
+                  child: AppButton.tinted(
                     onPressed: onDelete,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.danger,
-                      side: BorderSide(color: AppColors.danger.withOpacity(.4)),
-                    ),
+                    height: 40,
+                    colors: const [Color(0xFF6E2A22), Color(0xFFC6685B), Color(0xFFE0A398), Color(0xFFC6685B)],
                     child: const Text('حذف'),
                   ),
                 ),
