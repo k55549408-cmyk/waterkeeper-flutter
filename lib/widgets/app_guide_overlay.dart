@@ -403,14 +403,16 @@ class _BiometricTabState extends State<_BiometricTab> {
             ),
           const SizedBox(height: 20),
           if (_available)
-            ElevatedButton(
-              onPressed: _enabled ? _disable : _enable,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _enabled ? AppColors.danger : AppColors.goldBright,
-                foregroundColor: _enabled ? AppColors.ivory : const Color(0xFF1B1206),
-              ),
-              child: Text(_enabled ? 'تعطيل البصمة' : 'تفعيل البصمة'),
-            ),
+            _enabled
+                ? AppButton.tinted(
+                    onPressed: _disable,
+                    colors: const [Color(0xFF6E2A22), Color(0xFFC6685B), Color(0xFFE0A398), Color(0xFFC6685B)],
+                    child: const Text('تعطيل البصمة'),
+                  )
+                : AppButton(
+                    onPressed: _enable,
+                    child: const Text('تفعيل البصمة'),
+                  ),
         ],
       ),
     );
@@ -527,15 +529,16 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton.icon(
+                child: AppButton(
                   onPressed: _openIdentityScreen,
-                  icon: const Icon(Icons.badge_outlined),
-                  label: const Text('بناء هوية متجري'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.goldBright,
-                    foregroundColor: const Color(0xFF1B1206),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.badge_outlined, size: 18),
+                      SizedBox(width: 6),
+                      Text('بناء هوية متجري'),
+                    ],
                   ),
                 ),
               ),
@@ -547,13 +550,9 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
           else if (_status == 'pending')
             Column(
               children: [
-                ElevatedButton(
+                const AppButton(
                   onPressed: null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.goldBright.withOpacity(.4),
-                    foregroundColor: const Color(0xFF1B1206),
-                  ),
-                  child: const Text('طلب رقمي الفريد'),
+                  child: Text('طلب رقمي الفريد'),
                 ),
                 const SizedBox(height: 10),
                 const Text('تم إرسال طلبك، بانتظار اتخاذ قرار من الإدارة',
@@ -562,12 +561,9 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
               ],
             )
           else
-            ElevatedButton(
+            AppButton(
               onPressed: _requesting ? null : _request,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.goldBright,
-                foregroundColor: const Color(0xFF1B1206),
-              ),
+              height: 46,
               child: _requesting
                   ? const SizedBox(
                       height: 16,
@@ -706,14 +702,17 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton.icon(
+              child: GlassButton(
                 onPressed: _openIdentityScreen,
-                icon: const Icon(Icons.edit_outlined, color: AppColors.goldBright),
-                label: const Text('تعديل بيانات هوية متجري', style: TextStyle(color: AppColors.goldBright)),
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: AppColors.goldBright),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                height: 46,
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.edit_outlined, size: 18),
+                    SizedBox(width: 6),
+                    Text('تعديل بيانات هوية متجري'),
+                  ],
                 ),
               ),
             ),
@@ -722,25 +721,36 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
           SizedBox(
             width: double.infinity,
             child: _identityVisible
-                ? ElevatedButton.icon(
+                ? AppButton(
                     onPressed: _toggleIdentityVisibility,
-                    icon: const Icon(Icons.visibility_off_outlined),
-                    label: const Text('إلغاء عرض بطاقة هويتي في تطبيق الزبون'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.goldBright,
-                      foregroundColor: const Color(0xFF1B1206),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    height: 46,
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.visibility_off_outlined, size: 18),
+                        SizedBox(width: 6),
+                        Flexible(
+                          child: Text('إلغاء عرض بطاقة هويتي في تطبيق الزبون',
+                              overflow: TextOverflow.ellipsis),
+                        ),
+                      ],
                     ),
                   )
-                : OutlinedButton.icon(
+                : GlassButton(
                     onPressed: _toggleIdentityVisibility,
-                    icon: const Icon(Icons.visibility_outlined, color: AppColors.goldBright),
-                    label: const Text('عرض بطاقة هويتي في تطبيق الزبون', style: TextStyle(color: AppColors.goldBright)),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppColors.goldBright),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    height: 46,
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.visibility_outlined, size: 18),
+                        SizedBox(width: 6),
+                        Flexible(
+                          child: Text('عرض بطاقة هويتي في تطبيق الزبون',
+                              overflow: TextOverflow.ellipsis),
+                        ),
+                      ],
                     ),
                   ),
           ),
