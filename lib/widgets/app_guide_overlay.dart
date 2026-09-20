@@ -627,17 +627,20 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
         children: [
           Text('هوية المتجر الرقمية', style: AppFonts.amiri(fontSize: 20)),
           const SizedBox(height: 18),
-          Container(
+          GoldGradientBorder(
+            radius: 26,
+            width: 1.4,
+            innerGradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.panelHighlight, AppColors.panel2, AppColors.ink, Color(0xFF071C1F)],
+              stops: [0, 0.3, 0.7, 1],
+            ),
+            child: Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.panel2, AppColors.ink, Color(0xFF071C1F)],
-              ),
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: AppColors.goldBright.withOpacity(.7), width: 1.1),
+              borderRadius: BorderRadius.circular(24.6),
               boxShadow: [
                 BoxShadow(color: AppColors.goldBright.withOpacity(.16), blurRadius: 26, spreadRadius: 1),
               ],
@@ -690,6 +693,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                     style: const TextStyle(
                         color: AppColors.goldBright, fontWeight: FontWeight.w800, fontSize: 26, letterSpacing: 4)),
               ],
+            ),
             ),
           ),
           if (_editCount < 2) ...[
