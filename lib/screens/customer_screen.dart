@@ -166,58 +166,58 @@ class _CustomerScreenState extends State<CustomerScreen> {
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              child: ElevatedButton(
+              child: AppButton(
                 onPressed: _calcTotal,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.goldBright,
-                  foregroundColor: const Color(0xFF1B1206),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
                 child: const Text('سعر المشتريات'),
               ),
             ),
             if (_totalMessage != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.goldBright.withOpacity(.1),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.gold),
+                child: GoldGradientBorder(
+                  radius: 12,
+                  width: 1.1,
+                  glass: true,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(_totalMessage!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            color: AppColors.goldBright, fontWeight: FontWeight.w700)),
                   ),
-                  child: Text(_totalMessage!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          color: AppColors.goldBright, fontWeight: FontWeight.w700)),
                 ),
               ),
             const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
-                  child: ElevatedButton.icon(
+                  child: AppButton.tinted(
                     onPressed: _markPaid,
-                    icon: const Icon(Icons.check),
-                    label: const Text('تم الدفع'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF7AA874),
-                      foregroundColor: const Color(0xFF0B2412),
-                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    colors: const [Color(0xFF335C3A), Color(0xFF7AA874), Color(0xFFA8CB9E), Color(0xFF7AA874)],
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.check, size: 18),
+                        SizedBox(width: 6),
+                        Text('تم الدفع'),
+                      ],
                     ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: ElevatedButton.icon(
+                  child: AppButton.tinted(
                     onPressed: _markDebt,
-                    icon: const Icon(Icons.account_balance_wallet_outlined),
-                    label: const Text('دين'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFC6685B),
-                      foregroundColor: const Color(0xFF3A0F0A),
-                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    colors: const [Color(0xFF6E2A22), Color(0xFFC6685B), Color(0xFFE0A398), Color(0xFFC6685B)],
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.account_balance_wallet_outlined, size: 18),
+                        SizedBox(width: 6),
+                        Text('دين'),
+                      ],
                     ),
                   ),
                 ),
@@ -333,10 +333,18 @@ class _CustomerScreenState extends State<CustomerScreen> {
         hintText: hint,
         hintStyle: const TextStyle(color: Colors.white38),
         filled: true,
-        fillColor: AppColors.panel,
+        fillColor: AppColors.panel.withOpacity(.6),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(999),
-          borderSide: BorderSide.none,
+          borderSide: BorderSide(color: AppColors.goldSoft.withOpacity(.16)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide(color: AppColors.goldSoft.withOpacity(.16)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: const BorderSide(color: AppColors.goldBright, width: 1.3),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       );
