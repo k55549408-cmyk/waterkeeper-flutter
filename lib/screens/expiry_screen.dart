@@ -166,17 +166,8 @@ class _ExpiryScreenState extends State<ExpiryScreen> {
                 ),
                 SizedBox(
                   width: double.infinity,
-                  child: ElevatedButton(
+                  child: AppButton(
                     onPressed: (locked || _syncing || _submitting) ? null : _submit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.goldBright,
-                      foregroundColor: const Color(0xFF1B1206),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      disabledBackgroundColor: AppColors.goldBright.withOpacity(.4),
-                    ),
                     child: (_syncing || _submitting)
                         ? const SizedBox(
                             height: 18,
