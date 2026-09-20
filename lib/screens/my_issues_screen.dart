@@ -59,14 +59,15 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
 
   Widget _issueCard(Issue issue) {
     final date = DateTime.fromMillisecondsSinceEpoch(issue.createdAt);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.panel,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GoldGradientBorder(
+        radius: 14,
+        width: 1.1,
+        glass: true,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(issue.text, style: const TextStyle(color: AppColors.ivory)),
@@ -91,6 +92,8 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
               child: Text('بانتظار الرد...', style: TextStyle(color: AppColors.sage, fontSize: 12)),
             ),
         ],
+          ),
+        ),
       ),
     );
   }
