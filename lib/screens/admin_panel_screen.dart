@@ -122,9 +122,16 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     hintStyle: const TextStyle(color: Colors.white38),
                     prefixIcon: const Icon(Icons.search, color: AppColors.sage),
                     filled: true,
-                    fillColor: AppColors.panel,
+                    fillColor: AppColors.panel.withOpacity(.6),
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide(color: AppColors.goldSoft.withOpacity(.16))),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide(color: AppColors.goldSoft.withOpacity(.16))),
+                    focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: const BorderSide(color: AppColors.goldBright, width: 1.3)),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -157,9 +164,9 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                 if (!_reachedEnd)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
-                    child: OutlinedButton(
+                    child: GlassButton(
                       onPressed: _loadingMore ? null : _loadMore,
-                      style: OutlinedButton.styleFrom(foregroundColor: AppColors.goldBright),
+                      height: 44,
                       child: Text(_loadingMore ? 'جاري التحميل...' : 'تحميل المزيد'),
                     ),
                   ),
@@ -177,15 +184,15 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     final isVerified = data['verified'] != false;
     final isDeleted = data['deleted'] == true;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.panel,
-        borderRadius: BorderRadius.circular(12),
-        border: isDeleted ? Border.all(color: AppColors.danger.withOpacity(.5)) : null,
-      ),
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GoldGradientBorder(
+        radius: 14,
+        width: isDeleted ? 1.4 : 1.1,
+        glass: true,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (isDeleted)
@@ -246,6 +253,8 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   ],
           ),
         ],
+          ),
+        ),
       ),
     );
   }
