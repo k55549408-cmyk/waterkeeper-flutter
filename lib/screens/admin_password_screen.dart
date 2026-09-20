@@ -85,8 +85,9 @@ class _AdminPasswordScreenState extends State<AdminPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final locked = _lockoutSeconds != null;
-    return Scaffold(
-      backgroundColor: AppColors.ink,
+    return LuxuryBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -154,6 +155,7 @@ class _AdminPasswordScreenState extends State<AdminPasswordScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
