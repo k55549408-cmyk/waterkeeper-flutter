@@ -80,14 +80,15 @@ class _SalesScreenState extends State<SalesScreen> {
   }
 
   Widget _saleCard(Sale sale) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.panel,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GoldGradientBorder(
+        radius: 14,
+        width: 1.1,
+        glass: true,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -138,6 +139,8 @@ class _SalesScreenState extends State<SalesScreen> {
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }
