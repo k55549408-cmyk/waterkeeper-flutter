@@ -131,7 +131,7 @@ class WaterkeeperApp extends StatelessWidget {
           hoverElevation: 0,
           highlightElevation: 0,
         ),
-        dialogTheme: DialogTheme(
+        dialogTheme: DialogThemeData(
           backgroundColor: AppColors.panel,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
