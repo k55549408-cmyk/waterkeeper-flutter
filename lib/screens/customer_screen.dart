@@ -4,6 +4,7 @@ import '../models/product.dart';
 import '../models/sale.dart';
 import '../models/debt.dart';
 import '../services/local_store_service.dart';
+import '../services/store_directory_service.dart';
 import '../theme.dart';
 
 class CustomerScreen extends StatefulWidget {
@@ -95,6 +96,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
     await LocalStoreService.instance.saveSales(sales);
     await LocalStoreService.instance.decrementStockForItems(_cart);
     final refreshed = await LocalStoreService.instance.loadProducts();
+    StoreDirectoryService.instance.pushProducts(refreshed);
     setState(() {
       _products = refreshed;
       _totalMessage = 'تم تسجيل الفاتورة: ${fmtPrice(_total)}';
@@ -126,6 +128,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
     await LocalStoreService.instance.saveDebts(debts);
     await LocalStoreService.instance.decrementStockForItems(_cart);
     final refreshed = await LocalStoreService.instance.loadProducts();
+    StoreDirectoryService.instance.pushProducts(refreshed);
     setState(() {
       _products = refreshed;
       _totalMessage = 'تم تسجيل الدين: ${fmtPrice(_total)}';
@@ -136,10 +139,12 @@ class _CustomerScreenState extends State<CustomerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.ink,
+    return LuxuryBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppColors.ink,
+        elevation: 0,
+        backgroundColor: Colors.transparent,
         foregroundColor: AppColors.ivory,
         title: const Text('قائمة الزبون'),
       ),
@@ -227,6 +232,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 
