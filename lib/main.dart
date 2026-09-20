@@ -46,7 +46,7 @@ class WaterkeeperApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFFB4915A),
           brightness: Brightness.dark,
-          surface: const Color(0xFF053B42),
+          surface: const Color(0xFF04262B),
         ),
         textTheme: GoogleFonts.tajawalTextTheme(ThemeData(brightness: Brightness.dark).textTheme),
       ),
