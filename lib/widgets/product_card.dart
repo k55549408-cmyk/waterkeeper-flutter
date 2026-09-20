@@ -17,13 +17,17 @@ class ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final out = !product.inStock;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.panel,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.goldDeep.withOpacity(.5)),
+    return GoldGradientBorder(
+      radius: 16,
+      width: 1.1,
+      innerGradient: const LinearGradient(
+        begin: Alignment(-0.6, -1),
+        end: Alignment(0.6, 1),
+        colors: [AppColors.panelHighlight, AppColors.panel],
+        stops: [0, 0.6],
       ),
+      child: Padding(
+      padding: const EdgeInsets.all(16),
       child: Opacity(
         opacity: out ? .72 : 1,
         child: Column(
@@ -34,7 +38,7 @@ class ProductCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.goldBright.withOpacity(.12),
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.goldBright.withOpacity(.35)),
+                border: Border.all(color: AppColors.goldPale.withOpacity(.45)),
               ),
               child: Text(
                 product.category.isEmpty ? 'غذائي' : product.category,
@@ -86,6 +90,7 @@ class ProductCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }
