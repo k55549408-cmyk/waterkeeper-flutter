@@ -144,14 +144,8 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
                     const SizedBox(height: 24),
                     SizedBox(
                       width: double.infinity,
-                      child: ElevatedButton(
+                      child: AppButton(
                         onPressed: _saving ? null : _save,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.goldBright,
-                          foregroundColor: const Color(0xFF1B1206),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                        ),
                         child: _saving
                             ? const SizedBox(
                                 height: 18,
