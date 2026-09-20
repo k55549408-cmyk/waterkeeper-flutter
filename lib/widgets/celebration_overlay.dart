@@ -93,13 +93,16 @@ class _CelebrationOverlayState extends State<CelebrationOverlay>
             child: CustomPaint(painter: _ConfettiPainter(_pieces)),
           ),
           Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 26),
-              decoration: BoxDecoration(
-                color: AppColors.panel2,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.gold.withOpacity(.5)),
+            child: GoldGradientBorder(
+              radius: 18,
+              width: 1.3,
+              innerGradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.panelHighlight, AppColors.panel2],
               ),
+              child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 26),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -108,6 +111,7 @@ class _CelebrationOverlayState extends State<CelebrationOverlay>
                   Text('جدد الله عليك بالخير',
                       style: AppFonts.tajawal(color: AppColors.sage, fontSize: 13)),
                 ],
+              ),
               ),
             ),
           ),
