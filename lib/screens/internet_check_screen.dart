@@ -98,16 +98,8 @@ class _InternetCheckScreenState extends State<InternetCheckScreen> {
                   const SizedBox(height: 22),
                   SizedBox(
                     width: double.infinity,
-                    child: ElevatedButton(
+                    child: AppButton(
                       onPressed: widget.onVerified,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.goldBright,
-                        foregroundColor: const Color(0xFF1B1206),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
                       child: const Text('متابعة'),
                     ),
                   ),
