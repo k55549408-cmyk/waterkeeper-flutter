@@ -5,6 +5,7 @@ import '../models/product.dart';
 import '../models/sale.dart';
 import '../models/debt.dart';
 import '../services/local_store_service.dart';
+import '../services/store_directory_service.dart';
 import '../theme.dart';
 
 class DebtsScreen extends StatefulWidget {
@@ -102,6 +103,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
     await _persistDebts();
     await LocalStoreService.instance.decrementStockForItems(debt.items);
     final refreshed = await LocalStoreService.instance.loadProducts();
+    StoreDirectoryService.instance.pushProducts(refreshed);
     if (mounted) setState(() => _products = refreshed);
   }
 
@@ -179,10 +181,12 @@ class _DebtsScreenState extends State<DebtsScreen> {
   @override
   Widget build(BuildContext context) {
     final filtered = _filteredDebts;
-    return Scaffold(
-      backgroundColor: AppColors.ink,
+    return LuxuryBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppColors.ink,
+        elevation: 0,
+        backgroundColor: Colors.transparent,
         foregroundColor: AppColors.ivory,
         title: const Text('الديون'),
       ),
@@ -330,6 +334,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
             for (final debt in filtered) _debtCard(debt),
         ],
       ),
+    ),
     );
   }
 
