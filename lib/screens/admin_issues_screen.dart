@@ -44,10 +44,12 @@ class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.ink,
+    return LuxuryBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppColors.ink,
+        elevation: 0,
+        backgroundColor: Colors.transparent,
         foregroundColor: AppColors.ivory,
         title: const Text('الشكاوى والمشكلات'),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
@@ -67,6 +69,7 @@ class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
                     onDelete: () => _delete(_issues![i]),
                   ),
                 ),
+    ),
     );
   }
 }
