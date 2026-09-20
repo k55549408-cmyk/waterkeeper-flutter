@@ -134,13 +134,8 @@ class _AdminPasswordScreenState extends State<AdminPasswordScreen> {
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
-                    child: ElevatedButton(
+                    child: AppButton(
                       onPressed: locked || _loading ? null : _submit,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.goldBright,
-                        foregroundColor: const Color(0xFF1B1206),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
                       child: const Text('دخول'),
                     ),
                   ),
