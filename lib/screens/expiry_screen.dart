@@ -106,8 +106,9 @@ class _ExpiryScreenState extends State<ExpiryScreen> {
   @override
   Widget build(BuildContext context) {
     final locked = _lockoutSeconds != null;
-    return Scaffold(
-      backgroundColor: AppColors.ink,
+    return LuxuryBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -198,6 +199,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
