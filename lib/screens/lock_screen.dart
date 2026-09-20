@@ -218,8 +218,9 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final locked = _lockoutSeconds != null;
-    return Scaffold(
-      backgroundColor: AppColors.ink,
+    return LuxuryBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       body: Center(
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
@@ -335,6 +336,7 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
           ),
         ),
       ),
+    ),
     );
   }
 
