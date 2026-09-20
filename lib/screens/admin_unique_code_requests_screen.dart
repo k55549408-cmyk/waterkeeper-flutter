@@ -76,14 +76,15 @@ class _AdminUniqueCodeRequestsScreenState
     final name = (data['name'] ?? 'متجر بدون اسم').toString();
     final isVerified = data['verified'] == true;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.panel,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GoldGradientBorder(
+        radius: 14,
+        width: 1.1,
+        glass: true,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -103,29 +104,26 @@ class _AdminUniqueCodeRequestsScreenState
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
+                child: AppButton(
                   onPressed: () => _grant(deviceId),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.goldBright,
-                    side: BorderSide(color: AppColors.goldBright.withOpacity(.5)),
-                  ),
+                  height: 42,
                   child: const Text('منح رقم فريد'),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton(
+                child: AppButton.tinted(
                   onPressed: () => _deny(deviceId),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.danger,
-                    side: BorderSide(color: AppColors.danger.withOpacity(.5)),
-                  ),
+                  colors: const [Color(0xFF6E2A22), Color(0xFFC6685B), Color(0xFFE0A398), Color(0xFFC6685B)],
+                  height: 42,
                   child: const Text('عدم منح رقم فريد'),
                 ),
               ),
             ],
           ),
         ],
+          ),
+        ),
       ),
     );
   }
