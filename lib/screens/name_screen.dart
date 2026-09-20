@@ -72,8 +72,9 @@ class _NameScreenState extends State<NameScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.ink,
+    return LuxuryBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -165,6 +166,7 @@ class _NameScreenState extends State<NameScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
