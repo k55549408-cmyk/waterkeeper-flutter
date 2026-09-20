@@ -129,10 +129,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       hintStyle: const TextStyle(color: Colors.white38),
                       prefixIcon: const Icon(Icons.search, color: AppColors.sage),
                       filled: true,
-                      fillColor: AppColors.panel,
+                      fillColor: AppColors.panel.withOpacity(.6),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(999),
-                        borderSide: BorderSide.none,
+                        borderSide: BorderSide(color: AppColors.goldSoft.withOpacity(.16)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide(color: AppColors.goldSoft.withOpacity(.16)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: const BorderSide(color: AppColors.goldBright, width: 1.3),
                       ),
                     ),
                     onChanged: (v) => setState(() => _query = v),
@@ -345,12 +353,9 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('إلغاء', style: TextStyle(color: AppColors.sage)),
         ),
-        ElevatedButton(
+        AppButton(
           onPressed: _save,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.goldBright,
-            foregroundColor: const Color(0xFF1B1206),
-          ),
+          height: 42,
           child: const Text('حفظ المنتج'),
         ),
       ],
