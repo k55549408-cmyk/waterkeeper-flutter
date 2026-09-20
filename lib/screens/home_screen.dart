@@ -110,17 +110,10 @@ class _HomeScreenState extends State<HomeScreen> {
       showDialog(context: context, builder: (_) => const DailySummaryDialog());
     });
 
-    return Scaffold(
-      backgroundColor: AppColors.bgGradientBottom,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppColors.bgGradientTop, AppColors.bgGradientBottom],
-          ),
-        ),
-        child: SafeArea(
+    return LuxuryBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
         child: Stack(
           children: [
             SingleChildScrollView(
@@ -138,7 +131,22 @@ class _HomeScreenState extends State<HomeScreen> {
                           builder: (_) => const ReportIssueDialog(),
                         ),
                       ),
-                      const CrestIcon.gold(size: 52),
+                      GlassCircle(
+                        size: 64,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.goldBright.withOpacity(.28),
+                                blurRadius: 30,
+                                spreadRadius: 2,
+                              ),
+                            ],
+                          ),
+                          child: const CrestIcon.gold(size: 52),
+                        ),
+                      ),
                       _TopIconButton(
                         iconBuilder: (c) => HelpIcon(color: c),
                         tooltip: 'دليل استخدام التطبيق',
@@ -160,19 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Container(
-                    height: 3,
-                    width: 220,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          AppColors.gold.withOpacity(0),
-                          AppColors.gold.withOpacity(.6),
-                          AppColors.gold.withOpacity(0),
-                        ],
-                      ),
-                    ),
-                  ),
+                  const LuxuryDivider(),
                   const SizedBox(height: 28),
                   // صفّ ثالث تحت الشبكة مباشرة: بلاطة "الملخص" بعرض عمود
                   // واحد تحت بلاطة "الديون" (يمين، لأنو أول عنصر بصف RTL
@@ -261,24 +257,16 @@ class _TopIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.gold.withOpacity(.5)),
-              boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(.2), blurRadius: 10, offset: const Offset(0, 3)),
-              ],
-            ),
-            child: iconBuilder(AppColors.goldBright),
+      child: GlassCircle(
+        size: 44,
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            splashColor: AppColors.goldBright.withOpacity(.15),
+            child: Center(child: iconBuilder(AppColors.goldBright)),
           ),
         ),
       ),
@@ -306,28 +294,42 @@ class _CountdownBadge extends StatelessWidget {
       onLongPress: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const AdminPasswordScreen()),
       ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: AppColors.panel,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: (daysLeft <= 3 ? AppColors.danger : AppColors.gold).withOpacity(.5)),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(.2), blurRadius: 10, offset: const Offset(0, 3)),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.access_time,
-                size: 13, color: daysLeft <= 3 ? AppColors.danger : AppColors.sage),
-            const SizedBox(width: 4),
-            Text(text,
-                style: TextStyle(
-                    color: daysLeft <= 3 ? AppColors.danger : AppColors.sage, fontSize: 11)),
-          ],
-        ),
-      ),
+      child: daysLeft <= 3
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.panel,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: AppColors.danger.withOpacity(.5)),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withOpacity(.2), blurRadius: 10, offset: const Offset(0, 3)),
+                ],
+              ),
+              child: _countdownContent(),
+            )
+          : GoldGradientBorder(
+              radius: 999,
+              width: 1.1,
+              glass: true,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: _countdownContent(),
+              ),
+            ),
+    );
+  }
+
+  Widget _countdownContent() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.access_time,
+            size: 13, color: daysLeft <= 3 ? AppColors.danger : AppColors.sage),
+        const SizedBox(width: 4),
+        Text(text,
+            style: TextStyle(
+                color: daysLeft <= 3 ? AppColors.danger : AppColors.sage, fontSize: 11)),
+      ],
     );
   }
 }
@@ -341,17 +343,13 @@ class _UserBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.panel,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.gold.withOpacity(.35)),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(.2), blurRadius: 10, offset: const Offset(0, 3)),
-        ],
-      ),
-      child: Row(
+    return GoldGradientBorder(
+      radius: 999,
+      width: 1.1,
+      glass: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (verified) ...[
@@ -377,6 +375,7 @@ class _UserBadge extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -388,45 +387,41 @@ class _RectTileWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: tile.onTap,
-        child: Container(
-          height: 64,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: const LinearGradient(
-              begin: Alignment(-0.6, -1),
-              end: Alignment(0.6, 1),
-              colors: [AppColors.panel2, AppColors.panel],
-            ),
-            border: Border.all(color: AppColors.gold.withOpacity(.35)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(.25),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              tile.icon(AppColors.goldBright),
-              const SizedBox(width: 12),
-              Text(
-                tile.title,
-                style: AppFonts.tajawal(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.ivory,
+    return GoldGradientBorder(
+      radius: 18,
+      width: 1.3,
+      innerGradient: const LinearGradient(
+        begin: Alignment(-0.6, -1),
+        end: Alignment(0.6, 1),
+        colors: [AppColors.panelHighlight, AppColors.panel2, AppColors.panel],
+        stops: [0, 0.35, 1],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16.7),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16.7),
+          onTap: tile.onTap,
+          splashColor: AppColors.goldBright.withOpacity(.15),
+          highlightColor: AppColors.goldBright.withOpacity(.06),
+          child: Container(
+            height: 64,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                tile.icon(AppColors.goldBright),
+                const SizedBox(width: 12),
+                Text(
+                  tile.title,
+                  style: AppFonts.tajawal(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ivory,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -439,44 +434,40 @@ class _TileWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: tile.onTap,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: const LinearGradient(
-              begin: Alignment(-0.6, -1),
-              end: Alignment(0.6, 1),
-              colors: [AppColors.panel2, AppColors.panel],
-            ),
-            border: Border.all(color: AppColors.gold.withOpacity(.35)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(.25),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              tile.icon(AppColors.goldBright),
-              const SizedBox(height: 14),
-              Text(
-                tile.title,
-                style: AppFonts.tajawal(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.ivory,
+    return GoldGradientBorder(
+      radius: 20,
+      width: 1.3,
+      innerGradient: const LinearGradient(
+        begin: Alignment(-0.6, -1),
+        end: Alignment(0.6, 1),
+        colors: [AppColors.panelHighlight, AppColors.panel2, AppColors.panel],
+        stops: [0, 0.35, 1],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18.7),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18.7),
+          onTap: tile.onTap,
+          splashColor: AppColors.goldBright.withOpacity(.15),
+          highlightColor: AppColors.goldBright.withOpacity(.06),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                tile.icon(AppColors.goldBright),
+                const SizedBox(height: 14),
+                Text(
+                  tile.title,
+                  style: AppFonts.tajawal(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ivory,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
