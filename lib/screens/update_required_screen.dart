@@ -104,23 +104,37 @@ class _UpdateRequiredScreenState extends State<UpdateRequiredScreen> {
                   ),
                 ],
                 const SizedBox(height: 12),
-                ElevatedButton.icon(
-                  onPressed: _openLink,
-                  icon: const Icon(Icons.open_in_new, size: 16),
-                  label: const Text('فتح رابط التحديث'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.goldBright,
-                    foregroundColor: const Color(0xFF1B1206),
+                SizedBox(
+                  width: double.infinity,
+                  child: AppButton(
+                    onPressed: _openLink,
+                    height: 46,
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.open_in_new, size: 16),
+                        SizedBox(width: 6),
+                        Text('فتح رابط التحديث'),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _copy,
-                  icon: Icon(_copied ? Icons.check : Icons.copy, size: 16),
-                  label: Text(_copied ? 'تم النسخ' : 'نسخ رابط التحديث'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.goldBright,
-                    side: BorderSide(color: AppColors.gold.withOpacity(.5)),
+                SizedBox(
+                  width: double.infinity,
+                  child: GlassButton(
+                    onPressed: _copy,
+                    height: 46,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(_copied ? Icons.check : Icons.copy, size: 16),
+                        const SizedBox(width: 6),
+                        Text(_copied ? 'تم النسخ' : 'نسخ رابط التحديث'),
+                      ],
+                    ),
                   ),
                 ),
               ],
