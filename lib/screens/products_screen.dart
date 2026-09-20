@@ -98,18 +98,23 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   Widget build(BuildContext context) {
     final filtered = _filtered;
-    return Scaffold(
-      backgroundColor: AppColors.ink,
+    return LuxuryBackground(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: AppColors.ink,
+        elevation: 0,
+        backgroundColor: Colors.transparent,
         title: const Text('قائمة المنتجات'),
         foregroundColor: AppColors.ivory,
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: AppColors.goldBright,
-        foregroundColor: const Color(0xFF1B1206),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         onPressed: () => _openEditor(),
-        child: const Icon(Icons.add),
+        child: const GlassCircle(
+          size: 56,
+          child: Icon(Icons.add, color: AppColors.goldBright, size: 26),
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -202,6 +207,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               ],
             ),
+    ),
     );
   }
 }
