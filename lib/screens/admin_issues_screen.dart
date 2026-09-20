@@ -91,15 +91,15 @@ class _IssueCardState extends State<_IssueCard> {
   Widget build(BuildContext context) {
     final issue = widget.issue;
     final date = DateTime.fromMillisecondsSinceEpoch(issue.createdAt);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.panel,
-        borderRadius: BorderRadius.circular(12),
-        border: issue.read ? null : Border.all(color: AppColors.goldBright.withOpacity(.6)),
-      ),
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GoldGradientBorder(
+        radius: 14,
+        width: issue.read ? 1.1 : 1.5,
+        glass: true,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -146,6 +146,8 @@ class _IssueCardState extends State<_IssueCard> {
             ],
           ),
         ],
+          ),
+        ),
       ),
     );
   }
