@@ -135,6 +135,26 @@ class FirestoreService {
   Future<void> adminPermanentlyDeleteDevice(String deviceId) =>
       _db.collection('devices').doc(deviceId).delete();
 
+  /// فحص إجباري لا يمكن الالتفاف عليه بإعادة تثبيت التطبيق: بما إنو مفتاح
+  /// مستند فايرستور صار uid حساب جوجل نفسه (مو deviceId عشوائي)، أي حظر
+  /// على الحساب بيطبّق فورًا على أي جهاز/تثبيت جديد يسجّل بنفس الحساب —
+  /// بلا مفر.
+  Future<bool> isAccountBlocked(String uid) async {
+    final doc = await fetchDeviceDoc(uid);
+    if (!doc.exists) return false;
+    return (doc.data()?['blocked'] as bool?) ?? false;
+  }
+
+  /// ترحيل لمرة واحدة: نسخ الحالة الإدارية من مستند قديم (مفتاحه deviceId
+  /// عشوائي، من قبل ميزة تسجيل الدخول بجوجل) إلى مستند جديد مفتاحه uid
+  /// الحساب. نسخ فقط — القديم يبقى كما هو، ما بيُحذف ولا يُلمس.
+  Future<void> migrateDeviceDoc(String oldKey, String newKey) async {
+    final oldDoc = await fetchDeviceDoc(oldKey);
+    if (!oldDoc.exists) return;
+    final data = Map<String, dynamic>.from(oldDoc.data() ?? {});
+    await _db.collection('devices').doc(newKey).set(data, SetOptions(merge: true));
+  }
+
   // ---------- issues ----------
   Future<void> submitIssue(Issue issue) async {
     await _db.collection('issues').doc(issue.id).set(issue.toMap());
