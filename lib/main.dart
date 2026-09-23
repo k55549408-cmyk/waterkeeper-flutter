@@ -6,6 +6,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'theme.dart';
 import 'services/local_store_service.dart';
 import 'services/subscription_service.dart';
+import 'services/auth_service.dart';
+import 'services/firestore_service.dart';
 import 'services/nav_service.dart';
 import 'screens/name_screen.dart';
 import 'screens/home_screen.dart';
@@ -14,6 +16,7 @@ import 'screens/expiry_screen.dart';
 import 'screens/internet_check_screen.dart';
 import 'screens/blocked_screen.dart';
 import 'screens/update_required_screen.dart';
+import 'screens/google_signin_screen.dart';
 import 'services/realtime_status_service.dart';
 // import 'firebase_options.dart'; // فعّلها بعد ما تشغّل: flutterfire configure
 
@@ -197,6 +200,7 @@ class WaterkeeperApp extends StatelessWidget {
 /// أو الاشتراك منتهي) → كود التفعيل الشهري (فقط لو منتهي فعليًا) → الرئيسية.
 enum _Stage {
   loading,
+  googleSignIn,
   locked,
   updateRequired,
   needsName,
@@ -220,6 +224,32 @@ class _StartupGateState extends State<_StartupGate> {
   @override
   void initState() {
     super.initState();
+    setState(() => _stage = _Stage.googleSignIn);
+  }
+
+  Future<void> _onGoogleSignedIn() async {
+    // ترحيل الحالة الإدارية القديمة (لو موجودة) لمفتاح الحساب، وفحص حظر
+    // الحساب — قبل أي شيء تاني. هدفه إغلاق ثغرة إعادة التثبيت: حتى لو
+    // الجهاز جديد كليًا، إذا حسابه بجوجل محظور بأي جهاز سابق رح يوصل
+    // لشاشة الحظر مباشرة، بلا قفل PIN ولا اسم.
+    try {
+      await SubscriptionService.instance
+          .migrateLegacyDeviceToAccountIfNeeded();
+      final uid = AuthService.instance.uid;
+      if (uid != null) {
+        final accountBlocked = await FirestoreService.instance
+            .isAccountBlocked(uid)
+            .timeout(const Duration(seconds: 8));
+        if (accountBlocked) {
+          await LocalStoreService.instance.setBool(StorageKeys.blocked, true);
+          setState(() => _stage = _Stage.blocked);
+          return;
+        }
+      }
+    } catch (_) {
+      // بلا إنترنت الآن: منعتمد على آخر حالة محلية معروفة (نفس فلسفة باقي
+      // فحوصات التطبيق) بدل ما نمنع صاحب حساب سليم من فتح تطبيقه.
+    }
     setState(() => _stage = _Stage.locked);
   }
 
@@ -318,6 +348,8 @@ class _StartupGateState extends State<_StartupGate> {
     switch (_stage) {
       case _Stage.loading:
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      case _Stage.googleSignIn:
+        return GoogleSignInScreen(onSignedIn: _onGoogleSignedIn);
       case _Stage.locked:
         return LockScreen(onUnlocked: _onUnlocked);
       case _Stage.updateRequired:
