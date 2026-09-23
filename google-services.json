@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "319133476725-28et26glflchb891jjgul35d8qcg5nco.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.waterkeeper.waterkeeper_flutter",
+            "certificate_hash": "dfe33c4d5132811428f8ecbcc62cf1c7b9984105"
+          }
+        },
+        {
           "client_id": "319133476725-pdo4catj1tabgtvpplqr2ghir3jn7pf7.apps.googleusercontent.com",
           "client_type": 3
         }
