@@ -13,6 +13,7 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.6
   firebase_core: ^3.6.0
+  firebase_auth: ^5.3.1
   cloud_firestore: ^5.4.4
   shared_preferences: ^2.3.2
   uuid: ^4.4.2
@@ -33,6 +34,7 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^4.0.0
   flutter_launcher_icons: ^0.14.1
+
 flutter:
   uses-material-design: true
   assets:
@@ -43,5 +45,5 @@ flutter:
 flutter_launcher_icons:
   android: true
   image_path: "assets/images/app_icon.png"
-  adaptive_icon_background: "#053B42"
+  adaptive_icon_background: "#020F12"
   adaptive_icon_foreground: "assets/images/app_icon_adaptive.png"
