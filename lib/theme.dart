@@ -14,8 +14,9 @@ class AppFonts {
     double fontSize = 14,
     FontWeight fontWeight = FontWeight.w500,
     Color color = AppColors.ivory,
+    double? height,
   }) =>
-      GoogleFonts.tajawal(fontSize: fontSize, fontWeight: fontWeight, color: color);
+      GoogleFonts.tajawal(fontSize: fontSize, fontWeight: fontWeight, color: color, height: height);
 
   /// تسلسل هرمي موحّد للخطوط: يُستخدم بدل كتابة TextStyle متفرقة بكل شاشة،
   /// عشان يصير في فرق واضح ومتّسق بين العناوين والنصوص الثانوية بكل التطبيق.
@@ -516,10 +517,13 @@ class GlassButton extends StatelessWidget {
             onTap: onPressed,
             splashColor: AppColors.goldBright.withOpacity(.15),
             child: Center(
+              // نص/أيقونة غامقة بدل الذهبي الفاتح: اللمعة الزجاجية العلوية
+              // بيضاء وكانت تبهت الخط الفاتح فوقها؛ الدرجة الغامقة هون هي
+              // نفس درجة نص AppButton فبتضل مقروءة فوق اللمعة وفوق الزجاج.
               child: DefaultTextStyle.merge(
-                style: const TextStyle(color: AppColors.goldBright, fontWeight: FontWeight.w700, fontSize: 14),
+                style: const TextStyle(color: Color(0xFF241705), fontWeight: FontWeight.w700, fontSize: 14),
                 child: IconTheme.merge(
-                  data: const IconThemeData(color: AppColors.goldBright, size: 18),
+                  data: const IconThemeData(color: Color(0xFF241705), size: 18),
                   child: child,
                 ),
               ),
