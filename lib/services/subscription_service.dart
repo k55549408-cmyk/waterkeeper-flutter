@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'local_store_service.dart';
 import 'firestore_service.dart';
+import 'auth_service.dart';
 import '../models/device.dart';
 import '../app_version.dart';
 
@@ -57,6 +58,50 @@ class SubscriptionService {
     return id;
   }
 
+  /// المفتاح الفعلي المستخدم بفايرستور لكل القرارات الإدارية (تفعيل/توثيق/
+  /// حظر/حذف/طلب الرقم المميز) — هو uid حساب جوجل بعد ما صار تسجيل
+  /// الدخول إجباريًا، عشان أي قرار من لوحة المطوّر يطبّق فورًا على الحساب
+  /// نفسه مهما كان الجهاز. البيانات المحلية (منتجات/مبيعات/ديون) ما
+  /// بتتأثر إطلاقًا — تضل مرتبطة بالجهاز الفعلي كما هي.
+  Future<String> getAccountKey() async {
+    final uid = AuthService.instance.uid;
+    if (uid != null && uid.isNotEmpty) return uid;
+    // احتياطي فقط: عمليًا ما بينفّذ لأن تسجيل الدخول بجوجل إجباري قبل أي
+    // شاشة تانية بالتطبيق — بس هيك ما بينهار التطبيق لو نُودي هالتابع
+    // بلحظة مبكرة جدًا قبل اكتمال تسجيل الدخول.
+    return getDeviceId();
+  }
+
+  /// ترحيل لمرة واحدة: لو صاحب المتجر كان مسجّل قبل ميزة تسجيل الدخول
+  /// بجوجل (عنده مستند قديم بفايرستور مفتاحه deviceId عشوائي)، ننسخ حالته
+  /// الإدارية (active_until/verified/blocked/deleted/name/
+  /// unique_code_request) لمستند جديد مفتاحه uid حسابه — نسخ فقط، بدون
+  /// حذف أو لمس القديم. لو عنده مستند بمفتاح uid من قبل (سجّل من جهاز
+  /// تاني سابقًا) ما منستبدل حالته — أحدث حالة إدارية موجودة عليه صحيحة.
+  Future<void> migrateLegacyDeviceToAccountIfNeeded() async {
+    try {
+      final alreadyMigrated =
+          await _local.getBool(StorageKeys.migratedToAccountKey);
+      if (alreadyMigrated) return;
+      final uid = AuthService.instance.uid;
+      if (uid == null) return;
+      final accountDoc = await FirestoreService.instance.fetchDeviceDoc(uid);
+      if (accountDoc.exists) {
+        await _local.setBool(StorageKeys.migratedToAccountKey, true);
+        return; // عنده حالة إدارية مسجّلة على حسابه من قبل، ما منستبدلها
+      }
+      final legacyId = await _local.getString(StorageKeys.deviceId);
+      if (legacyId == null || legacyId.isEmpty || legacyId == uid) {
+        await _local.setBool(StorageKeys.migratedToAccountKey, true);
+        return;
+      }
+      await FirestoreService.instance.migrateDeviceDoc(legacyId, uid);
+      await _local.setBool(StorageKeys.migratedToAccountKey, true);
+    } catch (_) {
+      // بلا إنترنت الآن: بيعاد المحاولة تلقائيًا بأول تسجيل دخول لاحق
+    }
+  }
+
   // ---------- تاريخ الانتهاء ----------
   Future<bool> hasStoredExpiry() async {
     final saved = await _local.getString(StorageKeys.expiryDate);
@@ -85,7 +130,7 @@ class SubscriptionService {
 
   Future<void> _syncActivationToFirestore(String iso) async {
     try {
-      final deviceId = await getDeviceId();
+      final deviceId = await getAccountKey();
       final doc = await FirestoreService.instance.fetchDeviceDoc(deviceId);
       final name = await _local.getString(StorageKeys.username) ?? '';
       if (doc.exists) {
@@ -117,7 +162,7 @@ class SubscriptionService {
   /// (باستثناء هوية الجهاز) والمتصل عليه إعادة تشغيل تسلسل الإقلاع من الصفر.
   Future<bool> syncDeviceStatusFromFirebase() async {
     try {
-      final deviceId = await getDeviceId();
+      final deviceId = await getAccountKey();
       final doc = await FirestoreService.instance.fetchDeviceDoc(deviceId);
       if (!doc.exists) {
         // نفس حذر الـ PWA: رد "غير موجود" من الكاش المحلي لا يُعامَل كتأكيد
@@ -283,7 +328,7 @@ class SubscriptionService {
   Future<void> requestUniqueCode() async {
     await _local.setString(StorageKeys.uniqueCodeRequest, 'pending');
     try {
-      final deviceId = await getDeviceId();
+      final deviceId = await getAccountKey();
       await FirestoreService.instance.requestUniqueCode(deviceId);
     } catch (_) {
       // بدون إنترنت: الطلب بيضل محفوظ محليًا كـ pending، وبينبعت فعليًا
@@ -302,7 +347,7 @@ class SubscriptionService {
   /// نافذة الإبلاغ عن مشكلة. يعيد null لو تعذّر الوصول (بلا إنترنت).
   Future<bool?> checkIssuesBlockedFresh() async {
     try {
-      final deviceId = await getDeviceId();
+      final deviceId = await getAccountKey();
       final status = await FirestoreService.instance
           .fetchDeviceStatus(deviceId)
           .timeout(const Duration(seconds: 6));
