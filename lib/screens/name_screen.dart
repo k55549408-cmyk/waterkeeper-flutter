@@ -55,7 +55,7 @@ class _NameScreenState extends State<NameScreen> {
       // مستند الجهاز بفايرستور، وإلا بضل الاسم القديم (أول اسم انسجل)
       // ظاهر بلوحة الأدمن حتى لو غيّره العميل عدة مرات بعدها.
       try {
-        final deviceId = await SubscriptionService.instance.getDeviceId();
+        final deviceId = await SubscriptionService.instance.getAccountKey();
         await FirestoreService.instance.updateDeviceName(deviceId, val);
       } catch (_) {
         // بدون إنترنت: الاسم بيضل محفوظ محليًا، وبينعكس على فايرستور
