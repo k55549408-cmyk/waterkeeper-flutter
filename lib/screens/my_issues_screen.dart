@@ -22,7 +22,7 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
   }
 
   Future<void> _load() async {
-    final deviceId = await SubscriptionService.instance.getDeviceId();
+    final deviceId = await SubscriptionService.instance.getAccountKey();
     try {
       final issues = await FirestoreService.instance.fetchIssuesForDevice(deviceId);
       issues.sort((a, b) => b.createdAt.compareTo(a.createdAt));
