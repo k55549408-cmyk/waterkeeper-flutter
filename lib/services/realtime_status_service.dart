@@ -10,6 +10,10 @@ import '../screens/blocked_screen.dart';
 import '../screens/expiry_screen.dart';
 import '../main.dart';
 
+/// يعادل مستمع onSnapshot (applyRealtimeDeviceSnapshot) بالـ PWA الأصلي: يراقب
+/// مستند الجهاز على Firestore بشكل مستمر بعد الوصول للشاشة الرئيسية، ويتصرف
+/// فورًا (بدون انتظار إعادة فتح التطبيق) عند حظر/فك حظر/انتهاء/تفعيل/حذف نهائي
+/// يصدر من لوحة تحكم المطوّر.
 class RealtimeStatusService {
   RealtimeStatusService._();
   static final RealtimeStatusService instance = RealtimeStatusService._();
@@ -18,15 +22,22 @@ class RealtimeStatusService {
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _sub;
   bool _isFirstSnapshot = true;
 
+  /// يحدّث بها الودجت المعروضة (شارة التوثيق + عدّاد الأيام) بدون الحاجة لتنقّل
+  /// كامل بين الشاشات — يعادل استدعاء updateVerifiedBadge()/updateExpiryCountdown()
+  /// الصامت بالـ PWA عند كل تحديث.
   final ValueNotifier<int> statusTick = ValueNotifier<int>(0);
 
+  /// يبدأ الاستماع مرة واحدة فقط — يعادل استدعاء startBackgroundStatusCheck()
+  /// من داخل showClosureWarning (أي فقط بعد الوصول فعليًا للشاشة الرئيسية).
   Future<void> start() async {
-    if (_sub != null) return;
+    if (_sub != null) return; // يشتغل مرة وحدة بس
     _isFirstSnapshot = true;
-    final deviceId = await SubscriptionService.instance.getDeviceId();
+    final deviceId = await SubscriptionService.instance.getAccountKey();
     _sub = FirestoreService.instance.watchDevice(deviceId).listen(
       _onSnapshot,
-      onError: (_) {},
+      onError: (_) {
+        // فشل اتصال بالمستمع نفسه — نتجاهل، القيم المحلية تبقى معتمدة كما هي.
+      },
     );
   }
 
@@ -35,7 +46,7 @@ class RealtimeStatusService {
     _isFirstSnapshot = false;
     final fromCache = snap.metadata.isFromCache;
 
-    if (!snap.exists) return;
+    if (!snap.exists) return; // نفس حذر الـ PWA: لا نتصرف بغياب المستند
 
     final status = DeviceStatus.fromMap(snap.id, snap.data()!);
 
@@ -58,6 +69,9 @@ class RealtimeStatusService {
     await _local.setBool(StorageKeys.blocked, status.blocked);
     await _local.setBool(StorageKeys.verified, status.verified);
 
+    // رد من الكاش أو أول رد بعد فتح التطبيق: نحدّث القيم بصمت فقط، بدون أي
+    // تنقّل فوري — تفاديًا لطرد المستخدم من شاشته الحالية بسبب كاش قديم أو
+    // تأكيد عادي لحالة معروفة أصلًا.
     if (fromCache || isFirst) {
       statusTick.value++;
       return;
@@ -71,6 +85,8 @@ class RealtimeStatusService {
       return;
     }
     if (wasBlockedBefore && !status.blocked) {
+      // فك الحظر لا يعني تفعيلًا تلقائيًا — يعيد العميل لشاشة التجديد لو ما زال
+      // الاشتراك منتهيًا، أو للرئيسية لو صار مفعّلًا بنفس اللحظة.
       if (isExpiredNow) {
         _pushFullScreen(ExpiryScreen(onActivated: _goHome));
       } else {
@@ -86,6 +102,8 @@ class RealtimeStatusService {
       _goHome();
       return;
     }
+    // تغيّر التوثيق وحده (بدون حظر/انتهاء) لا يستدعي أي تنقّل — الشارة
+    // تحدّثت بالفعل أعلاه عبر statusTick.
   }
 
   void _pushFullScreen(Widget screen) {
