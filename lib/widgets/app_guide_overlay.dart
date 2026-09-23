@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:local_auth/local_auth.dart';
+import '../main.dart';
 import '../services/pin_service.dart';
+import '../services/auth_service.dart';
 import '../services/subscription_service.dart';
 import '../services/store_directory_service.dart';
 import '../services/local_store_service.dart';
@@ -51,7 +53,7 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
                       indicatorColor: AppColors.goldBright,
                       tabs: const [
                         Tab(text: 'الدليل'),
-                        Tab(text: 'البصمة'),
+                        Tab(text: 'إعدادات التطبيق'),
                         Tab(text: 'الرقم الفريد'),
                       ],
                     ),
@@ -69,7 +71,7 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
                 controller: _tab,
                 children: const [
                   _GuideTab(),
-                  _BiometricTab(),
+                  _SettingsTab(),
                   _UniqueCodeTab(),
                 ],
               ),
@@ -293,18 +295,19 @@ class _GuideTab extends StatelessWidget {
   }
 }
 
-// ---------------- تبويب البصمة ----------------
-class _BiometricTab extends StatefulWidget {
-  const _BiometricTab();
+// ---------------- تبويب إعدادات التطبيق ----------------
+class _SettingsTab extends StatefulWidget {
+  const _SettingsTab();
 
   @override
-  State<_BiometricTab> createState() => _BiometricTabState();
+  State<_SettingsTab> createState() => _SettingsTabState();
 }
 
-class _BiometricTabState extends State<_BiometricTab> {
+class _SettingsTabState extends State<_SettingsTab> {
   bool _available = false;
   bool _enabled = false;
   bool _loading = true;
+  bool _switching = false;
   String? _error;
   final _localAuth = LocalAuthentication();
 
@@ -349,70 +352,173 @@ class _BiometricTabState extends State<_BiometricTab> {
     return 'تعذّر تفعيل البصمة — حاول مرة أخرى.\n($e)';
   }
 
-  Future<void> _enable() async {
-    setState(() => _error = null);
-    try {
-      final ok = await _localAuth.authenticate(
-        localizedReason: 'تفعيل الدخول بالبصمة إلى المتجر الافتراضي',
-      );
-      if (ok) {
-        await PinService.instance.setBiometricEnabled(true);
-        setState(() => _enabled = true);
+  Future<void> _onBiometricToggle(bool value) async {
+    if (value) {
+      setState(() => _error = null);
+      try {
+        final ok = await _localAuth.authenticate(
+          localizedReason: 'تفعيل الدخول بالبصمة إلى المتجر الافتراضي',
+        );
+        if (ok) {
+          await PinService.instance.setBiometricEnabled(true);
+          setState(() => _enabled = true);
+        } else {
+          // المستخدم ألغى نافذة البصمة بدون ما يرمي استثناء (شائع ببعض
+          // الأجهزة) — لازم نعمل setState هون رغم إنو _enabled ما تغيّر،
+          // حتى يعيد الـ Switch نفسه لوضعه الصحيح (معطّل) بالواجهة، بدل
+          // ما يضل ظاهر "مفعّل" بصريًا وهو فعليًا معطّل من الداخل.
+          setState(() {});
+        }
+      } catch (e) {
+        // نفس الفكرة: أي فشل هون لازم يترافق مع setState يعيد مزامنة شكل
+        // الـ Switch مع القيمة الحقيقية.
+        if (mounted) {
+          setState(() => _error = _friendlyError(e));
+        }
       }
-    } catch (e) {
-      // كانت الأخطاء تُبلع بصمت هون، فكان الزر يبين وكأنه "ما بيتفاعل".
-      // منعرض رسالة عربية واضحة داخل نفس التبويب (مو عبر SnackBar) لأن
-      // ScaffoldMessenger بيربط بالـ Scaffold يلي تحت النافذة المنبثقة، فكان
-      // التنبيه يظهر خلف النافذة بدل فوقها.
-      if (mounted) {
-        setState(() => _error = _friendlyError(e));
-      }
+    } else {
+      await PinService.instance.setBiometricEnabled(false);
+      setState(() => _enabled = false);
     }
   }
 
-  Future<void> _disable() async {
-    await PinService.instance.setBiometricEnabled(false);
-    setState(() => _enabled = false);
+  Future<void> _switchGoogleAccount() async {
+    setState(() {
+      _switching = true;
+      _error = null;
+    });
+    try {
+      await AuthService.instance.switchAccount();
+      // إعادة تشغيل التطبيق من الصفر (متل ما بيصير عند حذف الجهاز من
+      // لوحة الأدمن) — حتى تطبّق بوابة تسجيل الدخول كل الفحوصات (ترحيل
+      // الحساب القديم، فحص الحظر، مزامنة الاشتراك) على الحساب الجديد من
+      // الصفر، بدل ما نكرر نفس المنطق هون.
+      if (mounted) Navigator.of(context).pop();
+      runApp(const WaterkeeperApp());
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _switching = false;
+          _error = 'تعذّر تبديل الحساب. تأكد من الإنترنت وحاول مرة أخرى';
+        });
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
-    return Padding(
-      padding: const EdgeInsets.all(24),
+    final auth = AuthService.instance;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.fingerprint, size: 48, color: AppColors.goldBright),
-          const SizedBox(height: 14),
-          Text(
-            _enabled ? 'الدخول بالبصمة مفعّل' : 'الدخول بالبصمة غير مفعّل',
-            style: const TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700),
+          Text('حساب جوجل المرتبط',
+              style: AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: 14)),
+          const SizedBox(height: 10),
+          GoldGradientBorder(
+            radius: 14,
+            width: 1.1,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: AppColors.panel2,
+                    backgroundImage:
+                        auth.photoUrl != null ? NetworkImage(auth.photoUrl!) : null,
+                    child: auth.photoUrl == null
+                        ? const Icon(Icons.person, color: AppColors.goldBright)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(auth.displayName ?? 'صاحب المتجر',
+                            style: AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: 13.5),
+                            overflow: TextOverflow.ellipsis),
+                        Text(auth.email ?? '—',
+                            style: AppFonts.tajawal(color: AppColors.sage, fontSize: 12),
+                            overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: GlassButton(
+              onPressed: _switching ? null : _switchGoogleAccount,
+              height: 46,
+              child: _switching
+                  ? const SizedBox(
+                      height: 16,
+                      width: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF241705)))
+                  : const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.switch_account_outlined, size: 17),
+                        SizedBox(width: 8),
+                        Text('التبديل لحساب جوجل آخر'),
+                      ],
+                    ),
+            ),
           ),
           const SizedBox(height: 6),
+          Text(
+            'إذا كان عندك أكثر من حساب جوجل مسجّل على هذا الجهاز رح يعرضلك جوجل قائمة الاختيار بينهم.',
+            style: AppFonts.tajawal(color: AppColors.sage.withOpacity(.75), fontSize: 11),
+          ),
+          const SizedBox(height: 24),
+          const LuxuryDivider(width: double.infinity, height: 1),
+          const SizedBox(height: 20),
+          Text('الدخول بالبصمة',
+              style: AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: 14)),
+          const SizedBox(height: 10),
+          GoldGradientBorder(
+            radius: 14,
+            width: 1.1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Row(
+                children: [
+                  const Icon(Icons.fingerprint, size: 26, color: AppColors.goldBright),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _enabled ? 'الدخول بالبصمة مفعّل' : 'الدخول بالبصمة غير مفعّل',
+                      style: AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                  ),
+                  Switch(
+                    value: _enabled,
+                    onChanged: _available ? _onBiometricToggle : null,
+                    activeColor: AppColors.goldBright,
+                  ),
+                ],
+              ),
+            ),
+          ),
           if (!_available)
-            const Text('جهازك لا يدعم البصمة أو لم تُفعَّل من إعدادات النظام.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.sage, fontSize: 12)),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('جهازك لا يدعم البصمة أو لم تُفعَّل من إعدادات النظام.',
+                  style: AppFonts.tajawal(color: AppColors.sage, fontSize: 12)),
+            ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(_error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.danger, fontSize: 12)),
+                  style: AppFonts.tajawal(color: AppColors.danger, fontSize: 12)),
             ),
-          const SizedBox(height: 20),
-          if (_available)
-            _enabled
-                ? AppButton.tinted(
-                    onPressed: _disable,
-                    colors: const [Color(0xFF6E2A22), Color(0xFFC6685B), Color(0xFFE0A398), Color(0xFFC6685B)],
-                    child: const Text('تعطيل البصمة'),
-                  )
-                : AppButton(
-                    onPressed: _enable,
-                    child: const Text('تفعيل البصمة'),
-                  ),
         ],
       ),
     );
