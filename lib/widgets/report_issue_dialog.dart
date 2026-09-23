@@ -50,7 +50,7 @@ class _ReportIssueDialogState extends State<ReportIssueDialog> {
       _error = null;
     });
     try {
-      final deviceId = await SubscriptionService.instance.getDeviceId();
+      final deviceId = await SubscriptionService.instance.getAccountKey();
       final name = await LocalStoreService.instance.getString(StorageKeys.username) ?? '';
       await FirestoreService.instance.submitIssue(Issue(
         id: const Uuid().v4(),
