@@ -9,7 +9,6 @@ import 'services/subscription_service.dart';
 import 'services/auth_service.dart';
 import 'services/firestore_service.dart';
 import 'services/nav_service.dart';
-import 'widgets/boot_loading_view.dart';
 import 'screens/name_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/lock_screen.dart';
@@ -23,13 +22,6 @@ import 'services/realtime_status_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // نمنع google_fonts من محاولة تحميل خط Tajawal من الإنترنت عند كل فتح
-  // للتطبيق — هاد كان بيضيف انتظار شبكة إضافي فوق فحص تسجيل الدخول.
-  // ملاحظة: للحصول على شكل خط Tajawal الفعلي بشكل مضمون ومباشر (بدون أي
-  // اعتماد على الإنترنت إطلاقًا)، الأفضل إرفاق ملفات الخط (.ttf) محليًا
-  // بمجلد assets/fonts وربطها بـpubspec.yaml بدل الاعتماد على الباقة عن
-  // بعد؛ لحد ما يصير هيك، رح يستخدم النظام خط النظام الافتراضي كبديل.
-  GoogleFonts.config.allowRuntimeFetching = false;
   await Firebase.initializeApp(
     // options: DefaultFirebaseOptions.currentPlatform,
   );
@@ -229,6 +221,25 @@ class _StartupGateState extends State<_StartupGate> {
   _Stage _stage = _Stage.loading;
   bool _internetCheckThenExpiry = false;
 
+  // نبلّش هالطلبين بالخلفية أول ما نوصل شاشة قفل PIN، بدل ما ننتظرهم بعد
+  // إدخال الرمز. المستخدم بأي حال رح يقعد يكتب الـ PIN، فهاي الفترة كافية
+  // غالبًا لتخلص فيها الطلبات، وبيوصل الشاشة الرئيسية فورًا بدون "جاري
+  // التحقق..." إضافية. كل Future ملفوف بـ timeout + catchError مسبقًا حتى
+  // ما ينفجر لو ما في نت — تمامًا كتصرف الكود الأصلي وقت الفشل.
+  Future<void>? _renewalPrefetch;
+  Future<bool>? _deviceStatusPrefetch;
+
+  void _startPrefetch() {
+    _renewalPrefetch ??= SubscriptionService.instance
+        .syncRenewalCodeFromRemote()
+        .timeout(const Duration(seconds: 5))
+        .catchError((_) {});
+    _deviceStatusPrefetch ??= SubscriptionService.instance
+        .syncDeviceStatusFromFirebase()
+        .timeout(const Duration(seconds: 8))
+        .catchError((_) => false);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -241,34 +252,13 @@ class _StartupGateState extends State<_StartupGate> {
     // الجهاز جديد كليًا، إذا حسابه بجوجل محظور بأي جهاز سابق رح يوصل
     // لشاشة الحظر مباشرة، بلا قفل PIN ولا اسم.
     try {
-      final uid = AuthService.instance.uid;
-      if (uid != null) {
-        // إذا هاد الجهاز كان مرتبط بحساب جوجل مختلف عن الحساب الحالي
-        // (تبديل حساب فعلي، مو مجرد إعادة فتح بنفس الحساب) — نعامل
-        // الجهاز كأنه لأول مرة بالكامل: نمسح كل البيانات المحلية
-        // (منتجات/مبيعات/ديون/الاسم/PIN/الهوية الرقمية...) بدون أي
-        // ترحيل لبيانات الحساب القديم ولا لبيانات الجهاز القديمة.
-        final linkedUid =
-            await LocalStoreService.instance.getString(StorageKeys.linkedAccountUid);
-        if (linkedUid == null || linkedUid.isEmpty) {
-          await LocalStoreService.instance
-              .setString(StorageKeys.linkedAccountUid, uid);
-        } else if (linkedUid != uid) {
-          await LocalStoreService.instance.clearAllLocalData();
-          await LocalStoreService.instance
-              .setString(StorageKeys.linkedAccountUid, uid);
-          // نمنع أي محاولة ترحيل لاحقة تربط بيانات فايرستور قديمة
-          // (سواء لهذا الجهاز أو لحساب جوجل القديم) بالحساب الجديد.
-          await LocalStoreService.instance
-              .setBool(StorageKeys.migratedToAccountKey, true);
-        }
-      }
       await SubscriptionService.instance
           .migrateLegacyDeviceToAccountIfNeeded();
+      final uid = AuthService.instance.uid;
       if (uid != null) {
         final accountBlocked = await FirestoreService.instance
             .isAccountBlocked(uid)
-            .timeout(const Duration(seconds: 5));
+            .timeout(const Duration(seconds: 8));
         if (accountBlocked) {
           await LocalStoreService.instance.setBool(StorageKeys.blocked, true);
           setState(() => _stage = _Stage.blocked);
@@ -279,6 +269,7 @@ class _StartupGateState extends State<_StartupGate> {
       // بلا إنترنت الآن: منعتمد على آخر حالة محلية معروفة (نفس فلسفة باقي
       // فحوصات التطبيق) بدل ما نمنع صاحب حساب سليم من فتح تطبيقه.
     }
+    _startPrefetch();
     setState(() => _stage = _Stage.locked);
   }
 
@@ -287,11 +278,10 @@ class _StartupGateState extends State<_StartupGate> {
     // الإعدادات البعيدة (بدون أي كلفة Firestore)، وبعدين نقارن بالكاش
     // المحلي بغض النظر عن نجاح الاتصال — جهاز بلا إنترنت يعتمد على آخر
     // قيمة مؤكدة وصلت سابقًا (fail-open لجهاز لسا ما تأكد إطلاقًا).
-    try {
-      await SubscriptionService.instance
-          .syncRenewalCodeFromRemote()
-          .timeout(const Duration(seconds: 5));
-    } catch (_) {}
+    // الطلب نفسه بلّش من وقت شاشة القفل (_startPrefetch)، فهون منستنى
+    // نفس الـ Future الجاهز بدل ما نبلّش طلب جديد من الصفر.
+    _startPrefetch();
+    await _renewalPrefetch;
     if (await SubscriptionService.instance.isUpdateRequired()) {
       setState(() => _stage = _Stage.updateRequired);
       return;
@@ -323,14 +313,11 @@ class _StartupGateState extends State<_StartupGate> {
       });
       return;
     }
-    bool wasDeleted = false;
-    try {
-      wasDeleted = await SubscriptionService.instance
-          .syncDeviceStatusFromFirebase()
-          .timeout(const Duration(seconds: 8));
-    } catch (_) {
-      // فشل الاتصال — نعتمد على آخر قيمة محلية موثوقة
-    }
+    // نفس فكرة الطلب السابق: كان بلّش بالخلفية من شاشة القفل، هون منستنى
+    // نتيجته الجاهزة بدل طلب جديد. لو لأي سبب ما كان بلّش (نظريًا ما بيصير)
+    // منبلّشه هلق كخطة احتياطية بنفس سلوك الفشل الأصلي.
+    _startPrefetch();
+    final wasDeleted = await _deviceStatusPrefetch ?? false;
     if (wasDeleted) {
       // تأكيد صريح من لوحة الأدمن: التخزين المحلي صُفِّر بالكامل (فيما عدا
       // هوية الجهاز) — نعيد تشغيل التطبيق من الصفر تمامًا كـ location.reload().
@@ -376,7 +363,7 @@ class _StartupGateState extends State<_StartupGate> {
   Widget build(BuildContext context) {
     switch (_stage) {
       case _Stage.loading:
-        return const BootLoadingView(message: 'جاري تجهيز التطبيق...');
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
       case _Stage.googleSignIn:
         return GoogleSignInScreen(onSignedIn: _onGoogleSignedIn);
       case _Stage.locked:
