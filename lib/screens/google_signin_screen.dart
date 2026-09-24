@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../theme.dart';
 import '../widgets/crest_icon.dart';
+import '../widgets/boot_loading_view.dart';
 
 /// بوابة تسجيل دخول إجبارية بحساب جوجل — أول شيء يشوفه صاحب المتجر قبل
 /// أي شاشة أخرى (قبل حتى قفل PIN). إذا كان مسجّل دخوله مسبقًا (نفس الجلسة
@@ -64,10 +65,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
   @override
   Widget build(BuildContext context) {
     if (_checking) {
-      return const Scaffold(
-        backgroundColor: AppColors.ink,
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const BootLoadingView(message: 'جاري التحقق من حسابك...');
     }
     return LuxuryBackground(
       child: Scaffold(
