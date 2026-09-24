@@ -51,10 +51,21 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
                       labelColor: AppColors.goldBright,
                       unselectedLabelColor: AppColors.sage,
                       indicatorColor: AppColors.goldBright,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      labelStyle: AppFonts.tajawal(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      unselectedLabelStyle: AppFonts.tajawal(fontSize: 12.5),
                       tabs: const [
-                        Tab(text: 'الدليل'),
-                        Tab(text: 'إعدادات التطبيق'),
-                        Tab(text: 'الرقم الفريد'),
+                        Tab(
+                          child: Text('الدليل', softWrap: true, textAlign: TextAlign.center),
+                        ),
+                        Tab(
+                          child: Text('إعدادات التطبيق',
+                              softWrap: true, textAlign: TextAlign.center, maxLines: 2),
+                        ),
+                        Tab(
+                          child: Text('الرقم الفريد',
+                              softWrap: true, textAlign: TextAlign.center, maxLines: 2),
+                        ),
                       ],
                     ),
                   ),
@@ -204,9 +215,13 @@ class _GuideTab extends StatelessWidget {
       'إذا انسحب التوثيق بعد ما كان فعّالًا (مثلًا لمخالفة أو طلب من الإدارة)، تظهر شاشة "تم إيقاف الرقم الفريد والهوية الرقمية" تطلب منك التواصل مع المطوّر مباشرة.',
       'زر "بناء هوية متجري" يظهر فقط بعد اكتمال الشرطين معًا: رقم ممنوح + توثيق فعّال — وهو نفس المدخل لقسم "هوية المتجر الرقمية" أعلاه.',
     ]),
-    _GuideSection('الدخول بالبصمة', Icons.fingerprint, [
-      'يفتح من زر "؟" بالشاشة الرئيسية، ثم تبويب "البصمة" أعلى نافذة الدليل.',
-      'شرط الظهور: جهازك لازم يدعم البصمة (أو أي قفل بيومتري) ويكون مفعّلًا من إعدادات النظام، ووجود قفل شاشة مضبوط أصلًا (نمط/رمز/بصمة). إذا الجهاز ما يستوفي هذا الشرط، يظهر تنبيه بذلك بدل زر التفعيل.',
+    _GuideSection('إعدادات التطبيق', Icons.settings_outlined, [
+      'يفتح من زر "؟" بالشاشة الرئيسية، ثم تبويب "إعدادات التطبيق" أعلى نافذة الدليل.',
+      'قسم "حساب جوجل المرتبط": يعرض اسم وإيميل وصورة حساب جوجل المسجّل دخوله حاليًا على متجرك.',
+      'زر "التبديل لحساب جوجل آخر": يفتح قائمة اختيار حسابات جوجل المسجّلة على جهازك لتربط متجرك بحساب مختلف. قبل التنفيذ تظهر نافذة تأكيد توضح أن هذا إجراء لا يمكن التراجع عنه.',
+      'تنبيه مهم: التبديل لحساب جوجل مختلف عن الحساب الحالي يمسح كل بيانات متجرك المحفوظة على هذا الجهاز (المنتجات، المبيعات، الديون، اسم المتجر، رمز القفل، الهوية الرقمية...) ويبدأ التطبيق من الصفر تمامًا كأنه أول استخدام (اسم جديد، PIN جديد، تفعيل جديد). أما إعادة تسجيل الدخول بنفس الحساب (دون تبديل فعلي) فلا يمسح أي شيء.',
+      'بيانات الحساب القديم لا تُحذف نهائيًا — تبقى محفوظة على خادم التطبيق، وتعود للظهور فقط إذا رجعت وسجّلت دخول بنفس ذلك الحساب من جديد (بنفس الجهاز أو جهاز آخر).',
+      'قسم "الدخول بالبصمة": شرط الظهور أن جهازك يدعم البصمة (أو أي قفل بيومتري) ويكون مفعّلًا من إعدادات النظام، ووجود قفل شاشة مضبوط أصلًا (نمط/رمز/بصمة). إذا الجهاز ما يستوفي هذا الشرط، يظهر تنبيه بذلك بدل زر التفعيل.',
       'زر "تفعيل البصمة": يطلب منك مصادقة بصمة فورية للتأكد؛ لو نجحت، يصير فتح التطبيق ممكنًا ببصمتك بدل كلمة المرور فقط.',
       'زر "تعطيل البصمة": يوقف هذه الميزة فورًا بدون الحاجة لأي مصادقة إضافية.',
       'رسائل خطأ محتملة تظهر بالعربي بنفس الشاشة لتوضيح السبب بالضبط: عدم وجود بصمة مسجّلة على الجهاز، قفل مؤقت بسبب محاولات خاطئة كثيرة، قفل نهائي يتطلب فتح الجهاز بكلمة المرور من إعداداته، أو عدم وجود قفل شاشة مضبوط أصلًا.',
@@ -382,7 +397,42 @@ class _SettingsTabState extends State<_SettingsTab> {
     }
   }
 
+  /// تحذير إجباري قبل تبديل الحساب: التبديل لحساب جوجل مختلف بيمسح كل
+  /// بيانات المتجر الحالي محليًا (منتجات/مبيعات/ديون/اسم/PIN...) ويبدأ
+  /// من الصفر تمامًا — لازم صاحب المتجر يوافق بوعي قبل ما يصير أي شي.
+  Future<bool> _confirmSwitchAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.panel,
+        title: Text('تبديل حساب جوجل', style: AppFonts.tajawal(fontWeight: FontWeight.w700)),
+        content: Text(
+          'تبديل حسابك لحساب جوجل مختلف رح يمسح كل بيانات المتجر الحالي '
+          'على هذا الجهاز (المنتجات، المبيعات، الديون، الاسم، ورمز القفل) '
+          'ويبدأ التطبيق من الصفر تمامًا كأنه أول استخدام. بيانات حسابك '
+          'الحالي ما رح تنمسح من فايربيس، بس ما رح تظهر إلا إذا رجعت '
+          'سجّلت دخول بنفس الحساب من جديد.\n\nمتأكد إنك بدك تكمل؟',
+          style: AppFonts.tajawal(color: AppColors.sage, fontSize: 12.5, height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('إلغاء', style: AppFonts.tajawal(color: AppColors.sage)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('نعم، بدّل الحساب',
+                style: AppFonts.tajawal(color: AppColors.danger, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
   Future<void> _switchGoogleAccount() async {
+    final confirmed = await _confirmSwitchAccount();
+    if (!confirmed) return;
     setState(() {
       _switching = true;
       _error = null;
