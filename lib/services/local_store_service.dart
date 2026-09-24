@@ -27,6 +27,7 @@ class StorageKeys {
   static const identityEditCount = 'waterkeeper_identity_edit_count_v1';
   static const identityVisible = 'waterkeeper_identity_visible_v1';
   static const migratedToAccountKey = 'waterkeeper_migrated_to_account_v1';
+  static const linkedAccountUid = 'waterkeeper_linked_account_uid_v1';
 }
 
 class LocalStoreService {
@@ -158,5 +159,15 @@ class LocalStoreService {
     if (wasRegistered != null) {
       await prefs.setBool(StorageKeys.deviceRegistered, wasRegistered);
     }
+  }
+
+  /// يمسح كل البيانات المحلية بلا استثناء (بما فيها deviceId نفسه)،
+  /// يُستخدم فقط عند تبديل حساب جوجل المرتبط بالجهاز لحساب مختلف — حتى
+  /// يبدأ صاحب المتجر من الصفر تمامًا كأول تسجيل دخول إطلاقًا، بدون أي
+  /// أثر من الحساب أو الجهاز القديم (لا منتجات، لا PIN، لا اسم، ولا
+  /// ربط بمستند فايرستور قديم).
+  Future<void> clearAllLocalData() async {
+    final prefs = await _prefs;
+    await prefs.clear();
   }
 }
