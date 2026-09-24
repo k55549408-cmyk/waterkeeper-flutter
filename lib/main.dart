@@ -9,6 +9,7 @@ import 'services/subscription_service.dart';
 import 'services/auth_service.dart';
 import 'services/firestore_service.dart';
 import 'services/nav_service.dart';
+import 'widgets/boot_loading_view.dart';
 import 'screens/name_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/lock_screen.dart';
@@ -22,6 +23,13 @@ import 'services/realtime_status_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // نمنع google_fonts من محاولة تحميل خط Tajawal من الإنترنت عند كل فتح
+  // للتطبيق — هاد كان بيضيف انتظار شبكة إضافي فوق فحص تسجيل الدخول.
+  // ملاحظة: للحصول على شكل خط Tajawal الفعلي بشكل مضمون ومباشر (بدون أي
+  // اعتماد على الإنترنت إطلاقًا)، الأفضل إرفاق ملفات الخط (.ttf) محليًا
+  // بمجلد assets/fonts وربطها بـpubspec.yaml بدل الاعتماد على الباقة عن
+  // بعد؛ لحد ما يصير هيك، رح يستخدم النظام خط النظام الافتراضي كبديل.
+  GoogleFonts.config.allowRuntimeFetching = false;
   await Firebase.initializeApp(
     // options: DefaultFirebaseOptions.currentPlatform,
   );
@@ -233,13 +241,34 @@ class _StartupGateState extends State<_StartupGate> {
     // الجهاز جديد كليًا، إذا حسابه بجوجل محظور بأي جهاز سابق رح يوصل
     // لشاشة الحظر مباشرة، بلا قفل PIN ولا اسم.
     try {
+      final uid = AuthService.instance.uid;
+      if (uid != null) {
+        // إذا هاد الجهاز كان مرتبط بحساب جوجل مختلف عن الحساب الحالي
+        // (تبديل حساب فعلي، مو مجرد إعادة فتح بنفس الحساب) — نعامل
+        // الجهاز كأنه لأول مرة بالكامل: نمسح كل البيانات المحلية
+        // (منتجات/مبيعات/ديون/الاسم/PIN/الهوية الرقمية...) بدون أي
+        // ترحيل لبيانات الحساب القديم ولا لبيانات الجهاز القديمة.
+        final linkedUid =
+            await LocalStoreService.instance.getString(StorageKeys.linkedAccountUid);
+        if (linkedUid == null || linkedUid.isEmpty) {
+          await LocalStoreService.instance
+              .setString(StorageKeys.linkedAccountUid, uid);
+        } else if (linkedUid != uid) {
+          await LocalStoreService.instance.clearAllLocalData();
+          await LocalStoreService.instance
+              .setString(StorageKeys.linkedAccountUid, uid);
+          // نمنع أي محاولة ترحيل لاحقة تربط بيانات فايرستور قديمة
+          // (سواء لهذا الجهاز أو لحساب جوجل القديم) بالحساب الجديد.
+          await LocalStoreService.instance
+              .setBool(StorageKeys.migratedToAccountKey, true);
+        }
+      }
       await SubscriptionService.instance
           .migrateLegacyDeviceToAccountIfNeeded();
-      final uid = AuthService.instance.uid;
       if (uid != null) {
         final accountBlocked = await FirestoreService.instance
             .isAccountBlocked(uid)
-            .timeout(const Duration(seconds: 8));
+            .timeout(const Duration(seconds: 5));
         if (accountBlocked) {
           await LocalStoreService.instance.setBool(StorageKeys.blocked, true);
           setState(() => _stage = _Stage.blocked);
@@ -347,7 +376,7 @@ class _StartupGateState extends State<_StartupGate> {
   Widget build(BuildContext context) {
     switch (_stage) {
       case _Stage.loading:
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        return const BootLoadingView(message: 'جاري تجهيز التطبيق...');
       case _Stage.googleSignIn:
         return GoogleSignInScreen(onSignedIn: _onGoogleSignedIn);
       case _Stage.locked:
