@@ -5,6 +5,7 @@ import '../theme.dart';
 
 import 'admin_issues_screen.dart';
 import 'admin_unique_code_requests_screen.dart';
+import 'admin_unique_codes_screen.dart';
 class AdminPanelScreen extends StatefulWidget {
   const AdminPanelScreen({super.key});
 
@@ -99,6 +100,13 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             icon: const Icon(Icons.confirmation_number_outlined),
           ),
           IconButton(
+            tooltip: 'المتاجر ذوات الرقم الفريد',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AdminUniqueCodesScreen()),
+            ),
+            icon: const Icon(Icons.badge_outlined),
+          ),
+          IconButton(
             tooltip: 'الشكاوى والمشكلات',
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const AdminIssuesScreen()),
@@ -189,7 +197,8 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       child: GoldGradientBorder(
         radius: 14,
         width: isDeleted ? 1.4 : 1.1,
-        glass: true,
+        glass: false,
+        innerColor: const Color(0xFF3A3A3D),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
