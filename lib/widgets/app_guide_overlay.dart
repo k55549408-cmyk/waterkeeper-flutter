@@ -51,21 +51,10 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
                       labelColor: AppColors.goldBright,
                       unselectedLabelColor: AppColors.sage,
                       indicatorColor: AppColors.goldBright,
-                      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                      labelStyle: AppFonts.tajawal(fontSize: 12.5, fontWeight: FontWeight.w700),
-                      unselectedLabelStyle: AppFonts.tajawal(fontSize: 12.5),
                       tabs: const [
-                        Tab(
-                          child: Text('الدليل', softWrap: true, textAlign: TextAlign.center),
-                        ),
-                        Tab(
-                          child: Text('إعدادات التطبيق',
-                              softWrap: true, textAlign: TextAlign.center, maxLines: 2),
-                        ),
-                        Tab(
-                          child: Text('الرقم الفريد',
-                              softWrap: true, textAlign: TextAlign.center, maxLines: 2),
-                        ),
+                        Tab(text: 'الدليل'),
+                        Tab(text: 'إعدادات التطبيق'),
+                        Tab(text: 'الرقم الفريد'),
                       ],
                     ),
                   ),
@@ -215,13 +204,9 @@ class _GuideTab extends StatelessWidget {
       'إذا انسحب التوثيق بعد ما كان فعّالًا (مثلًا لمخالفة أو طلب من الإدارة)، تظهر شاشة "تم إيقاف الرقم الفريد والهوية الرقمية" تطلب منك التواصل مع المطوّر مباشرة.',
       'زر "بناء هوية متجري" يظهر فقط بعد اكتمال الشرطين معًا: رقم ممنوح + توثيق فعّال — وهو نفس المدخل لقسم "هوية المتجر الرقمية" أعلاه.',
     ]),
-    _GuideSection('إعدادات التطبيق', Icons.settings_outlined, [
-      'يفتح من زر "؟" بالشاشة الرئيسية، ثم تبويب "إعدادات التطبيق" أعلى نافذة الدليل.',
-      'قسم "حساب جوجل المرتبط": يعرض اسم وإيميل وصورة حساب جوجل المسجّل دخوله حاليًا على متجرك.',
-      'زر "التبديل لحساب جوجل آخر": يفتح قائمة اختيار حسابات جوجل المسجّلة على جهازك لتربط متجرك بحساب مختلف. قبل التنفيذ تظهر نافذة تأكيد توضح أن هذا إجراء لا يمكن التراجع عنه.',
-      'تنبيه مهم: التبديل لحساب جوجل مختلف عن الحساب الحالي يمسح كل بيانات متجرك المحفوظة على هذا الجهاز (المنتجات، المبيعات، الديون، اسم المتجر، رمز القفل، الهوية الرقمية...) ويبدأ التطبيق من الصفر تمامًا كأنه أول استخدام (اسم جديد، PIN جديد، تفعيل جديد). أما إعادة تسجيل الدخول بنفس الحساب (دون تبديل فعلي) فلا يمسح أي شيء.',
-      'بيانات الحساب القديم لا تُحذف نهائيًا — تبقى محفوظة على خادم التطبيق، وتعود للظهور فقط إذا رجعت وسجّلت دخول بنفس ذلك الحساب من جديد (بنفس الجهاز أو جهاز آخر).',
-      'قسم "الدخول بالبصمة": شرط الظهور أن جهازك يدعم البصمة (أو أي قفل بيومتري) ويكون مفعّلًا من إعدادات النظام، ووجود قفل شاشة مضبوط أصلًا (نمط/رمز/بصمة). إذا الجهاز ما يستوفي هذا الشرط، يظهر تنبيه بذلك بدل زر التفعيل.',
+    _GuideSection('الدخول بالبصمة', Icons.fingerprint, [
+      'يفتح من زر "؟" بالشاشة الرئيسية، ثم تبويب "البصمة" أعلى نافذة الدليل.',
+      'شرط الظهور: جهازك لازم يدعم البصمة (أو أي قفل بيومتري) ويكون مفعّلًا من إعدادات النظام، ووجود قفل شاشة مضبوط أصلًا (نمط/رمز/بصمة). إذا الجهاز ما يستوفي هذا الشرط، يظهر تنبيه بذلك بدل زر التفعيل.',
       'زر "تفعيل البصمة": يطلب منك مصادقة بصمة فورية للتأكد؛ لو نجحت، يصير فتح التطبيق ممكنًا ببصمتك بدل كلمة المرور فقط.',
       'زر "تعطيل البصمة": يوقف هذه الميزة فورًا بدون الحاجة لأي مصادقة إضافية.',
       'رسائل خطأ محتملة تظهر بالعربي بنفس الشاشة لتوضيح السبب بالضبط: عدم وجود بصمة مسجّلة على الجهاز، قفل مؤقت بسبب محاولات خاطئة كثيرة، قفل نهائي يتطلب فتح الجهاز بكلمة المرور من إعداداته، أو عدم وجود قفل شاشة مضبوط أصلًا.',
@@ -397,42 +382,7 @@ class _SettingsTabState extends State<_SettingsTab> {
     }
   }
 
-  /// تحذير إجباري قبل تبديل الحساب: التبديل لحساب جوجل مختلف بيمسح كل
-  /// بيانات المتجر الحالي محليًا (منتجات/مبيعات/ديون/اسم/PIN...) ويبدأ
-  /// من الصفر تمامًا — لازم صاحب المتجر يوافق بوعي قبل ما يصير أي شي.
-  Future<bool> _confirmSwitchAccount() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.panel,
-        title: Text('تبديل حساب جوجل', style: AppFonts.tajawal(fontWeight: FontWeight.w700)),
-        content: Text(
-          'تبديل حسابك لحساب جوجل مختلف رح يمسح كل بيانات المتجر الحالي '
-          'على هذا الجهاز (المنتجات، المبيعات، الديون، الاسم، ورمز القفل) '
-          'ويبدأ التطبيق من الصفر تمامًا كأنه أول استخدام. بيانات حسابك '
-          'الحالي ما رح تنمسح من فايربيس، بس ما رح تظهر إلا إذا رجعت '
-          'سجّلت دخول بنفس الحساب من جديد.\n\nمتأكد إنك بدك تكمل؟',
-          style: AppFonts.tajawal(color: AppColors.sage, fontSize: 12.5, height: 1.6),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('إلغاء', style: AppFonts.tajawal(color: AppColors.sage)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('نعم، بدّل الحساب',
-                style: AppFonts.tajawal(color: AppColors.danger, fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
-    );
-    return confirmed ?? false;
-  }
-
   Future<void> _switchGoogleAccount() async {
-    final confirmed = await _confirmSwitchAccount();
-    if (!confirmed) return;
     setState(() {
       _switching = true;
       _error = null;
@@ -586,7 +536,7 @@ class _UniqueCodeTab extends StatefulWidget {
 class _UniqueCodeTabState extends State<_UniqueCodeTab> {
   bool _loading = true;
   bool _requesting = false;
-  String? _status; // null / pending / granted / denied
+  String? _status; // null / pending / granted / denied / revoked
   String? _code;
   bool _verified = false;
   bool _rawVerified = false;
@@ -657,6 +607,12 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
+    // سحب الرقم الفريد (إجراء مستقل عن التوثيق) له الأولوية المطلقة: يقفل
+    // هوية المتجر لو كانت موجودة، ويرجع لنفس رسالة الإخفاء لو ما كانت
+    // موجودة أصلًا — بغض النظر عن verified/built.
+    if (_status == 'revoked') {
+      return _uniqueCodeRevokedView();
+    }
     if (_status == 'granted' && _code != null && !_verified) {
       return _suspendedView(subscriptionExpiredOnly: _rawVerified && _expired);
     }
@@ -727,6 +683,26 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                       child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF1B1206)))
                   : const Text('طلب رقمي الفريد'),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _uniqueCodeRevokedView() {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.lock_outline, size: 48, color: AppColors.danger),
+          const SizedBox(height: 14),
+          const Text('رقمك الفريد تم إبطال صلاحيته من قبل الإدارة',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          const Text('تم إخفاء متجرك من تطبيق الزبون لغاية إعادة صلاحية رقمك الفريد',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
         ],
       ),
     );
