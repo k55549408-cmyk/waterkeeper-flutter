@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'local_store_service.dart';
 import 'subscription_service.dart';
+import 'firestore_service.dart';
 import '../models/product.dart';
 
 /// يربط المتجر بجدول "دليل المتاجر" عبر Worker وسيط (وليس D1 مباشرة —
@@ -27,6 +28,13 @@ class StoreDirectoryService {
     if (existing != null && existing.isNotEmpty) return existing;
     final code = (100000 + DateTime.now().millisecondsSinceEpoch % 900000).toString();
     await LocalStoreService.instance.setString(_storeCodeKey, code);
+    // نبعت الرقم لمستند الحساب بفايرستور فور توليده — حتى تقدر لوحة
+    // المطوّر تعرضه بتبويب "الرقم الفريد" بدون ما تحتاج تسأل الـWorker/D1.
+    // best-effort: فشل الاتصال هون ما بيأثر على استخدام صاحب المحل.
+    try {
+      final deviceId = await SubscriptionService.instance.getAccountKey();
+      await FirestoreService.instance.reportUniqueCode(deviceId, code);
+    } catch (_) {}
     return code;
   }
 
@@ -86,7 +94,10 @@ class StoreDirectoryService {
   Future<void> pushToDirectory() async {
     try {
       final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
-      if (requestStatus != 'granted') return;
+      // 'revoked' مستثناة عمدًا من الشرط: لازم نوصل هون حتى نبعت hidden:true
+      // ونخفي المتجر فعليًا من تطبيق الزبون، مش بس نوقف الرفع ونخلي بياناته
+      // القديمة ضاهرة بالدليل كأنه ما زال مرئي.
+      if (requestStatus != 'granted' && requestStatus != 'revoked') return;
       final code = await getOrCreateStoreCode();
       final name =
           await LocalStoreService.instance.getString(StorageKeys.username) ?? '';
@@ -101,6 +112,9 @@ class StoreDirectoryService {
         'name': name,
         'verified': verified,
         'subscriptionActive': subscriptionActive,
+        // ⚠️ يحتاج عمود/منطق مطابق بالـWorker (schema.sql + worker.js) حتى
+        // ياخد تأثير فعلي بنتيجة بحث تطبيق الزبون — شوف الرسالة المرفقة.
+        'hidden': requestStatus == 'revoked',
       });
     } catch (_) {
       // نفس فلسفة sync الحالية بالتطبيق: فشل التزامن هون ما لازم يوقف أو
