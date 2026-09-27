@@ -27,7 +27,7 @@ class StorageKeys {
   static const identityEditCount = 'waterkeeper_identity_edit_count_v1';
   static const identityVisible = 'waterkeeper_identity_visible_v1';
   static const migratedToAccountKey = 'waterkeeper_migrated_to_account_v1';
-  static const linkedAccountUid = 'waterkeeper_linked_account_uid_v1';
+  static const activeAccountUid = 'waterkeeper_active_account_uid_v1';
 }
 
 class LocalStoreService {
@@ -161,13 +161,98 @@ class LocalStoreService {
     }
   }
 
-  /// يمسح كل البيانات المحلية بلا استثناء (بما فيها deviceId نفسه)،
-  /// يُستخدم فقط عند تبديل حساب جوجل المرتبط بالجهاز لحساب مختلف — حتى
-  /// يبدأ صاحب المتجر من الصفر تمامًا كأول تسجيل دخول إطلاقًا، بدون أي
-  /// أثر من الحساب أو الجهاز القديم (لا منتجات، لا PIN، لا اسم، ولا
-  /// ربط بمستند فايرستور قديم).
-  Future<void> clearAllLocalData() async {
+  // ---------- بيانات كل حساب جوجل منفصلة عن الباقي على نفس الجهاز ----------
+
+  /// كل المفاتيح يلي بتخص "حساب" معيّن (منتجات/مبيعات/ديون/PIN/اسم/اشتراك/
+  /// هوية) — deviceId مستثنى عمدًا لأنه يبقى ثابت للجهاز نفسه بغض النظر عن
+  /// الحساب المسجّل دخول حاليًا.
+  static const _accountDataKeys = [
+    // نضيفه هون عمدًا: هيك كل حساب جوجل جديد كليًا على الجهاز بياخد
+    // deviceId خاص فيه (يتولّد تلقائيًا أول مرة يُطلب فيها — انظر
+    // getDeviceId بـ subscription_service.dart)، وإذا رجع نفس الحساب
+    // القديم بيرجعله نفس الـ deviceId يلي كان إله (من ضمن نسخة الحساب
+    // المحفوظة)، بدل ما يضل ثابت لكل الحسابات على هذا الجهاز.
+    StorageKeys.deviceId,
+    StorageKeys.items,
+    StorageKeys.sales,
+    StorageKeys.debts,
+    StorageKeys.expiryDate,
+    StorageKeys.deviceRegistered,
+    StorageKeys.renewalCode,
+    StorageKeys.blocked,
+    StorageKeys.verified,
+    StorageKeys.pin,
+    StorageKeys.username,
+    StorageKeys.biometricEnabled,
+    StorageKeys.nameChangeCount,
+    StorageKeys.uniqueCodeRequest,
+    StorageKeys.identityEmail,
+    StorageKeys.identityWhatsapp,
+    StorageKeys.identityInstagram,
+    StorageKeys.identityBuilt,
+    StorageKeys.identityEditCount,
+    StorageKeys.identityVisible,
+  ];
+
+  String _accountSnapshotKey(String uid) =>
+      'waterkeeper_account_snapshot_$uid';
+
+  /// يحفظ نسخة من كل بيانات الحساب الحالي تحت مفتاح خاص بهذا الحساب (uid)،
+  /// حتى نقدر نرجّعها بالضبط لو رجع نفس الحساب يسجّل دخول تاني على نفس
+  /// الجهاز — بدون ما نفقد شي.
+  Future<void> _snapshotAccountData(String uid) async {
     final prefs = await _prefs;
-    await prefs.clear();
+    final snapshot = <String, dynamic>{};
+    for (final key in _accountDataKeys) {
+      if (prefs.containsKey(key)) snapshot[key] = prefs.get(key);
+    }
+    await prefs.setString(_accountSnapshotKey(uid), jsonEncode(snapshot));
+  }
+
+  /// يرجّع true لو عندنا نسخة محفوظة لهذا الحساب على هذا الجهاز، ويكتب كل
+  /// مفاتيحه فوق البيانات الحالية. يرجّع false لو الحساب جديد كليًا على
+  /// هذا الجهاز (ما إله نسخة محفوظة).
+  Future<bool> _restoreAccountData(String uid) async {
+    final prefs = await _prefs;
+    final raw = prefs.getString(_accountSnapshotKey(uid));
+    if (raw == null) return false;
+    try {
+      final snapshot = jsonDecode(raw) as Map<String, dynamic>;
+      for (final key in _accountDataKeys) {
+        await prefs.remove(key);
+        final v = snapshot[key];
+        if (v is bool) {
+          await prefs.setBool(key, v);
+        } else if (v is String) {
+          await prefs.setString(key, v);
+        } else if (v is int) {
+          await prefs.setInt(key, v);
+        }
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// ينده عند كل تسجيل دخول بجوجل (أول مرة أو بعد تبديل حساب). لو الحساب
+  /// نفسه المسجّل دخول من قبل على هذا الجهاز ما تغيّر، ما بيعمل شي. لو
+  /// تغيّر: يحفظ نسخة من بيانات الحساب القديم (حتى ترجع سليمة لو رجع)،
+  /// وبعدين يجرّب يرجّع نسخة محفوظة للحساب الجديد إن وُجدت — وإذا ما
+  /// وُجدت (حساب جديد كليًا على هذا الجهاز) يمسح المفاتيح الحالية حتى
+  /// يبدأ تسلسل "أول مرة" (اسم/PIN/تحقق اتصال) من الصفر لهذا الحساب فقط،
+  /// بدون أي تأثير على deviceId (الاشتراك يبقى مرتبط بالجهاز).
+  Future<void> switchToAccount(String uid) async {
+    final prefs = await _prefs;
+    final previousUid = prefs.getString(StorageKeys.activeAccountUid);
+    if (previousUid == uid) return;
+    if (previousUid != null) await _snapshotAccountData(previousUid);
+    final restored = await _restoreAccountData(uid);
+    if (!restored) {
+      for (final key in _accountDataKeys) {
+        await prefs.remove(key);
+      }
+    }
+    await prefs.setString(StorageKeys.activeAccountUid, uid);
   }
 }
