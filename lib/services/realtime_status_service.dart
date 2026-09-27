@@ -68,6 +68,12 @@ class RealtimeStatusService {
     }
     await _local.setBool(StorageKeys.blocked, status.blocked);
     await _local.setBool(StorageKeys.verified, status.verified);
+    // نفس آلية verified/blocked: نحدّث حالة الرقم الفريد فورًا (granted/
+    // revoked/denied/pending) حتى تبويب "الرقم الفريد" وشاشة الهوية عند
+    // صاحب المتجر ينعكس عليهم القفل أو الاستعادة بدون إعادة فتح التطبيق.
+    if (status.uniqueCodeRequest != null) {
+      await _local.setString(StorageKeys.uniqueCodeRequest, status.uniqueCodeRequest!);
+    }
 
     // رد من الكاش أو أول رد بعد فتح التطبيق: نحدّث القيم بصمت فقط، بدون أي
     // تنقّل فوري — تفاديًا لطرد المستخدم من شاشته الحالية بسبب كاش قديم أو
