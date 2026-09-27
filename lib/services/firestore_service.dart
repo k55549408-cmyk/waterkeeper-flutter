@@ -70,6 +70,25 @@ class FirestoreService {
       _db.collection('devices').doc(deviceId).set(
           {'unique_code_request': 'denied', ..._adminAuth}, SetOptions(merge: true));
 
+  /// سحب الرقم الفريد من متجر كان ممنوح له من قبل — بدون تغيير الرقم نفسه
+  /// (يبقى محفوظ محليًا عند صاحب المتجر)، بس بيقفل هوية المتجر الرقمية
+  /// وبيخفي المتجر من تطبيق الزبون لغاية إعادة الصلاحية.
+  Future<void> adminRevokeUniqueCode(String deviceId) =>
+      _db.collection('devices').doc(deviceId).set(
+          {'unique_code_request': 'revoked', ..._adminAuth}, SetOptions(merge: true));
+
+  /// إعادة صلاحية رقم كان مسحوب — نفس تأثير المنح (نرجّع الحالة لـ
+  /// granted) بس بمسمّى مستقل بواجهة المطوّر لأنه سياق مختلف (استعادة،
+  /// مش منح أول مرة). الرقم نفسه ما بيتغيّر لأنه أصلاً لا يُخزَّن هون.
+  Future<void> adminRestoreUniqueCode(String deviceId) =>
+      adminGrantUniqueCode(deviceId);
+
+  /// العميل (صاحب المتجر) بيكتب رقمه المميز بمستنده فور توليده محليًا —
+  /// حتى تقدر واجهة المطوّر تعرضه بدون ما تحتاج تتواصل مع الـ Worker/D1.
+  Future<void> reportUniqueCode(String deviceId, String code) =>
+      _db.collection('devices').doc(deviceId).set(
+          {'unique_code': code}, SetOptions(merge: true));
+
   /// كل الأجهزة يلي طلبت رقمها المميز ولسا بانتظار قرار (pending) — تُعرض
   /// كبطاقات بواجهة المطوّر المخصصة لهاد الطلبات.
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
@@ -77,6 +96,18 @@ class FirestoreService {
     final snap = await _db
         .collection('devices')
         .where('unique_code_request', isEqualTo: 'pending')
+        .get(const GetOptions(source: Source.server));
+    return snap.docs;
+  }
+
+  /// كل المتاجر يلي عندها رقم فريد فعّال أو مسحوب (granted/revoked) — تُعرض
+  /// بتبويب "الرقم الفريد" الجديد بلوحة المطوّر، مع زر السحب أو الاستعادة
+  /// حسب حالة كل واحد.
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      fetchUniqueCodeStores() async {
+    final snap = await _db
+        .collection('devices')
+        .where('unique_code_request', whereIn: ['granted', 'revoked'])
         .get(const GetOptions(source: Source.server));
     return snap.docs;
   }
