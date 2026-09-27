@@ -387,8 +387,30 @@ class _SettingsTabState extends State<_SettingsTab> {
       _switching = true;
       _error = null;
     });
+    final oldUid = AuthService.instance.uid;
     try {
-      await AuthService.instance.switchAccount();
+      final user = await AuthService.instance.switchAccount();
+      if (user == null) {
+        // المستخدم ضغط رجوع من نافذة اختيار الحساب — ما تغيّر شي، جلسته
+        // القديمة ضلت شغالة زي ما هي (switchAccount ما بيلمسها إلا بعد
+        // نجاح فعلي). نرجّع الزر لحالته الطبيعية بدون أي رسالة خطأ.
+        if (mounted) setState(() => _switching = false);
+        return;
+      }
+      if (user.uid == oldUid) {
+        // اختار نفس الحساب يلي كان مسجّل فيه أصلًا (مثلًا لأنه ما في إلا
+        // حساب واحد على الجهاز) — إعادة تشغيل التطبيق هون ما بتغيّر شي،
+        // فنكتفي برسالة توضيحية بدل إعادة تشغيل بلا داعي.
+        if (mounted) {
+          setState(() {
+            _switching = false;
+            _error = 'هذا نفس الحساب المسجّل حاليًا. لإضافة حساب آخر، تأكد '
+                'أنه مضاف على الجهاز نفسه (الإعدادات > الحسابات) واختره من '
+                'قائمة جوجل بدل الحساب الحالي.';
+          });
+        }
+        return;
+      }
       // إعادة تشغيل التطبيق من الصفر (متل ما بيصير عند حذف الجهاز من
       // لوحة الأدمن) — حتى تطبّق بوابة تسجيل الدخول كل الفحوصات (ترحيل
       // الحساب القديم، فحص الحظر، مزامنة الاشتراك) على الحساب الجديد من
