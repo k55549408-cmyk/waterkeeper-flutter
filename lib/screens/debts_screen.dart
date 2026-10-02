@@ -262,7 +262,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                           Text(fmtPrice(_newDebtItems[i].price),
                               style: const TextStyle(color: AppColors.goldBright)),
                           IconButton(
-                            icon: const Icon(Icons.close, color: AppColors.danger, size: 16),
+                            icon: const Icon(Icons.close_rounded, color: AppColors.danger, size: 16),
                             onPressed: () => _removeDebtItem(i),
                           ),
                         ],
@@ -292,7 +292,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
             style: const TextStyle(color: AppColors.ivory),
             onChanged: (v) => setState(() => _debtsQuery = v),
             decoration: _decoration('ابحث باسم الزبون...')
-                .copyWith(prefixIcon: const Icon(Icons.search, color: AppColors.sage)),
+                .copyWith(prefixIcon: const Icon(Icons.search_rounded, color: AppColors.sage)),
           ),
           const SizedBox(height: 10),
           Text(
@@ -334,7 +334,16 @@ class _DebtsScreenState extends State<DebtsScreen> {
   }
 
   Widget _debtCard(Debt debt) {
-    return Container(
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(debt.id),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutBack,
+      tween: Tween(begin: 0, end: 1),
+      builder: (context, value, child) => Opacity(
+        opacity: value.clamp(0.0, 1.0),
+        child: Transform.translate(offset: Offset(0, (1 - value) * 12), child: child),
+      ),
+      child: Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -386,20 +395,29 @@ class _DebtsScreenState extends State<DebtsScreen> {
           ),
         ],
       ),
+      ),
     );
   }
 
   Widget _smallBtn(String label, Color color, VoidCallback onTap) {
-    return OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        side: BorderSide(color: color.withOpacity(.4)),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    return Material(
+      color: color.withOpacity(.12),
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        splashColor: color.withOpacity(.28),
+        highlightColor: color.withOpacity(.12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: color.withOpacity(.45)),
+          ),
+          child: Text(label,
+              style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
+        ),
       ),
-      child: Text(label, style: const TextStyle(fontSize: 12)),
     );
   }
 
@@ -518,7 +536,7 @@ class _DebtEditDialogState extends State<_DebtEditDialog> {
                         IconButton(
                           iconSize: 16,
                           color: AppColors.danger,
-                          icon: const Icon(Icons.close),
+                          icon: const Icon(Icons.close_rounded),
                           tooltip: 'أعاد الزبون هذا الغرض / إزالته من الدين',
                           onPressed: () {
                             widget.onRemoveItem(i);
