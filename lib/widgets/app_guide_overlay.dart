@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../main.dart';
+import '../app_version.dart';
 import '../services/pin_service.dart';
 import '../services/auth_service.dart';
+import '../services/realtime_status_service.dart';
 import '../services/subscription_service.dart';
 import '../services/store_directory_service.dart';
 import '../services/local_store_service.dart';
 import '../screens/digital_identity_screen.dart';
 import '../theme.dart';
-import '../app_version.dart';
 
 /// نافذة الدليل: تبويبان (دليل استخدام شامل / البصمة)، تُفتح من زر "؟"
 /// بالشاشة الرئيسية.
@@ -59,7 +60,7 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: AppColors.sage),
+                    icon: const Icon(Icons.close_rounded, color: AppColors.sage),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -111,7 +112,7 @@ class _GuideTab extends StatelessWidget {
     ]),
     _GuideSection(
       'شارة التوثيق',
-      Icons.verified,
+      Icons.verified_rounded,
       [
         'الشكل: شارة ذهبية دائرية بعلامة صح ✓ بداخلها (شاهدها بالمعاينة فوق)، تظهر مباشرة بجانب اسم متجرك.',
         'أماكن ظهورها: بجانب اسم المتجر بالشاشة الرئيسية، وبجانب اسم متجرك عند أي زبون يبحث عنك بتطبيق الزبون.',
@@ -142,7 +143,7 @@ class _GuideTab extends StatelessWidget {
                 SizedBox(width: 6),
                 Padding(
                   padding: EdgeInsets.only(top: 0, bottom: 2),
-                  child: Icon(Icons.verified, color: AppColors.goldBright, size: 17),
+                  child: Icon(Icons.verified_rounded, color: AppColors.goldBright, size: 17),
                 ),
               ],
             ),
@@ -204,7 +205,7 @@ class _GuideTab extends StatelessWidget {
       'إذا انسحب التوثيق بعد ما كان فعّالًا (مثلًا لمخالفة أو طلب من الإدارة)، تظهر شاشة "تم إيقاف الرقم الفريد والهوية الرقمية" تطلب منك التواصل مع المطوّر مباشرة.',
       'زر "بناء هوية متجري" يظهر فقط بعد اكتمال الشرطين معًا: رقم ممنوح + توثيق فعّال — وهو نفس المدخل لقسم "هوية المتجر الرقمية" أعلاه.',
     ]),
-    _GuideSection('الدخول بالبصمة', Icons.fingerprint, [
+    _GuideSection('الدخول بالبصمة', Icons.fingerprint_rounded, [
       'يفتح من زر "؟" بالشاشة الرئيسية، ثم تبويب "البصمة" أعلى نافذة الدليل.',
       'شرط الظهور: جهازك لازم يدعم البصمة (أو أي قفل بيومتري) ويكون مفعّلًا من إعدادات النظام، ووجود قفل شاشة مضبوط أصلًا (نمط/رمز/بصمة). إذا الجهاز ما يستوفي هذا الشرط، يظهر تنبيه بذلك بدل زر التفعيل.',
       'زر "تفعيل البصمة": يطلب منك مصادقة بصمة فورية للتأكد؛ لو نجحت، يصير فتح التطبيق ممكنًا ببصمتك بدل كلمة المرور فقط.',
@@ -294,6 +295,7 @@ class _GuideTab extends StatelessWidget {
     );
   }
 }
+
 
 // ---------------- تبويب إعدادات التطبيق ----------------
 class _SettingsTab extends StatefulWidget {
@@ -415,6 +417,13 @@ class _SettingsTabState extends State<_SettingsTab> {
       // لوحة الأدمن) — حتى تطبّق بوابة تسجيل الدخول كل الفحوصات (ترحيل
       // الحساب القديم، فحص الحظر، مزامنة الاشتراك) على الحساب الجديد من
       // الصفر، بدل ما نكرر نفس المنطق هون.
+      //
+      // مهم: RealtimeStatusService.instance ثابت (static) وما بينعاد إنشاؤه
+      // بـ runApp — لو ضل الاستماع القديم شغال (من الحساب القديم)، شرط
+      // "تشغيل مرة واحدة فقط" بداخل start() كان يمنع ربطه بحساب الدخول
+      // الجديد، فيضل التحديث الفوري (حظر/تفعيل/توثيق) شغال على مستند
+      // الحساب القديم للأبد. لازم نوقفه هون صريحًا قبل إعادة التشغيل.
+      RealtimeStatusService.instance.stop();
       if (mounted) Navigator.of(context).pop();
       runApp(const WaterkeeperApp());
     } catch (_) {
@@ -452,7 +461,7 @@ class _SettingsTabState extends State<_SettingsTab> {
                     backgroundImage:
                         auth.photoUrl != null ? NetworkImage(auth.photoUrl!) : null,
                     child: auth.photoUrl == null
-                        ? const Icon(Icons.person, color: AppColors.goldBright)
+                        ? const Icon(Icons.person_rounded, color: AppColors.goldBright)
                         : null,
                   ),
                   const SizedBox(width: 12),
@@ -512,7 +521,7 @@ class _SettingsTabState extends State<_SettingsTab> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: Row(
                 children: [
-                  const Icon(Icons.fingerprint, size: 26, color: AppColors.goldBright),
+                  const Icon(Icons.fingerprint_rounded, size: 26, color: AppColors.goldBright),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -546,6 +555,7 @@ class _SettingsTabState extends State<_SettingsTab> {
     );
   }
 }
+
 
 // ---------------- تبويب الرقم الفريد ----------------
 class _UniqueCodeTab extends StatefulWidget {
@@ -737,7 +747,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.hourglass_bottom, size: 48, color: AppColors.danger),
+            const Icon(Icons.hourglass_bottom_rounded, size: 48, color: AppColors.danger),
             const SizedBox(height: 14),
             const Text('اشتراكك منتهي',
                 textAlign: TextAlign.center,
@@ -803,7 +813,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                   children: [
                     Transform.translate(
                       offset: const Offset(0, -2),
-                      child: const Icon(Icons.verified, color: AppColors.goldBright, size: 17),
+                      child: const Icon(Icons.verified_rounded, color: AppColors.goldBright, size: 17),
                     ),
                     const SizedBox(width: 7),
                     Flexible(
