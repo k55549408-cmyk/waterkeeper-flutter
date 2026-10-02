@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme.dart';
@@ -17,6 +18,7 @@ import '../widgets/backup_dialog.dart';
 import '../widgets/daily_summary_dialog.dart';
 import '../services/local_store_service.dart';
 import '../services/store_directory_service.dart';
+
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -296,16 +298,36 @@ class _CountdownBadge extends StatelessWidget {
       ),
       child: daysLeft <= 3
           ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: AppColors.panel,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.danger.withOpacity(.5)),
+                border: Border.all(color: AppColors.danger.withOpacity(.55), width: 1.1),
                 boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(.2), blurRadius: 10, offset: const Offset(0, 3)),
+                  BoxShadow(color: AppColors.danger.withOpacity(.25), blurRadius: 14, offset: const Offset(0, 4)),
+                  BoxShadow(color: Colors.black.withOpacity(.35), blurRadius: 20, offset: const Offset(0, 8)),
                 ],
               ),
-              child: _countdownContent(),
+              padding: const EdgeInsets.all(1.1),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(998),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withOpacity(.14),
+                          AppColors.danger.withOpacity(.10),
+                          Colors.black.withOpacity(.28),
+                        ],
+                      ),
+                    ),
+                    child: _countdownContent(),
+                  ),
+                ),
+              ),
             )
           : GoldGradientBorder(
               radius: 999,
@@ -323,7 +345,7 @@ class _CountdownBadge extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.access_time,
+        Icon(Icons.access_time_rounded,
             size: 13, color: daysLeft <= 3 ? AppColors.danger : AppColors.sage),
         const SizedBox(width: 4),
         Text(text,
@@ -357,7 +379,7 @@ class _UserBadge extends StatelessWidget {
               message: 'الاشتراك مفعّل',
               child: Transform.translate(
                 offset: const Offset(0, -2),
-                child: const Icon(Icons.verified, size: 14, color: AppColors.goldBright),
+                child: const Icon(Icons.verified_rounded, size: 14, color: AppColors.goldBright),
               ),
             ),
             const SizedBox(width: 4),
