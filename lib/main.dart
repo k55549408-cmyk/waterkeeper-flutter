@@ -358,6 +358,20 @@ class _StartupGateState extends State<_StartupGate> {
   }
 
   Future<void> _onInternetVerified() async {
+    // قبل القرار: لازم نتأكد إنه حالة الجهاز (تاريخ الانتهاء الحقيقي من
+    // فايرستور) اتزامنت فعليًا محليًا أولاً. لو وصلنا هون من مسار "ما في
+    // تاريخ انتهاء محفوظ محليًا" (جهاز جديد كليًا، أو تخزين محلي انمسح
+    // بإعادة تثبيت أو تبديل حساب)، ما منقدر نفترض "منتهي" بمجرد غياب
+    // القيمة المحلية — لازم نسأل فايرستور فعليًا أولاً، وإلا صاحب حساب
+    // عنده اشتراك فعّال وصحيح بالسيرفر رح يُعامَل كجهاز جديد بالغلط
+    // ويُطلب منه كود تفعيل رغم إنه ما انتهى اشتراكه إطلاقًا.
+    _startPrefetch();
+    final wasDeleted = await _deviceStatusPrefetch ?? false;
+    if (wasDeleted) {
+      RealtimeStatusService.instance.stop();
+      runApp(const WaterkeeperApp());
+      return;
+    }
     final blocked = await SubscriptionService.instance.isBlocked();
     final expired = await SubscriptionService.instance.isExpired();
     if (blocked) {
