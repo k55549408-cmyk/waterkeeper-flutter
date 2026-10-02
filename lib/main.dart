@@ -251,11 +251,28 @@ class _StartupGateState extends State<_StartupGate> {
     // الحساب — قبل أي شيء تاني. هدفه إغلاق ثغرة إعادة التثبيت: حتى لو
     // الجهاز جديد كليًا، إذا حسابه بجوجل محظور بأي جهاز سابق رح يوصل
     // لشاشة الحظر مباشرة، بلا قفل PIN ولا اسم.
+    //
+    // مهم: switchToAccount() لازم يخلص قبل ما نبلّش _startPrefetch()، مش
+    // بالتوازي معه. _startPrefetch() بيشغّل syncDeviceStatusFromFirebase()
+    // يلي بيقرا (وبحالة الجهاز الجديد كليًا) يكتب على Firestore بناءً على
+    // الاسم المحلي الحالي — لو ضل شغال بالتوازي مع مسح switchToAccount
+    // للحساب القديم، ممكن ياخد اسم الحساب القديم قبل ما ينمسح ويسجّله على
+    // حساب جوجل الجديد بالغلط، أو يتسابق معه بأي ترتيب غير متوقع.
     try {
       await SubscriptionService.instance
           .migrateLegacyDeviceToAccountIfNeeded();
       final uid = AuthService.instance.uid;
       if (uid != null) {
+        // لو اختلف الحساب عن آخر حساب كان مسجّل دخول على هذا الجهاز: نحفظ
+        // نسخة من بيانات الحساب القديم، ونرجّع نسخة الحساب الجديد إن كانت
+        // محفوظة من قبل (بدون شاشات أول مرة)، وإلا نمسح المفاتيح المحلية
+        // فقط لهذا الحساب (بدون التأثير على deviceId) حتى يبدأ تسلسل
+        // "أول مرة" (اسم/PIN/تحقق اتصال) من جديد له تحديدًا.
+        await LocalStoreService.instance.switchToAccount(uid);
+        // هلق بس، بعد ما خلص المسح/الاستعادة: نبلّش تجديد الكود وحالة
+        // الجهاز (نفس شاشة "جاري التحقق من حسابك...") حتى يشتغلوا بالتوازي
+        // مع فحص الحظر تحت، مش بعده بالتتابع.
+        _startPrefetch();
         final accountBlocked = await FirestoreService.instance
             .isAccountBlocked(uid)
             .timeout(const Duration(seconds: 8));
@@ -269,7 +286,6 @@ class _StartupGateState extends State<_StartupGate> {
       // بلا إنترنت الآن: منعتمد على آخر حالة محلية معروفة (نفس فلسفة باقي
       // فحوصات التطبيق) بدل ما نمنع صاحب حساب سليم من فتح تطبيقه.
     }
-    _startPrefetch();
     setState(() => _stage = _Stage.locked);
   }
 
@@ -321,6 +337,9 @@ class _StartupGateState extends State<_StartupGate> {
     if (wasDeleted) {
       // تأكيد صريح من لوحة الأدمن: التخزين المحلي صُفِّر بالكامل (فيما عدا
       // هوية الجهاز) — نعيد تشغيل التطبيق من الصفر تمامًا كـ location.reload().
+      // لازم نوقف أي استماع realtime قديم (لو كان شغال من حساب سابق) قبل
+      // إعادة التشغيل، حتى ما يضل عالق على مستند الحساب القديم بعد التحديث.
+      RealtimeStatusService.instance.stop();
       runApp(const WaterkeeperApp());
       return;
     }
