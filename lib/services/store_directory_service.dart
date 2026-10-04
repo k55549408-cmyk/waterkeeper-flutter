@@ -25,12 +25,19 @@ class StoreDirectoryService {
   /// كود مميز قصير (6 أرقام) يُنشأ مرة وحدة لكل متجر ويبقى ثابتًا بعدها.
   Future<String> getOrCreateStoreCode() async {
     final existing = await LocalStoreService.instance.getString(_storeCodeKey);
-    if (existing != null && existing.isNotEmpty) return existing;
-    final code = (100000 + DateTime.now().millisecondsSinceEpoch % 900000).toString();
-    await LocalStoreService.instance.setString(_storeCodeKey, code);
-    // نبعت الرقم لمستند الحساب بفايرستور فور توليده — حتى تقدر لوحة
-    // المطوّر تعرضه بتبويب "الرقم الفريد" بدون ما تحتاج تسأل الـWorker/D1.
-    // best-effort: فشل الاتصال هون ما بيأثر على استخدام صاحب المحل.
+    final String code;
+    if (existing != null && existing.isNotEmpty) {
+      code = existing;
+    } else {
+      code = (100000 + DateTime.now().millisecondsSinceEpoch % 900000).toString();
+      await LocalStoreService.instance.setString(_storeCodeKey, code);
+    }
+    // نبعت الرقم لمستند الحساب بفايرستور بكل مرة (مش فقط لحظة توليده) —
+    // لو فشلت أول محاولة (بلا إنترنت تلك اللحظة)، كان الكود يبقى محفوظ
+    // محليًا للأبد بدون ما يوصل فايرستور إطلاقًا، فتبويب "المتاجر ذوات
+    // الرقم الفريد" بلوحة المطوّر يضل عرض "—" للأبد حتى لو صاحب المحل
+    // فاتح تطبيقه عادي كل يوم. الكتابة idempotent (merge) فما بيأثر
+    // تكرارها.
     try {
       final deviceId = await SubscriptionService.instance.getAccountKey();
       await FirestoreService.instance.reportUniqueCode(deviceId, code);
