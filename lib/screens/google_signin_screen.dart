@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
-import '../theme.dart';
+import '../services/local_store_service.dart';
 import '../widgets/crest_icon.dart';
-import '../widgets/boot_loading_view.dart';
 
 /// بوابة تسجيل دخول إجبارية بحساب جوجل — أول شيء يشوفه صاحب المتجر قبل
 /// أي شاشة أخرى (قبل حتى قفل PIN). إذا كان مسجّل دخوله مسبقًا (نفس الجلسة
-/// محفوظة من فايربيس) بتعبر هاي الشاشة تلقائيًا بدون ما يشوفها المستخدم.
+/// محفوظة من فايربيس) بتعبر هاي الشاشة تلقائيًا بدون ما يشوفها المستخدم —
+/// بس هاد التجاوز شغال فقط بعد ما ظهرت هاي الشاشة وصار فيها ضغط فعلي على
+/// الزر مرة واحدة من قبل على هذا الجهاز (StorageKeys.signinScreenShown).
+/// هيك لو جوجل بلاي سيرفس سجّلت دخول صامت تلقائيًا بالخلفية (بيصير على
+/// أجهزة فيها حساب جوجل واحد بس عبر Credential Manager/One Tap) قبل ما
+/// صاحب المحل يشوف الشاشة إطلاقًا، أول فتح للتطبيق برضو بيفرض ظهورها.
 ///
 /// هاي الشاشة تتعامل فقط مع تسجيل الدخول بجوجل نفسه. أما ترحيل الحالة
 /// الإدارية القديمة (لو موجودة) وفحص حظر الحساب فمنفّذين بشكل مركزي بعد
@@ -32,9 +36,12 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
   }
 
   Future<void> _bootCheck() async {
-    if (AuthService.instance.isSignedIn) {
-      // مسجّل دخوله من قبل (الجلسة محفوظة) — نكمل مباشرة بدون ما يشوف
-      // المستخدم هاي الشاشة إطلاقًا.
+    final shownBefore =
+        await LocalStoreService.instance.getBool(StorageKeys.signinScreenShown);
+    if (shownBefore && AuthService.instance.isSignedIn) {
+      // ظهرت هاي الشاشة من قبل على هذا الجهاز وصار تسجيل دخول فعلي منها،
+      // ومسجّل دخوله حاليًا (الجلسة محفوظة) — نكمل مباشرة بدون ما يشوف
+      // المستخدم هاي الشاشة تاني.
       await widget.onSignedIn();
       return;
     }
@@ -53,6 +60,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
         setState(() => _signingIn = false);
         return;
       }
+      await LocalStoreService.instance.setBool(StorageKeys.signinScreenShown, true);
       await widget.onSignedIn();
     } catch (e) {
       setState(() {
@@ -62,68 +70,120 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
     }
   }
 
+  static const _ink = Color(0xFF14142B);
+  static const _muted = Color(0xFF6B6F85);
+  static const _green = Color(0xFF2E9E5B);
+  static const _greenDeep = Color(0xFF1C6E3C);
+
+  Widget _blob(double size) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_green.withOpacity(.95), _greenDeep.withOpacity(.85)],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_checking) {
-      return const BootLoadingView(message: 'جاري التحقق من حسابك...');
+      return const Scaffold(
+        backgroundColor: Color(0xFFF4F5FB),
+        body: Center(child: CircularProgressIndicator(color: _green)),
+      );
     }
-    return LuxuryBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const CrestIcon.gold(size: 72),
-                const SizedBox(height: 24),
-                AppFonts.gradientTitle('تسجيل دخول صاحب المتجر', fontSize: 24),
-                const SizedBox(height: 10),
-                const LuxuryDivider(width: 120),
-                const SizedBox(height: 14),
-                Text(
-                  'سجّل دخولك بحساب جوجل حتى تقدر تتابع متجرك من أي جهاز، وحتى تبقى بياناتك محفوظة بأمان مرتبطة بحسابك.',
-                  textAlign: TextAlign.center,
-                  style: AppFonts.tajawal(color: AppColors.sage, fontSize: 13, height: 1.6),
-                ),
-                const SizedBox(height: 36),
-                if (_error != null) ...[
-                  Text(_error!,
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F5FB),
+      body: Stack(
+        children: [
+          Positioned(top: -70, right: -70, child: _blob(220)),
+          Positioned(bottom: -60, left: -60, child: _blob(170)),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const CrestIcon(
+                      size: 64, ringColor: '#2E9E5B', dropStroke: '#4FBE7E', dropFill: 'rgba(46,158,91,0.12)'),
+                  const SizedBox(height: 22),
+                  const Text('تسجيل دخول صاحب المتجر',
                       textAlign: TextAlign.center,
-                      style: AppFonts.tajawal(color: AppColors.danger, fontSize: 12.5)),
-                  const SizedBox(height: 14),
-                ],
-                SizedBox(
-                  width: double.infinity,
-                  child: AppButton(
-                    height: 54,
-                    onPressed: _signingIn ? null : _signIn,
-                    child: _signingIn
-                        ? const SizedBox(
-                            height: 18,
-                            width: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF241705)))
-                        : const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              _GoogleGlyph(),
-                              SizedBox(width: 10),
-                              Text('تسجيل الدخول بحساب جوجل'),
-                            ],
-                          ),
+                      style: TextStyle(color: _ink, fontWeight: FontWeight.w800, fontSize: 24)),
+                  const SizedBox(height: 10),
+                  Text(
+                    'سجّل دخولك بحساب جوجل حتى تقدر تتابع متجرك من أي جهاز، وحتى تبقى بياناتك محفوظة بأمان مرتبطة بحسابك.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: _muted, fontSize: 13, height: 1.6),
                   ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'التسجيل إجباري ولا يمكن استخدام التطبيق بدونه.',
-                  textAlign: TextAlign.center,
-                  style: AppFonts.tajawal(color: AppColors.sage.withOpacity(.7), fontSize: 11),
-                ),
-              ],
+                  const SizedBox(height: 36),
+                  if (_error != null) ...[
+                    Text(_error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Color(0xFFD64545), fontSize: 12.5)),
+                    const SizedBox(height: 14),
+                  ],
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                      child: Ink(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          gradient: LinearGradient(
+                            colors: [_green, _greenDeep],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          boxShadow: [
+                            BoxShadow(color: _green.withOpacity(.4), blurRadius: 18, offset: const Offset(0, 8)),
+                          ],
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: _signingIn ? null : _signIn,
+                          splashColor: Colors.white.withOpacity(.18),
+                          highlightColor: Colors.white.withOpacity(.08),
+                          child: Center(
+                            child: _signingIn
+                                ? const SizedBox(
+                                    height: 18,
+                                    width: 18,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                : const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      _GoogleGlyph(),
+                                      SizedBox(width: 10),
+                                      Text('تسجيل الدخول بحساب جوجل',
+                                          style: TextStyle(
+                                              color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'التسجيل إجباري ولا يمكن استخدام التطبيق بدونه.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: _muted.withOpacity(.7), fontSize: 11),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
