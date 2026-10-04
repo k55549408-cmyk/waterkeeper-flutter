@@ -187,9 +187,17 @@ class WaterkeeperApp extends StatelessWidget {
           textStyle: GoogleFonts.tajawal(color: AppColors.ivory, fontSize: 12),
         ),
       ),
-      home: const Directionality(
+      // ⚠️ key: UniqueKey() هون أهم سطر بكل هالملف: بدونه، Flutter ما
+      // بيعتبر استدعاء runApp(const WaterkeeperApp()) (تبديل الحساب / حذف
+      // الجهاز) "إعادة تشغيل" فعلية — لأنه الشجرة نفس النوع بدون أي key
+      // مميّز، فبيعيد استخدام نفس _StartupGateState القديم بدل ما يصنع
+      // واحدة جديدة، و initState() (يلي فيه كل منطق switchToAccount) ما
+      // بينفّذ تاني إطلاقًا. بتوليد key مختلف بكل مرة، منفرض على Flutter
+      // يتعامل مع _StartupGate كعنصر جديد كليًا: يرمي القديم، يصنع جديد،
+      // initState() بينفّذ من الصفر — وهلق فعليًا منطق تبديل الحساب بيشتغل.
+      home: Directionality(
         textDirection: TextDirection.rtl,
-        child: _StartupGate(),
+        child: _StartupGate(key: UniqueKey()),
       ),
     );
   }
@@ -211,7 +219,7 @@ enum _Stage {
 }
 
 class _StartupGate extends StatefulWidget {
-  const _StartupGate();
+  const _StartupGate({super.key});
 
   @override
   State<_StartupGate> createState() => _StartupGateState();
