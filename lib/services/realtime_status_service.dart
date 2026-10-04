@@ -129,7 +129,10 @@ class RealtimeStatusService {
 
   void _restartApp() {
     stop();
-    runApp(const WaterkeeperApp());
+    // runApp() هون كان وهمي بالكامل: Flutter ما كان فعليًا يعيد بناء بوابة
+    // الإقلاع من الصفر (نفس نوع الشجرة بالضبط) — restartWaterkeeperApp()
+    // (بملف main.dart) بيصفّر نفس حالة البوابة الحيّة مباشرة، مضمون 100%.
+    restartWaterkeeperApp();
   }
 
   void stop() {
