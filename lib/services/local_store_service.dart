@@ -28,6 +28,13 @@ class StorageKeys {
   static const identityVisible = 'waterkeeper_identity_visible_v1';
   static const migratedToAccountKey = 'waterkeeper_migrated_to_account_v1';
   static const activeAccountUid = 'waterkeeper_active_account_uid_v1';
+  // مفتاح على مستوى الجهاز (ليس لكل حساب — مقصود، ما لازم يكون ضمن
+  // _accountDataKeys): true فقط بعد ما صاحب المحل ضغط فعليًا زر "تسجيل
+  // الدخول بحساب جوجل" مرة واحدة على هذا الجهاز وخلص. يُستخدم لإجبار
+  // ظهور شاشة التسجيل الإجباري أول مرة دايمًا، حتى لو جوجل بلاي سيرفس
+  // سجّلت دخول صامت تلقائيًا بالخلفية بدون أي ضغطة من المستخدم (بيصير
+  // على أجهزة فيها حساب جوجل واحد بس مع Credential Manager/One Tap).
+  static const signinScreenShown = 'waterkeeper_signin_screen_shown_v1';
 }
 
 class LocalStoreService {
@@ -246,7 +253,19 @@ class LocalStoreService {
     final prefs = await _prefs;
     final previousUid = prefs.getString(StorageKeys.activeAccountUid);
     if (previousUid == uid) return;
-    if (previousUid != null) await _snapshotAccountData(previousUid);
+    if (previousUid == null) {
+      // أول تشغيل لهذا المنطق على هذا الجهاز إطلاقًا — ما عندنا أي "حساب
+      // سابق" مسجّل نرجع نحفظ نسخة منه. لو ضل هذا السطر يمسح المفاتيح
+      // الحالية بافتراض إنه "حساب جديد كليًا"، وكان صاحب المتجر عنده
+      // بيانات حقيقية (منتجات/مبيعات/ديون) محفوظة من قبل إضافة هذه
+      // الميزة بالذات لنفس الحساب المسجّل دخوله حاليًا، كنا رح نمسحها
+      // بالغلط أول مرة يفتح التطبيق بعد هذا التحديث. الأضمن: نعتبر أي
+      // بيانات حالية موجودة فعلًا تخص هذا الحساب (uid) تحديدًا من الآن،
+      // بدون مسح أي شيء.
+      await prefs.setString(StorageKeys.activeAccountUid, uid);
+      return;
+    }
+    await _snapshotAccountData(previousUid);
     final restored = await _restoreAccountData(uid);
     if (!restored) {
       for (final key in _accountDataKeys) {
