@@ -29,6 +29,25 @@ Future<void> main() async {
   runApp(const WaterkeeperApp());
 }
 
+/// ⚠️ هاد هو الحل الصحيح لـ"إعادة تشغيل" التطبيق (تبديل حساب جوجل / حذف
+/// الجهاز من لوحة الأدمن) — سابقًا كان الكود يستدعي runApp(const
+/// WaterkeeperApp()) ويفترض إنه هاد بيعادل إعادة فتح التطبيق من الصفر.
+/// هاد غلط: Flutter ما بيهدم ويبني الشجرة من جديد لأنه نفس النوع تمامًا —
+/// بيعيد استخدام نفس حالة _StartupGateState القديمة (حتى لو عطيناها key
+/// مختلف بالأعلى بمستوى الـ widget، لأنه الـ Navigator الداخلي بـ
+/// MaterialApp بيكون بالأغلب خزّن الصفحة الأولى من قبل)، فـ initState()
+/// (يلي فيه كل منطق switchToAccount) ما كان فعليًا ينفّذ تاني إطلاقًا —
+/// هاد سبب استمرار مشكلة عدم فصل بيانات الحساب رغم كل التصليحات السابقة.
+/// الحل المضمون 100%: الوصول المباشر لنفس حالة البوابة عبر GlobalKey،
+/// وتصفيرها بأنفسنا بـ setState — بدون أي اعتماد على تفاصيل داخلية
+/// بفلاتر حول إعادة بناء الشجرة.
+final GlobalKey<_StartupGateState> _startupGateKey =
+    GlobalKey<_StartupGateState>();
+
+void restartWaterkeeperApp() {
+  _startupGateKey.currentState?._restart();
+}
+
 class WaterkeeperApp extends StatelessWidget {
   const WaterkeeperApp({super.key});
 
@@ -187,17 +206,9 @@ class WaterkeeperApp extends StatelessWidget {
           textStyle: GoogleFonts.tajawal(color: AppColors.ivory, fontSize: 12),
         ),
       ),
-      // ⚠️ key: UniqueKey() هون أهم سطر بكل هالملف: بدونه، Flutter ما
-      // بيعتبر استدعاء runApp(const WaterkeeperApp()) (تبديل الحساب / حذف
-      // الجهاز) "إعادة تشغيل" فعلية — لأنه الشجرة نفس النوع بدون أي key
-      // مميّز، فبيعيد استخدام نفس _StartupGateState القديم بدل ما يصنع
-      // واحدة جديدة، و initState() (يلي فيه كل منطق switchToAccount) ما
-      // بينفّذ تاني إطلاقًا. بتوليد key مختلف بكل مرة، منفرض على Flutter
-      // يتعامل مع _StartupGate كعنصر جديد كليًا: يرمي القديم، يصنع جديد،
-      // initState() بينفّذ من الصفر — وهلق فعليًا منطق تبديل الحساب بيشتغل.
       home: Directionality(
         textDirection: TextDirection.rtl,
-        child: _StartupGate(key: UniqueKey()),
+        child: _StartupGate(key: _startupGateKey),
       ),
     );
   }
@@ -344,11 +355,12 @@ class _StartupGateState extends State<_StartupGate> {
     final wasDeleted = await _deviceStatusPrefetch ?? false;
     if (wasDeleted) {
       // تأكيد صريح من لوحة الأدمن: التخزين المحلي صُفِّر بالكامل (فيما عدا
-      // هوية الجهاز) — نعيد تشغيل التطبيق من الصفر تمامًا كـ location.reload().
-      // لازم نوقف أي استماع realtime قديم (لو كان شغال من حساب سابق) قبل
-      // إعادة التشغيل، حتى ما يضل عالق على مستند الحساب القديم بعد التحديث.
+      // هوية الجهاز) — نعيد تصفير تسلسل الإقلاع بالكامل تمامًا كـ
+      // location.reload(). لازم نوقف أي استماع realtime قديم (لو كان
+      // شغال من حساب سابق) قبل إعادة التشغيل، حتى ما يضل عالق على مستند
+      // الحساب القديم بعد التحديث.
       RealtimeStatusService.instance.stop();
-      runApp(const WaterkeeperApp());
+      _restart();
       return;
     }
     final blocked = await SubscriptionService.instance.isBlocked();
@@ -377,7 +389,7 @@ class _StartupGateState extends State<_StartupGate> {
     final wasDeleted = await _deviceStatusPrefetch ?? false;
     if (wasDeleted) {
       RealtimeStatusService.instance.stop();
-      runApp(const WaterkeeperApp());
+      _restart();
       return;
     }
     final blocked = await SubscriptionService.instance.isBlocked();
@@ -398,6 +410,17 @@ class _StartupGateState extends State<_StartupGate> {
   void _goHome() {
     RealtimeStatusService.instance.start();
     setState(() => _stage = _Stage.home);
+  }
+
+  /// "إعادة التشغيل" الحقيقية — تبديل حساب جوجل أو حذف الجهاز من لوحة
+  /// الأدمن. تصفّر كل متغيرات الحالة وترجع لنقطة تسجيل الدخول بجوجل، على
+  /// نفس كائن الحالة الحيّ مباشرة عبر setState، فمضمونة التنفيذ 100%
+  /// (بعكس runApp() يلي كان يُستخدم هون سابقًا بدون أي تأثير فعلي).
+  void _restart() {
+    _renewalPrefetch = null;
+    _deviceStatusPrefetch = null;
+    _internetCheckThenExpiry = false;
+    setState(() => _stage = _Stage.googleSignIn);
   }
 
   @override
