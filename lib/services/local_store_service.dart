@@ -1,8 +1,30 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/product.dart';
 import '../models/sale.dart';
 import '../models/debt.dart';
+
+/// ⚠️ مؤقت للتشخيص فقط (هيشال بعد ما نحل مشكلة فقدان الاسم/الاشتراك
+/// المتكرر) — بيسجّل خطوات switchToAccount وsyncDeviceStatusFromFirebase
+/// حتى تظهر مباشرة على الشاشة (main.dart) بدل ما نحتاج وصول لـ logcat.
+final ValueNotifier<String> debugDiagLog = ValueNotifier<String>('');
+
+void logDiag(String msg) {
+  final t = DateTime.now();
+  final time =
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+  final lines = ['[$time] $msg', ...debugDiagLog.value.split('\n')]
+      .where((l) => l.isNotEmpty)
+      .take(8)
+      .toList();
+  debugDiagLog.value = lines.join('\n');
+}
+
+String shortId(String? id) {
+  if (id == null) return 'null';
+  return id.length > 6 ? id.substring(0, 6) : id;
+}
 
 /// يعادل مفاتيح localStorage في نسخة الـ PWA الأصلية.
 class StorageKeys {
@@ -252,6 +274,7 @@ class LocalStoreService {
   Future<void> switchToAccount(String uid) async {
     final prefs = await _prefs;
     final previousUid = prefs.getString(StorageKeys.activeAccountUid);
+    logDiag('switchToAccount: previousUid=${shortId(previousUid)} uid=${shortId(uid)}');
     if (previousUid == uid) return;
     if (previousUid == null) {
       // أول تشغيل لهذا المنطق على هذا الجهاز إطلاقًا — ما عندنا أي "حساب
@@ -267,6 +290,7 @@ class LocalStoreService {
     }
     await _snapshotAccountData(previousUid);
     final restored = await _restoreAccountData(uid);
+    logDiag('switchToAccount: تبديل فعلي ${shortId(previousUid)}→${shortId(uid)} استعادة=$restored');
     if (!restored) {
       for (final key in _accountDataKeys) {
         await prefs.remove(key);
