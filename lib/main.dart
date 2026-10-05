@@ -262,6 +262,26 @@ class _StartupGateState extends State<_StartupGate> {
   @override
   void initState() {
     super.initState();
+    _bootDecideSignIn();
+  }
+
+  /// ⚠️ قبل حتى عرض شاشة تسجيل الدخول: إذا سبق ظهرت على هذا الجهاز وصار
+  /// منها تسجيل دخول فعلي من قبل، والجلسة الحالية لسا محفوظة بفايربيس —
+  /// نتجاوزها بالكامل من هون مباشرة، بدون ما نبني GoogleSignInScreen حتى
+  /// لوهلة واحدة. سابقًا كان هاد الفحص بالذات (نفس الشرط تمامًا) منفّذ
+  /// بداخل _bootCheck بتلك الشاشة نفسها — فكانت الشاشة تُبنى وتُعرض فعليًا
+  /// (بخلفيتها الفاتحة المميزة) لحد ما يخلص الفحص غير المتزامن، وهاد اللي
+  /// كان الزبون شايفه كـ"ومضة شاشة بيضا لثانية أو ثانيتين" عند كل فتح
+  /// للتطبيق رغم إنه مسجل دخوله من قبل. هلق البقاء بمرحلة _Stage.loading
+  /// (خلفية التطبيق الغامقة الموحّدة) أثناء هذا الفحص السريع يحل المشكلة
+  /// تمامًا — الشاشة المضيئة ما عم تُبنى إطلاقًا إلا لو فعليًا رح تُعرض.
+  Future<void> _bootDecideSignIn() async {
+    final shownBefore =
+        await LocalStoreService.instance.getBool(StorageKeys.signinScreenShown);
+    if (shownBefore && AuthService.instance.isSignedIn) {
+      await _onGoogleSignedIn();
+      return;
+    }
     setState(() => _stage = _Stage.googleSignIn);
   }
 
@@ -424,7 +444,23 @@ class _StartupGateState extends State<_StartupGate> {
   Widget _buildStage() {
     switch (_stage) {
       case _Stage.loading:
-        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        // ⚠️ هاي نفس الشاشة يلي بتضل ظاهرة بلا انقطاع طول فحص "مسجل دخول
+        // من قبل؟" (_bootDecideSignIn) ولحد خلوص فحص حظر الحساب بـ
+        // _onGoogleSignedIn سوا — دمجناهم مقصود بنفس الـ _stage بدون أي
+        // setState بينهم، حتى يحسّهم الزبون خطوة واحدة متصلة ("جاري التأكد
+        // من حسابك") مش ومضتين متتاليتين.
+        return const Scaffold(
+          body: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text('جاري التأكد من حسابك...'),
+              ],
+            ),
+          ),
+        );
       case _Stage.googleSignIn:
         return GoogleSignInScreen(onSignedIn: _onGoogleSignedIn);
       case _Stage.locked:
