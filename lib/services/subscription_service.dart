@@ -136,23 +136,32 @@ class SubscriptionService {
       if (doc.exists) {
         await FirestoreService.instance
             .registerOrUpdateDevice(deviceId, activeUntil: iso);
+        logDiag('تفعيل: كتب activeUntil=$iso لفايرستور بنجاح');
       } else {
         // إصلاح مطابق للـ PWA: "غير موجود" من الكاش المحلي لا يُعتبر دليلًا
         // كافيًا — نتجاهل هذه الكتابة ونتركها لمحاولة لاحقة بدل المخاطرة
         // بإنشاء مستند مكرر لعميل مسجَّل فعليًا على السيرفر.
-        if (doc.metadata.isFromCache) return;
+        if (doc.metadata.isFromCache) {
+          logDiag('تفعيل: doc غير موجود (من الكاش) — تجاهلنا الكتابة');
+          return;
+        }
         final alreadyRegistered =
             await _local.getBool(StorageKeys.deviceRegistered);
-        if (alreadyRegistered) return; // حُذف عمدًا من الأدمن، لا نعيد إنشاءه
+        if (alreadyRegistered) {
+          logDiag('تفعيل: doc غير موجود فعليًا بس alreadyRegistered=true — لم نكتب');
+          return; // حُذف عمدًا من الأدمن، لا نعيد إنشاءه
+        }
         await FirestoreService.instance.registerOrUpdateDevice(
           deviceId,
           activeUntil: iso,
           name: name,
         );
+        logDiag('تفعيل: أنشأنا doc جديد activeUntil=$iso');
       }
       await _local.setBool(StorageKeys.deviceRegistered, true);
-    } catch (_) {
+    } catch (e) {
       // بدون إنترنت أو تعذر الوصول: التفعيل المحلي يبقى شغالًا، وتُعاد المزامنة لاحقًا
+      logDiag('تفعيل: فشلت الكتابة لفايرستور! ${e.toString().substring(0, e.toString().length > 60 ? 60 : e.toString().length)}');
     }
   }
 
@@ -164,6 +173,7 @@ class SubscriptionService {
     try {
       final deviceId = await getAccountKey();
       final doc = await FirestoreService.instance.fetchDeviceDoc(deviceId);
+      logDiag('sync: deviceId=${shortId(deviceId)} exists=${doc.exists} fromCache=${doc.metadata.isFromCache}');
       if (!doc.exists) {
         // نفس حذر الـ PWA: رد "غير موجود" من الكاش المحلي لا يُعامَل كتأكيد
         // — نتجاهله ونعتمد على آخر قيمة محلية موثوقة لحين تأكيد حقيقي من السيرفر.
@@ -193,6 +203,7 @@ class SubscriptionService {
         await _local.setBool(StorageKeys.deviceRegistered, true);
       }
       final status = DeviceStatus.fromMap(doc.id, doc.data()!);
+      logDiag('sync: deleted=${status.deleted} activeUntil=${status.activeUntil} blocked=${status.blocked}');
       if (status.deleted) {
         // تأكيد صريح من لوحة الأدمن — نصفّر كل شيء محليًا فيما عدا هوية الجهاز.
         await _local.resetKeepingDeviceIdentity();
@@ -207,8 +218,9 @@ class SubscriptionService {
         await _local.setString(StorageKeys.uniqueCodeRequest, status.uniqueCodeRequest!);
       }
       return false;
-    } catch (_) {
+    } catch (e) {
       // لا اتصال؛ نعتمد على القيم المحلية المخزنة سابقًا
+      logDiag('sync: فشل! ${e.toString().substring(0, e.toString().length > 60 ? 60 : e.toString().length)}');
       return false;
     }
   }
