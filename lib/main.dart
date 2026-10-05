@@ -485,36 +485,9 @@ class _StartupGateState extends State<_StartupGate> {
 
   @override
   Widget build(BuildContext context) {
-    // ⚠️ شريط تشخيص مؤقت (هيشال لاحقًا) — بيبيّن مباشرة على الشاشة آخر
-    // خطوات switchToAccount/syncDeviceStatusFromFirebase، حتى نلاقي سبب
-    // تكرار طلب كود التجديد والاسم بدون أي حاجة لـ logcat.
-    return Stack(
-      children: [
-        _buildStage(),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: ValueListenableBuilder<String>(
-            valueListenable: debugDiagLog,
-            builder: (context, value, _) {
-              if (value.isEmpty) return const SizedBox.shrink();
-              return Container(
-                color: Colors.black.withOpacity(.85),
-                padding: const EdgeInsets.all(8),
-                child: SafeArea(
-                  top: false,
-                  child: Text(
-                    value,
-                    style: const TextStyle(
-                        color: Colors.greenAccent, fontSize: 10, fontFamily: 'monospace'),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
+    // ⚠️ شريط التشخيص المؤقت (النص الأخضر) تم إخفاؤه من واجهة المستخدم —
+    // منطق logDiag بباقي الملفات باقٍ كما هو بدون أي تغيير (لو احتجناه
+    // نرجّع نفعّله بسهولة)، بس ما عاد يُعرض أي شيء منه على الشاشة.
+    return _buildStage();
   }
 }
