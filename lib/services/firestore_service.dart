@@ -34,6 +34,16 @@ class FirestoreService {
     return _db.collection('devices').doc(deviceId).snapshots();
   }
 
+  /// ⚠️ تصليح مهم: هاد يُنادى من الجهاز نفسه (العميل) للتسجيل الذاتي/تفعيل
+  /// اشتراكه — بدون أي adminHash. قواعد فايرستور (حسب تعليق _adminAuth
+  /// تحت) بترفض أي كتابة تلمس verified/blocked/deleted بدون الهاش، وترفض
+  /// الكتابة *كاملة* (مش فقط الحقل المخالف) لو في حقل واحد يخالف. كانت
+  /// هاي الدالة تحاول تكتب verified:false/blocked:false/deleted:false
+  /// بنفس الوقت — فكانت الكتابة كلها (وبالتالي active_until كمان) تُرفض
+  /// بالكامل من فايرستور بصمت، ويضل مستند الجهاز غير موجود للأبد مهما
+  /// فعّل العميل اشتراكه محليًا. الحل: العميل يكتب فقط active_until/name
+  /// (المسموح له بهم فعليًا)، وما بيحاول يكتب الحقول المحجوزة للأدمن —
+  /// مستند جديد أصلًا بدون هالحقول بيعتبرهم false افتراضيًا بـ DeviceStatus.fromMap.
   Future<void> registerOrUpdateDevice(
     String deviceId, {
     required String activeUntil,
@@ -42,9 +52,6 @@ class FirestoreService {
     await _db.collection('devices').doc(deviceId).set({
       'active_until': activeUntil,
       if (name != null) 'name': name,
-      'verified': false,
-      'blocked': false,
-      'deleted': false,
     }, SetOptions(merge: true));
   }
 
