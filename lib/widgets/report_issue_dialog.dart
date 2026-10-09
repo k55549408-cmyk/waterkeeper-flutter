@@ -112,12 +112,9 @@ class _ReportIssueDialogState extends State<ReportIssueDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('إلغاء', style: TextStyle(color: AppColors.sage)),
         ),
-        ElevatedButton(
+        AppButton(
           onPressed: (_sending || _blocked) ? null : _send,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.goldBright,
-            foregroundColor: const Color(0xFF1B1206),
-          ),
+          height: 42,
           child: Text(_sending ? 'جاري الإرسال...' : 'إرسال'),
         ),
       ],
