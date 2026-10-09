@@ -35,15 +35,12 @@ class NoInternetDialog {
                     child: const Text('إغلاق', style: TextStyle(color: AppColors.sage)),
                   ),
                   const SizedBox(width: 8),
-                  ElevatedButton(
+                  AppButton(
                     onPressed: () {
                       Navigator.of(ctx).pop();
                       onRetry?.call();
                     },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.goldBright,
-                      foregroundColor: const Color(0xFF1B1206),
-                    ),
+                    height: 42,
                     child: const Text('إعادة المحاولة'),
                   ),
                 ],
