@@ -128,6 +128,16 @@ class SubscriptionService {
     await _syncActivationToFirestore(iso);
   }
 
+  /// ⚠️ يصفّر تاريخ الانتهاء المحلي فورًا (يعتبره منتهي). يُستخدم لما
+  /// السيرفر يرجع active_until : null صراحة — أهم حالة هي زر "إيقاف"
+  /// بلوحة الأدمن (adminSetActiveUntil(deviceId, null)). سابقًا كانت كل
+  /// أماكن المزامنة بتتجاهل active_until لو كان null (الشرط كان "لو مش
+  /// null حدّث")، فكان الزبون يضل عنده تاريخ انتهاء محلي قديم وساري —
+  /// يعني "إيقاف" ما كان إله أي تأثير فعلي على جهاز الزبون إطلاقًا.
+  Future<void> clearExpiry() async {
+    await _local.setString(StorageKeys.expiryDate, _defaultExpiry);
+  }
+
   Future<void> _syncActivationToFirestore(String iso) async {
     try {
       final deviceId = await getAccountKey();
@@ -211,6 +221,8 @@ class SubscriptionService {
       }
       if (status.activeUntil != null) {
         await _local.setString(StorageKeys.expiryDate, status.activeUntil!);
+      } else {
+        await clearExpiry();
       }
       await _local.setBool(StorageKeys.blocked, status.blocked);
       await _local.setBool(StorageKeys.verified, status.verified);
