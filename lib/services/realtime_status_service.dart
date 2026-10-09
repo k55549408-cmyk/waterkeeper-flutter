@@ -65,6 +65,11 @@ class RealtimeStatusService {
 
     if (status.activeUntil != null) {
       await _local.setString(StorageKeys.expiryDate, status.activeUntil!);
+    } else {
+      // ⚠️ نفس التصليح يلي بـ subscription_service.dart: active_until:
+      // null صراحة (زر "إيقاف" من لوحة الأدمن) كان يُتجاهل هون كمان،
+      // فيضل تاريخ الانتهاء المحلي القديم فعّال وكأنه ما صار شي.
+      await SubscriptionService.instance.clearExpiry();
     }
     await _local.setBool(StorageKeys.blocked, status.blocked);
     await _local.setBool(StorageKeys.verified, status.verified);
