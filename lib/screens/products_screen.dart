@@ -113,7 +113,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         onPressed: () => _openEditor(),
         child: const GlassCircle(
           size: 56,
-          child: Icon(Icons.add, color: AppColors.goldBright, size: 26),
+          child: Icon(Icons.add_rounded, color: AppColors.goldBright, size: 26),
         ),
       ),
       body: _loading
@@ -127,7 +127,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     decoration: InputDecoration(
                       hintText: 'ابحث عن اسم المنتج…',
                       hintStyle: const TextStyle(color: Colors.white38),
-                      prefixIcon: const Icon(Icons.search, color: AppColors.sage),
+                      prefixIcon: const Icon(Icons.search_rounded, color: AppColors.sage),
                       filled: true,
                       fillColor: AppColors.panel.withOpacity(.6),
                       border: OutlineInputBorder(
@@ -205,10 +205,21 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           separatorBuilder: (_, __) => const SizedBox(height: 14),
                           itemBuilder: (context, i) {
                             final p = filtered[i];
-                            return ProductCard(
-                              product: p,
-                              onEdit: () => _openEditor(existing: p),
-                              onDelete: () => _delete(p),
+                            return TweenAnimationBuilder<double>(
+                              key: ValueKey(p.id),
+                              duration: const Duration(milliseconds: 380),
+                              curve: Curves.easeOutBack,
+                              tween: Tween(begin: 0, end: 1),
+                              builder: (context, value, child) => Opacity(
+                                opacity: value.clamp(0.0, 1.0),
+                                child: Transform.translate(
+                                    offset: Offset(0, (1 - value) * 12), child: child),
+                              ),
+                              child: ProductCard(
+                                product: p,
+                                onEdit: () => _openEditor(existing: p),
+                                onDelete: () => _delete(p),
+                              ),
                             );
                           },
                         ),
@@ -341,9 +352,27 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
             ),
             const SizedBox(height: 8),
             ..._variants.asMap().entries.map((entry) => _variantRow(entry.key, entry.value)),
-            TextButton(
-              onPressed: _addVariant,
-              child: const Text('+ إضافة نوع', style: TextStyle(color: AppColors.goldBright)),
+            Material(
+              color: AppColors.goldBright.withOpacity(.12),
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                onTap: _addVariant,
+                borderRadius: BorderRadius.circular(999),
+                splashColor: AppColors.goldBright.withOpacity(.28),
+                highlightColor: AppColors.goldBright.withOpacity(.12),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add_rounded, size: 16, color: AppColors.goldBright),
+                      SizedBox(width: 4),
+                      Text('إضافة نوع',
+                          style: TextStyle(color: AppColors.goldBright, fontWeight: FontWeight.w600, fontSize: 13)),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ],
         ),
@@ -422,7 +451,7 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
             iconSize: 18,
             color: AppColors.danger,
             onPressed: () => _removeVariant(idx),
-            icon: const Icon(Icons.close),
+            icon: const Icon(Icons.close_rounded),
           ),
         ],
       ),
