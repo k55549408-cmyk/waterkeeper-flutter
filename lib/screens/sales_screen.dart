@@ -80,7 +80,16 @@ class _SalesScreenState extends State<SalesScreen> {
   }
 
   Widget _saleCard(Sale sale) {
-    return Padding(
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(sale.id),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutBack,
+      tween: Tween(begin: 0, end: 1),
+      builder: (context, value, child) => Opacity(
+        opacity: value.clamp(0.0, 1.0),
+        child: Transform.translate(offset: Offset(0, (1 - value) * 12), child: child),
+      ),
+      child: Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GoldGradientBorder(
         radius: 14,
@@ -132,15 +141,32 @@ class _SalesScreenState extends State<SalesScreen> {
           ),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () => _delete(sale),
-              child: const Text('حذف الفاتورة',
-                  style: TextStyle(color: AppColors.danger, fontSize: 12)),
+            child: Material(
+              color: AppColors.danger.withOpacity(.12),
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                onTap: () => _delete(sale),
+                borderRadius: BorderRadius.circular(999),
+                splashColor: AppColors.danger.withOpacity(.28),
+                highlightColor: AppColors.danger.withOpacity(.12),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.delete_outline, size: 14, color: AppColors.danger),
+                      SizedBox(width: 4),
+                      Text('حذف الفاتورة', style: TextStyle(color: AppColors.danger, fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         ],
           ),
         ),
+      ),
       ),
     );
   }
