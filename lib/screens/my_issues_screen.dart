@@ -51,7 +51,17 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: _issues!.length,
-                  itemBuilder: (context, i) => _issueCard(_issues![i]),
+                  itemBuilder: (context, i) => TweenAnimationBuilder<double>(
+                    key: ValueKey(_issues![i].id),
+                    duration: const Duration(milliseconds: 380),
+                    curve: Curves.easeOutBack,
+                    tween: Tween(begin: 0, end: 1),
+                    builder: (context, value, child) => Opacity(
+                      opacity: value.clamp(0.0, 1.0),
+                      child: Transform.translate(offset: Offset(0, (1 - value) * 12), child: child),
+                    ),
+                    child: _issueCard(_issues![i]),
+                  ),
                 ),
     ),
     );
