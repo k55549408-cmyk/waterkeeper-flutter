@@ -3,17 +3,17 @@ import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
 import '../theme.dart';
 
-/// كل المتاجر يلي عندها رقم فريد فعّال أو مسحوب — بطاقة لكل متجر فيها
-/// اسمه ورقمه، وزر واحد بس حسب حالته: "سحب الرقم الفريد" (لو granted) أو
-/// "إعادة صلاحية الرقم الفريد" (لو revoked)، بدون ما يتغيّر الرقم نفسه أبدًا.
-class AdminUniqueCodesScreen extends StatefulWidget {
-  const AdminUniqueCodesScreen({super.key});
+/// بطاقات المتاجر يلي طلبت رقمها المميز وبانتظار قرار المطوّر (منح/عدم منح).
+class AdminUniqueCodeRequestsScreen extends StatefulWidget {
+  const AdminUniqueCodeRequestsScreen({super.key});
 
   @override
-  State<AdminUniqueCodesScreen> createState() => _AdminUniqueCodesScreenState();
+  State<AdminUniqueCodeRequestsScreen> createState() =>
+      _AdminUniqueCodeRequestsScreenState();
 }
 
-class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
+class _AdminUniqueCodeRequestsScreenState
+    extends State<AdminUniqueCodeRequestsScreen> {
   bool _loading = true;
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _docs = [];
 
@@ -26,7 +26,7 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final docs = await FirestoreService.instance.fetchUniqueCodeStores();
+      final docs = await FirestoreService.instance.fetchPendingUniqueCodeRequests();
       setState(() {
         _docs = docs;
         _loading = false;
@@ -36,13 +36,30 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
     }
   }
 
-  Future<void> _revoke(String deviceId) async {
-    await FirestoreService.instance.adminRevokeUniqueCode(deviceId);
+  // ⚠️ تصليح مهم: نفس خلل _act بلوحة الأدمن الرئيسية — بدون try/catch هون
+  // كان أي فشل بالكتابة (رفض من القواعد، نت ضعيف لحظتها) يضيع بصمت تمامًا
+  // بلا أي رسالة ولا حتى تحديث القائمة.
+  Future<void> _grant(String deviceId) async {
+    try {
+      await FirestoreService.instance.adminGrantUniqueCode(deviceId);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('تعذّر تنفيذ العملية: $e')));
+      }
+    }
     await _load();
   }
 
-  Future<void> _restore(String deviceId) async {
-    await FirestoreService.instance.adminRestoreUniqueCode(deviceId);
+  Future<void> _deny(String deviceId) async {
+    try {
+      await FirestoreService.instance.adminDenyUniqueCode(deviceId);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('تعذّر تنفيذ العملية: $e')));
+      }
+    }
     await _load();
   }
 
@@ -50,83 +67,91 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
   Widget build(BuildContext context) {
     return LuxuryBackground(
       child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        elevation: 0,
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          elevation: 0,
-          backgroundColor: Colors.transparent,
-          foregroundColor: AppColors.ivory,
-          title: const Text('المتاجر ذوات الرقم الفريد'),
-          actions: [
-            IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
-          ],
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _docs.isEmpty
-                ? const Center(
-                    child: Text('لا يوجد متاجر عندها رقم فريد بعد',
-                        style: TextStyle(color: AppColors.sage)))
-                : ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [for (final d in _docs) _storeCard(d.id, d.data())],
-                  ),
+        foregroundColor: AppColors.ivory,
+        title: const Text('طلبات الرقم الفريد'),
+        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _docs.isEmpty
+              ? const Center(
+                  child: Text('لا توجد طلبات بانتظار قرار حاليًا',
+                      style: TextStyle(color: AppColors.sage)))
+              : ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [for (final d in _docs) _requestCard(d.id, d.data())],
+                ),
+    ),
     );
   }
 
-  Widget _storeCard(String deviceId, Map<String, dynamic> data) {
+  Widget _requestCard(String deviceId, Map<String, dynamic> data) {
     final name = (data['name'] ?? 'متجر بدون اسم').toString();
-    final code = (data['unique_code'] ?? '—').toString();
-    final revoked = data['unique_code_request'] == 'revoked';
+    final isVerified = data['verified'] == true;
 
-    return Padding(
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(deviceId),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutBack,
+      tween: Tween(begin: 0, end: 1),
+      builder: (context, value, child) => Opacity(
+        opacity: value.clamp(0.0, 1.0),
+        child: Transform.translate(offset: Offset(0, (1 - value) * 12), child: child),
+      ),
+      child: Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GoldGradientBorder(
         radius: 14,
         width: 1.1,
-        glass: false,
-        innerColor: const Color(0xFF3A3A3D),
+        glass: true,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
               Text(name,
                   style: const TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              Text('الرقم الفريد: $code',
-                  style: const TextStyle(
-                      color: Color(0xFF6FCF97), fontWeight: FontWeight.w700, fontSize: 13)),
-              if (revoked) ...[
-                const SizedBox(height: 6),
-                const Text('مسحوب حاليًا — المتجر مخفي عن تطبيق الزبون',
-                    style: TextStyle(color: AppColors.danger, fontSize: 11)),
+              if (isVerified) ...[
+                const SizedBox(width: 6),
+                Transform.translate(
+                  offset: const Offset(0, -2),
+                  child: const Icon(Icons.verified_rounded, size: 16, color: AppColors.goldBright),
+                ),
               ],
-              const SizedBox(height: 10),
-              if (revoked)
-                _actionBtn('إعادة صلاحية الرقم الفريد', AppColors.sage,
-                    () => _restore(deviceId))
-              else
-                _actionBtn('سحب الرقم الفريد', AppColors.goldBright,
-                    () => _revoke(deviceId)),
             ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  onPressed: () => _grant(deviceId),
+                  height: 42,
+                  child: const Text('منح رقم فريد'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AppButton.tinted(
+                  onPressed: () => _deny(deviceId),
+                  colors: const [Color(0xFF6E2A22), Color(0xFFC6685B), Color(0xFFE0A398), Color(0xFFC6685B)],
+                  height: 42,
+                  child: const Text('عدم منح رقم فريد'),
+                ),
+              ),
+            ],
+          ),
+        ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _actionBtn(String label, Color color, VoidCallback onTap) {
-    return OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        side: BorderSide(color: color.withOpacity(.4)),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      child: Text(label, style: const TextStyle(fontSize: 11)),
     );
   }
 }
