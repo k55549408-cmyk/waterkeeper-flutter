@@ -51,16 +51,21 @@ class _NameScreenState extends State<NameScreen> {
       final newCount = _changeCount + 1;
       await LocalStoreService.instance
           .setString(StorageKeys.nameChangeCount, newCount.toString());
-      // العميل عدّل اسمه بنفسه من داخل التطبيق — لازم ننعكس فورًا على
-      // مستند الجهاز بفايرستور، وإلا بضل الاسم القديم (أول اسم انسجل)
-      // ظاهر بلوحة الأدمن حتى لو غيّره العميل عدة مرات بعدها.
-      try {
-        final deviceId = await SubscriptionService.instance.getAccountKey();
-        await FirestoreService.instance.updateDeviceName(deviceId, val);
-      } catch (_) {
-        // بدون إنترنت: الاسم بيضل محفوظ محليًا، وبينعكس على فايرستور
-        // بأول مزامنة تفعيل/تشغيل لاحقة تلقائيًا.
-      }
+    }
+    // ⚠️ تصليح مهم: سابقًا هاد الجزء كان محصور بـ widget.editMode بس —
+    // يعني أول إدخال لاسم (مش تعديل لاحق) ما كان يوصل لفايرستور إطلاقًا
+    // هون. بالعادة هاد مش مشكلة لأن أول تسجيل بينعكس اسمه عبر إنشاء
+    // المستند بمسار التفعيل. بس لو المستند أصلًا موجود من قبل (حساب
+    // اتحذف واتاستعاد مثلًا)، باقي مسارات المزامنة ما بترفع الاسم إلا
+    // وقت إنشاء مستند جديد من الصفر — فكان بضل الاسم القديم ظاهر بلوحة
+    // الأدمن للأبد رغم إدخال اسم جديد كليًا. هلق بننعكس دايمًا، أول مرة
+    // أو تعديل لاحق، بلا فرق.
+    try {
+      final deviceId = await SubscriptionService.instance.getAccountKey();
+      await FirestoreService.instance.updateDeviceName(deviceId, val);
+    } catch (_) {
+      // بدون إنترنت: الاسم بيضل محفوظ محليًا، وبينعكس على فايرستور
+      // بأول مزامنة تفعيل/تشغيل لاحقة تلقائيًا.
     }
     if (!mounted) return;
     if (widget.editMode) {
