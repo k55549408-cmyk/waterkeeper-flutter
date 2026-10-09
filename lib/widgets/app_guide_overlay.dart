@@ -54,7 +54,11 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
                       indicatorColor: AppColors.goldBright,
                       tabs: const [
                         Tab(text: 'الدليل'),
-                        Tab(text: 'إعدادات التطبيق'),
+                        // ⚠️ تصليح: كان النص "إعدادات التطبيق" الطويل بينقص
+                        // من بدايته (بيبيّن "ادات التطبيق") لأنه ما بياخد
+                        // مساحته الكافية بتوزيع التبويبات التلاتة المتساوي.
+                        // قصّرناه حتى يبين كامل وواضح.
+                        Tab(text: 'الإعدادات'),
                         Tab(text: 'الرقم الفريد'),
                       ],
                     ),
@@ -425,10 +429,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       // الحساب القديم للأبد. لازم نوقفه هون صريحًا قبل إعادة التشغيل.
       RealtimeStatusService.instance.stop();
       if (mounted) Navigator.of(context).pop();
-      // runApp() هون كان وهمي بالكامل: Flutter ما كان فعليًا يعيد بناء
-      // بوابة الإقلاع، فمنطق فصل بيانات الحساب ما كان ينفّذ إطلاقًا —
-      // restartWaterkeeperApp() (بملف main.dart) هو الحل المضمون.
-      restartWaterkeeperApp();
+      runApp(const WaterkeeperApp());
     } catch (_) {
       if (mounted) {
         setState(() {
