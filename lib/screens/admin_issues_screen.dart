@@ -31,14 +31,30 @@ class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
     }
   }
 
+  // ⚠️ تصليح مهم: نفس خلل _act بلوحة الأدمن الرئيسية — بدون try/catch هون
+  // كان أي فشل بالكتابة يضيع بصمت تمامًا بلا أي رسالة ولا حتى تحديث القائمة.
   Future<void> _reply(Issue issue, String text) async {
     if (text.trim().isEmpty) return;
-    await FirestoreService.instance.adminReplyToIssue(issue.id, text.trim());
+    try {
+      await FirestoreService.instance.adminReplyToIssue(issue.id, text.trim());
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('تعذّر تنفيذ العملية: $e')));
+      }
+    }
     await _load();
   }
 
   Future<void> _delete(Issue issue) async {
-    await FirestoreService.instance.adminDeleteIssue(issue.id);
+    try {
+      await FirestoreService.instance.adminDeleteIssue(issue.id);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('تعذّر تنفيذ العملية: $e')));
+      }
+    }
     await _load();
   }
 
@@ -52,7 +68,7 @@ class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
         backgroundColor: Colors.transparent,
         foregroundColor: AppColors.ivory,
         title: const Text('الشكاوى والمشكلات'),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),
       body: _issues == null
           ? const Center(child: CircularProgressIndicator())
@@ -63,10 +79,20 @@ class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: _issues!.length,
-                  itemBuilder: (context, i) => _IssueCard(
-                    issue: _issues![i],
-                    onReply: (t) => _reply(_issues![i], t),
-                    onDelete: () => _delete(_issues![i]),
+                  itemBuilder: (context, i) => TweenAnimationBuilder<double>(
+                    key: ValueKey(_issues![i].id),
+                    duration: const Duration(milliseconds: 380),
+                    curve: Curves.easeOutBack,
+                    tween: Tween(begin: 0, end: 1),
+                    builder: (context, value, child) => Opacity(
+                      opacity: value.clamp(0.0, 1.0),
+                      child: Transform.translate(offset: Offset(0, (1 - value) * 12), child: child),
+                    ),
+                    child: _IssueCard(
+                      issue: _issues![i],
+                      onReply: (t) => _reply(_issues![i], t),
+                      onDelete: () => _delete(_issues![i]),
+                    ),
                   ),
                 ),
     ),
@@ -137,7 +163,7 @@ class _IssueCardState extends State<_IssueCard> {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.send, color: AppColors.goldBright, size: 18),
+                icon: const Icon(Icons.send_rounded, color: AppColors.goldBright, size: 18),
                 onPressed: () {
                   widget.onReply(_replyController.text);
                   _replyController.clear();
