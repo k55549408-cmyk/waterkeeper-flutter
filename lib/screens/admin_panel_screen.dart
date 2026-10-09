@@ -75,8 +75,21 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     return list;
   }
 
+  /// ⚠️ تصليح مهم: سابقًا ما كان في أي try/catch هون — لو فشلت الكتابة
+  /// على فايرستور (مثلًا رفضتها القواعد لأي سبب، أو انقطع الإنترنت لحظتها)
+  /// كان الخطأ يضيع بصمت تمامًا: ولا رسالة، ولا حتى تحديث القائمة، فكان
+  /// يبدو للأدمن إنه "ضغط الزر وما صار شي" بدون أي تفسير. هلق أي فشل
+  /// بيظهر برسالة واضحة، والقائمة بتنعاد تحديثها بكل الحالات.
   Future<void> _act(Future<void> Function() action) async {
-    await action();
+    try {
+      await action();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذّر تنفيذ العملية: $e')),
+        );
+      }
+    }
     await _refresh();
   }
 
@@ -113,7 +126,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             ),
             icon: const Icon(Icons.report_gmailerrorred_outlined),
           ),
-          IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh)),
+          IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh_rounded)),
         ],
       ),
       body: _loading
@@ -128,7 +141,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   decoration: InputDecoration(
                     hintText: 'ابحث باسم الجهاز...',
                     hintStyle: const TextStyle(color: Colors.white38),
-                    prefixIcon: const Icon(Icons.search, color: AppColors.sage),
+                    prefixIcon: const Icon(Icons.search_rounded, color: AppColors.sage),
                     filled: true,
                     fillColor: AppColors.panel.withOpacity(.6),
                     border: OutlineInputBorder(
@@ -192,7 +205,16 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     final isVerified = data['verified'] != false;
     final isDeleted = data['deleted'] == true;
 
-    return Padding(
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(deviceId),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutBack,
+      tween: Tween(begin: 0, end: 1),
+      builder: (context, value, child) => Opacity(
+        opacity: value.clamp(0.0, 1.0),
+        child: Transform.translate(offset: Offset(0, (1 - value) * 12), child: child),
+      ),
+      child: Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GoldGradientBorder(
         radius: 14,
@@ -265,6 +287,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -282,16 +305,23 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   }
 
   Widget _actionBtn(String label, Color color, VoidCallback onTap) {
-    return OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        side: BorderSide(color: color.withOpacity(.4)),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    return Material(
+      color: color.withOpacity(.12),
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        splashColor: color.withOpacity(.28),
+        highlightColor: color.withOpacity(.12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: color.withOpacity(.45)),
+          ),
+          child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 11)),
+        ),
       ),
-      child: Text(label, style: const TextStyle(fontSize: 11)),
     );
   }
 }
