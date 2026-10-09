@@ -36,13 +36,30 @@ class _AdminUniqueCodeRequestsScreenState
     }
   }
 
+  // ⚠️ تصليح مهم: نفس خلل _act بلوحة الأدمن الرئيسية — بدون try/catch هون
+  // كان أي فشل بالكتابة (رفض من القواعد، نت ضعيف لحظتها) يضيع بصمت تمامًا
+  // بلا أي رسالة ولا حتى تحديث القائمة.
   Future<void> _grant(String deviceId) async {
-    await FirestoreService.instance.adminGrantUniqueCode(deviceId);
+    try {
+      await FirestoreService.instance.adminGrantUniqueCode(deviceId);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('تعذّر تنفيذ العملية: $e')));
+      }
+    }
     await _load();
   }
 
   Future<void> _deny(String deviceId) async {
-    await FirestoreService.instance.adminDenyUniqueCode(deviceId);
+    try {
+      await FirestoreService.instance.adminDenyUniqueCode(deviceId);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('تعذّر تنفيذ العملية: $e')));
+      }
+    }
     await _load();
   }
 
@@ -56,7 +73,7 @@ class _AdminUniqueCodeRequestsScreenState
         backgroundColor: Colors.transparent,
         foregroundColor: AppColors.ivory,
         title: const Text('طلبات الرقم الفريد'),
-        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))],
+        actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -76,7 +93,16 @@ class _AdminUniqueCodeRequestsScreenState
     final name = (data['name'] ?? 'متجر بدون اسم').toString();
     final isVerified = data['verified'] == true;
 
-    return Padding(
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(deviceId),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutBack,
+      tween: Tween(begin: 0, end: 1),
+      builder: (context, value, child) => Opacity(
+        opacity: value.clamp(0.0, 1.0),
+        child: Transform.translate(offset: Offset(0, (1 - value) * 12), child: child),
+      ),
+      child: Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GoldGradientBorder(
         radius: 14,
@@ -95,7 +121,7 @@ class _AdminUniqueCodeRequestsScreenState
                 const SizedBox(width: 6),
                 Transform.translate(
                   offset: const Offset(0, -2),
-                  child: const Icon(Icons.verified, size: 16, color: AppColors.goldBright),
+                  child: const Icon(Icons.verified_rounded, size: 16, color: AppColors.goldBright),
                 ),
               ],
             ],
@@ -124,6 +150,7 @@ class _AdminUniqueCodeRequestsScreenState
         ],
           ),
         ),
+      ),
       ),
     );
   }
