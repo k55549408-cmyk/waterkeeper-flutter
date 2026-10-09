@@ -53,9 +53,10 @@ class _BackupDialogState extends State<BackupDialog> {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء', style: TextStyle(color: AppColors.sage))),
-            ElevatedButton(
+            AppButton.tinted(
               onPressed: () => Navigator.pop(ctx, true),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+              colors: const [Color(0xFF6E2A22), Color(0xFFC6685B), Color(0xFFE0A398), Color(0xFFC6685B)],
+              height: 42,
               child: const Text('استبدال البيانات'),
             ),
           ],
@@ -90,28 +91,32 @@ class _BackupDialogState extends State<BackupDialog> {
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton.icon(
+            child: AppButton(
               onPressed: _busy ? null : _export,
-              icon: const Icon(Icons.download_outlined),
-              label: const Text('تنزيل نسخة احتياطية'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.goldBright,
-                foregroundColor: const Color(0xFF1B1206),
-                padding: const EdgeInsets.symmetric(vertical: 12),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.download_outlined, size: 18),
+                  SizedBox(width: 8),
+                  Text('تنزيل نسخة احتياطية'),
+                ],
               ),
             ),
           ),
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
+            child: GlassButton(
               onPressed: _busy ? null : _import,
-              icon: const Icon(Icons.upload_outlined),
-              label: const Text('استيراد من ملف'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.ivory,
-                side: const BorderSide(color: AppColors.gold),
-                padding: const EdgeInsets.symmetric(vertical: 12),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.upload_outlined, size: 18),
+                  SizedBox(width: 8),
+                  Text('استيراد من ملف'),
+                ],
               ),
             ),
           ),
