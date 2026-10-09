@@ -198,7 +198,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.check, size: 18),
+                        Icon(Icons.check_rounded, size: 18),
                         SizedBox(width: 6),
                         Text('تم الدفع'),
                       ],
@@ -242,7 +242,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
       style: const TextStyle(color: AppColors.ivory),
       onChanged: _onSearchChanged,
       decoration: _decoration('ابحث عن منتج لإضافته لسلة الزبون...')
-          .copyWith(prefixIcon: const Icon(Icons.search, color: AppColors.sage)),
+          .copyWith(prefixIcon: const Icon(Icons.search_rounded, color: AppColors.sage)),
     );
   }
 
@@ -302,27 +302,37 @@ class _CustomerScreenState extends State<CustomerScreen> {
     return Column(
       children: [
         for (var i = 0; i < _cart.length; i++)
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.panel,
-              borderRadius: BorderRadius.circular(8),
+          TweenAnimationBuilder<double>(
+            key: ValueKey('${_cart[i].productId}_${_cart[i].variantId}_$i'),
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOutBack,
+            tween: Tween(begin: 0, end: 1),
+            builder: (context, value, child) => Opacity(
+              opacity: value.clamp(0.0, 1.0),
+              child: Transform.translate(offset: Offset(0, (1 - value) * 10), child: child),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                    child: Text(_cart[i].name,
-                        style: const TextStyle(color: AppColors.ivory))),
-                Text(fmtPrice(_cart[i].price),
-                    style: const TextStyle(
-                        color: AppColors.goldBright, fontWeight: FontWeight.w700)),
-                IconButton(
-                  icon: const Icon(Icons.close, color: AppColors.danger, size: 18),
-                  onPressed: () => _removeFromCart(i),
-                ),
-              ],
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.panel,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                      child: Text(_cart[i].name,
+                          style: const TextStyle(color: AppColors.ivory))),
+                  Text(fmtPrice(_cart[i].price),
+                      style: const TextStyle(
+                          color: AppColors.goldBright, fontWeight: FontWeight.w700)),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, color: AppColors.danger, size: 18),
+                    onPressed: () => _removeFromCart(i),
+                  ),
+                ],
+              ),
             ),
           ),
       ],
