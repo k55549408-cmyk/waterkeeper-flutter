@@ -422,14 +422,24 @@ class _SettingsTabState extends State<_SettingsTab> {
       // الحساب القديم، فحص الحظر، مزامنة الاشتراك) على الحساب الجديد من
       // الصفر، بدل ما نكرر نفس المنطق هون.
       //
+      // ⚠️ تصليح جوهري: هون بالذات (مكان الضغط الفعلي على "التبديل لحساب
+      // جوجل آخر") كان لسا متروك على runApp(const WaterkeeperApp()) القديم
+      // — تحديدًا نفس السطر يلي اكتشفنا إنه وهمي بالكامل (Flutter ما بيعيد
+      // بناء الشجرة لأنها نفس النوع، فـ initState ما بينفّذ تاني)، وهاد كان
+      // السبب الحقيقي وراء استمرار مشكلة "تبديل الحساب ما بيفصل البيانات"
+      // رغم إصلاح نفس الخلل بكل الأماكن التانية (main.dart،
+      // realtime_status_service.dart). استبدلناه بـ restartWaterkeeperApp()
+      // (معرّفة بـ main.dart) يلي بتوصل مباشرة لنفس حالة بوابة الإقلاع
+      // الحيّة وتصفّرها فعليًا.
+      //
       // مهم: RealtimeStatusService.instance ثابت (static) وما بينعاد إنشاؤه
-      // بـ runApp — لو ضل الاستماع القديم شغال (من الحساب القديم)، شرط
+      // تلقائيًا — لو ضل الاستماع القديم شغال (من الحساب القديم)، شرط
       // "تشغيل مرة واحدة فقط" بداخل start() كان يمنع ربطه بحساب الدخول
       // الجديد، فيضل التحديث الفوري (حظر/تفعيل/توثيق) شغال على مستند
       // الحساب القديم للأبد. لازم نوقفه هون صريحًا قبل إعادة التشغيل.
       RealtimeStatusService.instance.stop();
       if (mounted) Navigator.of(context).pop();
-      runApp(const WaterkeeperApp());
+      restartWaterkeeperApp();
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -573,6 +583,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
   bool _loading = true;
   bool _requesting = false;
   String? _status; // null / pending / granted / denied / revoked
+  int _attempts = 0;
   String? _code;
   bool _verified = false;
   bool _rawVerified = false;
@@ -593,6 +604,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
 
   Future<void> _load() async {
     final status = await SubscriptionService.instance.getUniqueCodeRequestStatus();
+    final attempts = await SubscriptionService.instance.getUniqueCodeRequestAttempts();
     String? code;
     if (status == 'granted') {
       code = await StoreDirectoryService.instance.getOrCreateStoreCode();
@@ -609,6 +621,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
     final instagram = await LocalStoreService.instance.getString(StorageKeys.identityInstagram) ?? '';
     if (mounted) setState(() {
       _status = status;
+      _attempts = attempts;
       _code = code;
       _verified = verified;
       _rawVerified = rawVerified;
@@ -634,8 +647,10 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
   Future<void> _request() async {
     setState(() => _requesting = true);
     await SubscriptionService.instance.requestUniqueCode();
+    final attempts = await SubscriptionService.instance.getUniqueCodeRequestAttempts();
     if (mounted) setState(() {
       _status = 'pending';
+      _attempts = attempts;
       _requesting = false;
     });
   }
@@ -692,9 +707,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
               ),
             ],
           ] else if (_status == 'denied')
-            const Text('لم يتم منحك رقم فريد بموجب قرار من إدارة التطبيق',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600))
+            _deniedView()
           else if (_status == 'pending')
             Column(
               children: [
@@ -721,6 +734,40 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
             ),
         ],
       ),
+    );
+  }
+
+  /// بعد الرفض: لسا في محاولة متبقية؟ نعرض "لم يتم الموافقة حتى الآن" مع
+  /// زر لإعادة الطلب وعدد المحاولات المتبقية. خلصت المحاولات (محاولتين)؟
+  /// هون بس بتظهر رسالة الرفض النهائية بالأحمر — مو فور أول رفض متل قبل.
+  Widget _deniedView() {
+    final remaining = SubscriptionService.uniqueCodeMaxAttempts - _attempts;
+    if (remaining <= 0) {
+      return const Text('لم يتم منحك رقم فريد بموجب قرار من إدارة التطبيق',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600));
+    }
+    return Column(
+      children: [
+        const Text('لم يتم الموافقة حتى الآن',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.sage, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          child: AppButton(
+            onPressed: _requesting ? null : _request,
+            height: 46,
+            child: _requesting
+                ? const SizedBox(
+                    height: 16,
+                    width: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF1B1206)))
+                : Text(
+                    'طلب رقمي الفريد مجددًا (بقي لك $remaining ${remaining == 1 ? "محاولة" : "محاولات"})'),
+          ),
+        ),
+      ],
     );
   }
 
