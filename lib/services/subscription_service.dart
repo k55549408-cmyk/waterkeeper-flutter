@@ -349,7 +349,18 @@ class SubscriptionService {
   Future<String?> getUniqueCodeRequestStatus() =>
       _local.getString(StorageKeys.uniqueCodeRequest);
 
+  /// الحد الأقصى لعدد محاولات طلب الرقم الفريد. بعد الرفض، المتجر بقدر
+  /// يعيد الطلب لحد ما يوصل هاد العدد — بعدها بتظهر رسالة الرفض النهائية
+  /// وما بيضل في خيار طلب جديد. العداد محلي بحت (مثل عداد محاولات رمز
+  /// التجديد) وما بينتزامن مع فايرستور — مو محتاج الإدارة تشوفه.
+  static const int uniqueCodeMaxAttempts = 2;
+
+  Future<int> getUniqueCodeRequestAttempts() =>
+      _getInt(StorageKeys.uniqueCodeRequestAttempts);
+
   Future<void> requestUniqueCode() async {
+    final attempts = await getUniqueCodeRequestAttempts() + 1;
+    await _setInt(StorageKeys.uniqueCodeRequestAttempts, attempts);
     await _local.setString(StorageKeys.uniqueCodeRequest, 'pending');
     try {
       final deviceId = await getAccountKey();
