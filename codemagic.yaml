@@ -12,8 +12,11 @@ workflows:
           if [ ! -d "android" ]; then
             flutter create . --platforms=android --org com.waterkeeper --project-name waterkeeper_flutter
           fi
-      - name: Bump compileSdk to 36 for all modules (file_picker AAR metadata check)
+      - name: Bump compileSdk to 37 for all modules (file_picker AAR metadata check)
         script: |
+          # ⚠️ تحديث: كان 36 (آخر رقم رسمي وقت كتابة هالسكربت) — Android 17
+          # (API 37) صدرت رسميًا بمنتصف 2026 وصارت هي الأحدث فعليًا، فرفعنا
+          # الرقم هون بكل مكان (36 → 37) ليطابق آخر إصدار معروف فعليًا.
           # الخطأ كان بموديول file_picker نفسه. جرّبنا plugins.withId قبل هيك
           # بس طلع بيتنفذ بلحظة تطبيق البلجن (أول سطر بملف build.gradle تبع
           # file_picker)، وبعدين سكربت file_picker نفسه بيكمل ويعيد يحط
@@ -28,24 +31,24 @@ workflows:
           # "command a expects \ followed by text" على BSD sed تبع ماك وبتفشل
           # بصمت بدون ما توقف البيلد.
           ROOT_GRADLE_KTS="android/build.gradle.kts"
-          if [ -f "$ROOT_GRADLE_KTS" ] && ! grep -q "force-compileSdk-36" "$ROOT_GRADLE_KTS"; then
-            printf '\n// force-compileSdk-36\nsubprojects {\n    if (name != "app") {\n        afterEvaluate {\n            extensions.findByType(com.android.build.gradle.LibraryExtension::class.java)?.let {\n                it.compileSdk = 36\n            }\n        }\n    }\n}\n' >> "$ROOT_GRADLE_KTS"
+          if [ -f "$ROOT_GRADLE_KTS" ] && ! grep -q "force-compileSdk-37" "$ROOT_GRADLE_KTS"; then
+            printf '\n// force-compileSdk-37\nsubprojects {\n    if (name != "app") {\n        afterEvaluate {\n            extensions.findByType(com.android.build.gradle.LibraryExtension::class.java)?.let {\n                it.compileSdk = 37\n            }\n        }\n    }\n}\n' >> "$ROOT_GRADLE_KTS"
           fi
           ROOT_GRADLE_GROOVY="android/build.gradle"
-          if [ -f "$ROOT_GRADLE_GROOVY" ] && ! grep -q "force-compileSdk-36" "$ROOT_GRADLE_GROOVY"; then
-            printf '\n// force-compileSdk-36\nsubprojects {\n    if (project.name != "app") {\n        afterEvaluate {\n            if (project.hasProperty("android")) {\n                project.android.compileSdkVersion 36\n            }\n        }\n    }\n}\n' >> "$ROOT_GRADLE_GROOVY"
+          if [ -f "$ROOT_GRADLE_GROOVY" ] && ! grep -q "force-compileSdk-37" "$ROOT_GRADLE_GROOVY"; then
+            printf '\n// force-compileSdk-37\nsubprojects {\n    if (project.name != "app") {\n        afterEvaluate {\n            if (project.hasProperty("android")) {\n                project.android.compileSdkVersion 37\n            }\n        }\n    }\n}\n' >> "$ROOT_GRADLE_GROOVY"
           fi
           GRADLE_KTS="android/app/build.gradle.kts"
           if [ -f "$GRADLE_KTS" ]; then
-            perl -pi -e 's/compileSdk = flutter\.compileSdkVersion/compileSdk = 36/' "$GRADLE_KTS"
-            perl -pi -e 's/targetSdk = flutter\.targetSdkVersion/targetSdk = 36/' "$GRADLE_KTS"
+            perl -pi -e 's/compileSdk = flutter\.compileSdkVersion/compileSdk = 37/' "$GRADLE_KTS"
+            perl -pi -e 's/targetSdk = flutter\.targetSdkVersion/targetSdk = 37/' "$GRADLE_KTS"
           fi
           GRADLE_GROOVY="android/app/build.gradle"
           if [ -f "$GRADLE_GROOVY" ]; then
-            perl -pi -e 's/compileSdkVersion flutter\.compileSdkVersion/compileSdkVersion 36/' "$GRADLE_GROOVY"
-            perl -pi -e 's/compileSdk flutter\.compileSdkVersion/compileSdk 36/' "$GRADLE_GROOVY"
-            perl -pi -e 's/targetSdkVersion flutter\.targetSdkVersion/targetSdkVersion 36/' "$GRADLE_GROOVY"
-            perl -pi -e 's/targetSdk flutter\.targetSdkVersion/targetSdk 36/' "$GRADLE_GROOVY"
+            perl -pi -e 's/compileSdkVersion flutter\.compileSdkVersion/compileSdkVersion 37/' "$GRADLE_GROOVY"
+            perl -pi -e 's/compileSdk flutter\.compileSdkVersion/compileSdk 37/' "$GRADLE_GROOVY"
+            perl -pi -e 's/targetSdkVersion flutter\.targetSdkVersion/targetSdkVersion 37/' "$GRADLE_GROOVY"
+            perl -pi -e 's/targetSdk flutter\.targetSdkVersion/targetSdk 37/' "$GRADLE_GROOVY"
           fi
           if [ ! -f "$ROOT_GRADLE_KTS" ] && [ ! -f "$ROOT_GRADLE_GROOVY" ]; then
             echo "تحذير: ما لقيت android/build.gradle(.kts) — البيلد رح يفشل بخطأ compileSdk!"
