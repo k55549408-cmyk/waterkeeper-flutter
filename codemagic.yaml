@@ -2,6 +2,17 @@ workflows:
   android-build:
     name: Waterkeeper Android Build
     max_build_duration: 30
+    # ⚠️ هاد الكاش هو سبب البطء المتكرر (نص ساعة تقريبًا): ما كان في ولا
+    # سطر cache بالملف، يعني كل بيلد كان عم يعيد تحميل كل اعتماديات Gradle
+    # (Firebase, AndroidX, Google Play services...) وكل باكدجات pub من
+    # الصفر، تمامًا متل أول مرة. بإضافة هاد الكاش، أول بيلد بعد هالتعديل
+    # رح يضل بطيء (لأنو لسا ما في كاش محفوظ)، بس من البيلد يلي بعده البيلدات
+    # رح تصير أسرع بشكل محسوس لأنها رح تستخدم الكاش المحفوظ بدل ما تنزل
+    # كل شي من جديد.
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.gradle/caches
     environment:
       flutter: stable
       android_signing:
