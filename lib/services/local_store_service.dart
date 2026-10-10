@@ -1,30 +1,8 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/product.dart';
 import '../models/sale.dart';
 import '../models/debt.dart';
-
-/// ⚠️ مؤقت للتشخيص فقط (هيشال بعد ما نحل مشكلة فقدان الاسم/الاشتراك
-/// المتكرر) — بيسجّل خطوات switchToAccount وsyncDeviceStatusFromFirebase
-/// حتى تظهر مباشرة على الشاشة (main.dart) بدل ما نحتاج وصول لـ logcat.
-final ValueNotifier<String> debugDiagLog = ValueNotifier<String>('');
-
-void logDiag(String msg) {
-  final t = DateTime.now();
-  final time =
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
-  final lines = ['[$time] $msg', ...debugDiagLog.value.split('\n')]
-      .where((l) => l.isNotEmpty)
-      .take(8)
-      .toList();
-  debugDiagLog.value = lines.join('\n');
-}
-
-String shortId(String? id) {
-  if (id == null) return 'null';
-  return id.length > 6 ? id.substring(0, 6) : id;
-}
 
 /// يعادل مفاتيح localStorage في نسخة الـ PWA الأصلية.
 class StorageKeys {
@@ -42,6 +20,7 @@ class StorageKeys {
   static const biometricEnabled = 'waterkeeper_biometric_enabled_v1';
   static const nameChangeCount = 'waterkeeper_name_change_count_v1';
   static const uniqueCodeRequest = 'waterkeeper_unique_code_request_v1';
+  static const uniqueCodeRequestAttempts = 'waterkeeper_unique_code_request_attempts_v1';
   static const identityEmail = 'waterkeeper_identity_email_v1';
   static const identityWhatsapp = 'waterkeeper_identity_whatsapp_v1';
   static const identityInstagram = 'waterkeeper_identity_instagram_v1';
@@ -50,13 +29,6 @@ class StorageKeys {
   static const identityVisible = 'waterkeeper_identity_visible_v1';
   static const migratedToAccountKey = 'waterkeeper_migrated_to_account_v1';
   static const activeAccountUid = 'waterkeeper_active_account_uid_v1';
-  // مفتاح على مستوى الجهاز (ليس لكل حساب — مقصود، ما لازم يكون ضمن
-  // _accountDataKeys): true فقط بعد ما صاحب المحل ضغط فعليًا زر "تسجيل
-  // الدخول بحساب جوجل" مرة واحدة على هذا الجهاز وخلص. يُستخدم لإجبار
-  // ظهور شاشة التسجيل الإجباري أول مرة دايمًا، حتى لو جوجل بلاي سيرفس
-  // سجّلت دخول صامت تلقائيًا بالخلفية بدون أي ضغطة من المستخدم (بيصير
-  // على أجهزة فيها حساب جوجل واحد بس مع Credential Manager/One Tap).
-  static const signinScreenShown = 'waterkeeper_signin_screen_shown_v1';
 }
 
 class LocalStoreService {
@@ -215,6 +187,7 @@ class LocalStoreService {
     StorageKeys.biometricEnabled,
     StorageKeys.nameChangeCount,
     StorageKeys.uniqueCodeRequest,
+    StorageKeys.uniqueCodeRequestAttempts,
     StorageKeys.identityEmail,
     StorageKeys.identityWhatsapp,
     StorageKeys.identityInstagram,
@@ -274,7 +247,6 @@ class LocalStoreService {
   Future<void> switchToAccount(String uid) async {
     final prefs = await _prefs;
     final previousUid = prefs.getString(StorageKeys.activeAccountUid);
-    logDiag('switchToAccount: previousUid=${shortId(previousUid)} uid=${shortId(uid)}');
     if (previousUid == uid) return;
     if (previousUid == null) {
       // أول تشغيل لهذا المنطق على هذا الجهاز إطلاقًا — ما عندنا أي "حساب
@@ -290,7 +262,6 @@ class LocalStoreService {
     }
     await _snapshotAccountData(previousUid);
     final restored = await _restoreAccountData(uid);
-    logDiag('switchToAccount: تبديل فعلي ${shortId(previousUid)}→${shortId(uid)} استعادة=$restored');
     if (!restored) {
       for (final key in _accountDataKeys) {
         await prefs.remove(key);
