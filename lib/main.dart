@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'theme.dart';
+import 'debug_log.dart';
 import 'services/local_store_service.dart';
 import 'services/subscription_service.dart';
 import 'services/auth_service.dart';
