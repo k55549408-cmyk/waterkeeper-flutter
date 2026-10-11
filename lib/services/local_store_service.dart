@@ -29,6 +29,7 @@ class StorageKeys {
   static const identityVisible = 'waterkeeper_identity_visible_v1';
   static const migratedToAccountKey = 'waterkeeper_migrated_to_account_v1';
   static const activeAccountUid = 'waterkeeper_active_account_uid_v1';
+  static const signinScreenShown = 'waterkeeper_signin_screen_shown_v1';
 }
 
 class LocalStoreService {
