@@ -6,6 +6,7 @@ import 'firestore_service.dart';
 import 'auth_service.dart';
 import '../models/device.dart';
 import '../app_version.dart';
+import '../debug_log.dart';
 
 /// يعادل منطق التفعيل/الاشتراك (renewal code + expiry + تسجيل الجهاز) من نسخة الـ PWA.
 class SubscriptionService {
