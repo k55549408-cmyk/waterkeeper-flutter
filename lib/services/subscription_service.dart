@@ -145,8 +145,11 @@ class SubscriptionService {
       final doc = await FirestoreService.instance.fetchDeviceDoc(deviceId);
       final name = await _local.getString(StorageKeys.username) ?? '';
       if (doc.exists) {
-        await FirestoreService.instance
-            .registerOrUpdateDevice(deviceId, activeUntil: iso);
+        await FirestoreService.instance.registerOrUpdateDevice(
+          deviceId,
+          activeUntil: iso,
+          email: AuthService.instance.email,
+        );
         logDiag('تفعيل: كتب activeUntil=$iso لفايرستور بنجاح');
       } else {
         // إصلاح مطابق للـ PWA: "غير موجود" من الكاش المحلي لا يُعتبر دليلًا
@@ -166,6 +169,7 @@ class SubscriptionService {
           deviceId,
           activeUntil: iso,
           name: name,
+          email: AuthService.instance.email,
         );
         logDiag('تفعيل: أنشأنا doc جديد activeUntil=$iso');
       }
@@ -197,6 +201,7 @@ class SubscriptionService {
           deviceId,
           activeUntil: _defaultExpiry,
           name: name,
+          email: AuthService.instance.email,
         );
         await _local.setBool(StorageKeys.deviceRegistered, true);
         // نطابق محليًا نفس القيم الافتراضية يلي كتبناها للتو على السيرفر
