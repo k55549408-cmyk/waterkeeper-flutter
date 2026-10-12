@@ -241,6 +241,9 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               style: const TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
           Text('المعرّف: $deviceId',
               style: const TextStyle(color: AppColors.sage, fontSize: 11)),
+          if ((data['email'] as String?)?.isNotEmpty == true)
+            Text('البريد: ${data['email']}',
+                style: const TextStyle(color: AppColors.sage, fontSize: 11)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             _statusChip(isActive ? 'مفعّل حتى $activeUntilStr' : (isBlocked ? 'محظور' : 'غير مفعّل'), isActive),
