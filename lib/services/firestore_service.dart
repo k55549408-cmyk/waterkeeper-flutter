@@ -44,14 +44,21 @@ class FirestoreService {
   /// فعّل العميل اشتراكه محليًا. الحل: العميل يكتب فقط active_until/name
   /// (المسموح له بهم فعليًا)، وما بيحاول يكتب الحقول المحجوزة للأدمن —
   /// مستند جديد أصلًا بدون هالحقول بيعتبرهم false افتراضيًا بـ DeviceStatus.fromMap.
+  // ⚠️ ملاحظة: أضفنا email هون (لعرضه بلوحة الأدمن تحت المعرّف). بما إنه
+  // name كان أصلًا مسموح للعميل يكتبه من قبل، المفروض email يمشي بنفس
+  // المنطق (قواعد فايرستور عندك — حسب التعليق فوق — بترفض verified/
+  // blocked/deleted تحديدًا بدون الهاش، مو أي حقل جديد). لو طلع البريد ما
+  // عم يظهر بلوحة الأدمن بعد البناء، هيدا أول مكان نتأكد منه.
   Future<void> registerOrUpdateDevice(
     String deviceId, {
     required String activeUntil,
     String? name,
+    String? email,
   }) async {
     await _db.collection('devices').doc(deviceId).set({
       'active_until': activeUntil,
       if (name != null) 'name': name,
+      if (email != null) 'email': email,
     }, SetOptions(merge: true));
   }
 
