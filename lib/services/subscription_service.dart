@@ -235,6 +235,24 @@ class SubscriptionService {
       if (status.uniqueCodeRequest != null) {
         await _local.setString(StorageKeys.uniqueCodeRequest, status.uniqueCodeRequest!);
       }
+      // ⚠️ تصليح: هاد المسار (جهاز موجود مسبقًا بفايرستور) كان بس يقرأ
+      // الحالة وما يكتب شي أبدًا — يعني البريد (email) ما كان ينعكس إلا
+      // لجهاز جديد كليًا أو وقت التجديد (extendExpiryOneMonth). أغلب
+      // الأجهزة أصلًا مفعّلة من قبل وما رح تجدد قريبًا، فكان البريد ما رح
+      // يظهر بلوحة الأدمن إلهن أبدًا رغم إضافة الحقل. هلق منزامن البريد
+      // هون كمان، وبس لما يكون مختلف عن المخزّن (تفادي كتابة بلا داعي
+      // بكل فتح للتطبيق).
+      final storedEmail = doc.data()!['email'] as String?;
+      final currentEmail = AuthService.instance.email;
+      if (currentEmail != null &&
+          currentEmail.isNotEmpty &&
+          currentEmail != storedEmail) {
+        await FirestoreService.instance.registerOrUpdateDevice(
+          deviceId,
+          activeUntil: status.activeUntil ?? _defaultExpiry,
+          email: currentEmail,
+        );
+      }
       return false;
     } catch (e) {
       // لا اتصال؛ نعتمد على القيم المحلية المخزنة سابقًا
