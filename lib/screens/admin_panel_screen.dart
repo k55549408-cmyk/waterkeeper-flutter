@@ -243,49 +243,81 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               style: const TextStyle(color: AppColors.sage, fontSize: 11)),
           if ((data['email'] as String?)?.isNotEmpty == true)
             Text('البريد: ${data['email']}',
-                style: const TextStyle(color: AppColors.sage, fontSize: 11)),
+                style: const TextStyle(color: AppColors.gold, fontSize: 11)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             _statusChip(isActive ? 'مفعّل حتى $activeUntilStr' : (isBlocked ? 'محظور' : 'غير مفعّل'), isActive),
             _statusChip(isVerified ? 'موثّق ✓' : 'التوثيق ملغى', isVerified),
           ]),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: isDeleted
-                ? [
-                    _actionBtn('استعادة الكارت', AppColors.goldBright,
-                        () => _act(() => FirestoreService.instance.adminRestoreDevice(deviceId))),
-                    _actionBtn('حذف نهائي', AppColors.danger,
-                        () => _act(() => FirestoreService.instance.adminPermanentlyDeleteDevice(deviceId))),
-                  ]
-                : [
-                    _actionBtn('تفعيل لشهر', AppColors.goldBright, () => _act(() =>
-                        FirestoreService.instance.adminSetActiveUntil(
-                            deviceId, DateTime.now().add(const Duration(days: 30))))),
-                    _actionBtn('تفعيل دائم', AppColors.goldBright, () => _act(() {
-                          final now = DateTime.now();
-                          final in100Years =
-                              DateTime(now.year + 100, now.month, now.day);
-                          return FirestoreService.instance
-                              .adminSetActiveUntil(deviceId, in100Years);
-                        })),
-                    _actionBtn('إيقاف', AppColors.sage, () => _act(() =>
-                        FirestoreService.instance.adminSetActiveUntil(deviceId, null))),
-                    if (isBlocked)
-                      _actionBtn('فك الحظر', AppColors.sage,
-                          () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, false)))
-                    else
-                      _actionBtn('حظر', AppColors.danger,
-                          () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, true))),
-                    _actionBtn(isVerified ? 'إلغاء التوثيق' : 'استعادة التوثيق', AppColors.sage,
-                        () => _act(() =>
-                            FirestoreService.instance.adminSetVerified(deviceId, !isVerified))),
-                    _actionBtn('حذف', AppColors.danger,
-                        () => _act(() => FirestoreService.instance.adminSoftDeleteDevice(deviceId))),
+          if (isDeleted)
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _actionBtn('استعادة الكارت', AppColors.goldBright,
+                    () => _act(() => FirestoreService.instance.adminRestoreDevice(deviceId))),
+                _actionBtn('حذف نهائي', AppColors.danger,
+                    () => _act(() => FirestoreService.instance.adminPermanentlyDeleteDevice(deviceId))),
+              ],
+            )
+          else
+            // ⚠️ شبكة ثابتة (صفّين × 3 كبسات) بدل Wrap حر — قبل هيك كان زر
+            // "حذف" (سادس كبسة) ما بيلاقي مكان بالسطر الأول فينزل لحاله
+            // بسطر ثاني فاضي حواليه، فبيبين شكله مقطوع عن باقي الكبسات.
+            // هلق كل الكبسات دايمًا بنفس القياس وبنفس النسق مهما كان عرض
+            // الشاشة أو طول النص.
+            Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _actionBtn('تفعيل لشهر', AppColors.goldBright, () => _act(() =>
+                          FirestoreService.instance.adminSetActiveUntil(
+                              deviceId, DateTime.now().add(const Duration(days: 30))))),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _actionBtn('تفعيل دائم', AppColors.goldBright, () => _act(() {
+                            final now = DateTime.now();
+                            final in100Years =
+                                DateTime(now.year + 100, now.month, now.day);
+                            return FirestoreService.instance
+                                .adminSetActiveUntil(deviceId, in100Years);
+                          })),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _actionBtn('إيقاف', AppColors.sage, () => _act(() =>
+                          FirestoreService.instance.adminSetActiveUntil(deviceId, null))),
+                    ),
                   ],
-          ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: isBlocked
+                          ? _actionBtn('فك الحظر', AppColors.sage,
+                              () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, false)))
+                          : _actionBtn('حظر', AppColors.danger,
+                              () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, true))),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _actionBtn(isVerified ? 'إلغاء التوثيق' : 'استعادة التوثيق', AppColors.sage,
+                          () => _act(() =>
+                              FirestoreService.instance.adminSetVerified(deviceId, !isVerified))),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _actionBtn('حذف', AppColors.danger,
+                          () => _act(() => FirestoreService.instance.adminSoftDeleteDevice(deviceId))),
+                    ),
+                  ],
+                ),
+              ],
+            ),
         ],
           ),
         ),
@@ -317,12 +349,15 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         splashColor: color.withOpacity(.28),
         highlightColor: color.withOpacity(.12),
         child: Container(
+          alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: color.withOpacity(.45)),
           ),
-          child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 11)),
+          child: Text(label,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 11)),
         ),
       ),
     );
