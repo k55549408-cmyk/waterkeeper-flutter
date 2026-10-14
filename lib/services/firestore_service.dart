@@ -70,6 +70,18 @@ class FirestoreService {
     }, SetOptions(merge: true));
   }
 
+  /// ⚠️ مكتوبة لحالها (مش مع active_until أو name بنفس الكتابة) لأن قاعدة
+  /// الأمان بفايرستور (`allow update`) بتسمح فقط بتعديل حقل واحد معروف
+  /// بكل كتابة (active_until لحاله أو name لحاله) — أي كتابة بتلمس أكتر من
+  /// حقل بنفس الوقت بترفضها القاعدة كليًا بصمت. هيدا بالضبط كان سبب عدم
+  /// وصول البريد أبدًا، وكمان كان ممكن يكسر تجديد الاشتراك نفسه لو بقي
+  /// مدموج معه. لازم تضاف قاعدة `hasOnly(['email'])` مطابقة لقاعدة name.
+  Future<void> updateDeviceEmail(String deviceId, String email) async {
+    await _db.collection('devices').doc(deviceId).set({
+      'email': email,
+    }, SetOptions(merge: true));
+  }
+
   /// العميل بيطلب رقمه المميز من واجهة الدليل — حالة "pending" لحد ما
   /// يقرر المطوّر (منح/عدم منح) من لوحة تحكمه.
   Future<void> requestUniqueCode(String deviceId) =>
