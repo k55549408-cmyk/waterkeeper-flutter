@@ -145,11 +145,19 @@ class SubscriptionService {
       final doc = await FirestoreService.instance.fetchDeviceDoc(deviceId);
       final name = await _local.getString(StorageKeys.username) ?? '';
       if (doc.exists) {
+        // ⚠️ email ممنوع يترسل بنفس كتابة active_until هون: قاعدة الأمان
+        // بفايرستور بترفض أي تحديث بيلمس أكتر من حقل واحد مش معروف إلها
+        // بالضبط (active_until لحاله أو name لحاله) — فلو ضفنا email هون
+        // كان ممكن يكسر عملية التجديد نفسها كليًا، مش بس البريد. لهيك
+        // البريد إله كتابة منفصلة تمامًا بعدين.
         await FirestoreService.instance.registerOrUpdateDevice(
           deviceId,
           activeUntil: iso,
-          email: AuthService.instance.email,
         );
+        final email = AuthService.instance.email;
+        if (email != null && email.isNotEmpty) {
+          await FirestoreService.instance.updateDeviceEmail(deviceId, email);
+        }
         logDiag('تفعيل: كتب activeUntil=$iso لفايرستور بنجاح');
       } else {
         // إصلاح مطابق للـ PWA: "غير موجود" من الكاش المحلي لا يُعتبر دليلًا
@@ -235,23 +243,22 @@ class SubscriptionService {
       if (status.uniqueCodeRequest != null) {
         await _local.setString(StorageKeys.uniqueCodeRequest, status.uniqueCodeRequest!);
       }
-      // ⚠️ تصليح: هاد المسار (جهاز موجود مسبقًا بفايرستور) كان بس يقرأ
+      // ⚠️ تصليح 1: هاد المسار (جهاز موجود مسبقًا بفايرستور) كان بس يقرأ
       // الحالة وما يكتب شي أبدًا — يعني البريد (email) ما كان ينعكس إلا
       // لجهاز جديد كليًا أو وقت التجديد (extendExpiryOneMonth). أغلب
       // الأجهزة أصلًا مفعّلة من قبل وما رح تجدد قريبًا، فكان البريد ما رح
-      // يظهر بلوحة الأدمن إلهن أبدًا رغم إضافة الحقل. هلق منزامن البريد
-      // هون كمان، وبس لما يكون مختلف عن المخزّن (تفادي كتابة بلا داعي
-      // بكل فتح للتطبيق).
+      // يظهر بلوحة الأدمن إلهن أبدًا رغم إضافة الحقل.
+      // ⚠️ تصليح 2 (أهم): لازم البريد يترسل بكتابة منفصلة تمامًا عن أي حقل
+      // تاني — قاعدة الأمان بفايرستور بترفض أي تحديث بيلمس أكتر من حقل
+      // واحد مش معروف إلها بالضبط، فلو ضفناه مع active_until (متل أول
+      // محاولة) كانت الكتابة كلها (بما فيها التمديد نفسه لو كنا بمسار
+      // التجديد) بترفض بصمت.
       final storedEmail = doc.data()!['email'] as String?;
       final currentEmail = AuthService.instance.email;
       if (currentEmail != null &&
           currentEmail.isNotEmpty &&
           currentEmail != storedEmail) {
-        await FirestoreService.instance.registerOrUpdateDevice(
-          deviceId,
-          activeUntil: status.activeUntil ?? _defaultExpiry,
-          email: currentEmail,
-        );
+        await FirestoreService.instance.updateDeviceEmail(deviceId, currentEmail);
       }
       return false;
     } catch (e) {
