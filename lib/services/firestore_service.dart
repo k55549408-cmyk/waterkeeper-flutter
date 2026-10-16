@@ -62,13 +62,26 @@ class FirestoreService {
     }, SetOptions(merge: true));
   }
 
+  /// ⚠️ كتابة "تحديث فقط" لمستند موجود: بعكس set(merge) ما بتنشئ مستند
+  /// جديد لو المستند مش موجود (not-found بتنتجاهل بصمت). هيك ما بيرجع
+  /// يظهر كرت أدمن "شبح" لمتجر انحذف نهائيًا — سابقًا أي كتابة جزئية من
+  /// تطبيق الزبون (الرقم المميز عند كل رفع منتجات، الاسم، الإيميل، طلب
+  /// الرقم) كانت تعيد إنشاء المستند المحذوف بحقل واحد، فيبدو "الحذف
+  /// النهائي" كأنه ما اشتغل. الإنشاء الفعلي الأول بيضل حصرًا عبر
+  /// registerOrUpdateDevice.
+  Future<void> _updateIfExists(String deviceId, Map<String, dynamic> data) async {
+    try {
+      await _db.collection('devices').doc(deviceId).update(data);
+    } on FirebaseException catch (e) {
+      if (e.code == 'not-found') return;
+      rethrow;
+    }
+  }
+
   /// يحدّث اسم الجهاز فقط (بدون لمس active_until/verified/blocked) — يُستخدم
   /// لما العميل نفسه يعدّل اسمه من داخل التطبيق، عشان ينعكس فورًا بلوحة الأدمن.
-  Future<void> updateDeviceName(String deviceId, String name) async {
-    await _db.collection('devices').doc(deviceId).set({
-      'name': name,
-    }, SetOptions(merge: true));
-  }
+  Future<void> updateDeviceName(String deviceId, String name) =>
+      _updateIfExists(deviceId, {'name': name});
 
   /// ⚠️ مكتوبة لحالها (مش مع active_until أو name بنفس الكتابة) لأن قاعدة
   /// الأمان بفايرستور (`allow update`) بتسمح فقط بتعديل حقل واحد معروف
@@ -76,17 +89,13 @@ class FirestoreService {
   /// حقل بنفس الوقت بترفضها القاعدة كليًا بصمت. هيدا بالضبط كان سبب عدم
   /// وصول البريد أبدًا، وكمان كان ممكن يكسر تجديد الاشتراك نفسه لو بقي
   /// مدموج معه. لازم تضاف قاعدة `hasOnly(['email'])` مطابقة لقاعدة name.
-  Future<void> updateDeviceEmail(String deviceId, String email) async {
-    await _db.collection('devices').doc(deviceId).set({
-      'email': email,
-    }, SetOptions(merge: true));
-  }
+  Future<void> updateDeviceEmail(String deviceId, String email) =>
+      _updateIfExists(deviceId, {'email': email});
 
   /// العميل بيطلب رقمه المميز من واجهة الدليل — حالة "pending" لحد ما
   /// يقرر المطوّر (منح/عدم منح) من لوحة تحكمه.
   Future<void> requestUniqueCode(String deviceId) =>
-      _db.collection('devices').doc(deviceId).set(
-          {'unique_code_request': 'pending'}, SetOptions(merge: true));
+      _updateIfExists(deviceId, {'unique_code_request': 'pending'});
 
   Future<void> adminGrantUniqueCode(String deviceId) =>
       _db.collection('devices').doc(deviceId).set(
@@ -112,8 +121,7 @@ class FirestoreService {
   /// العميل (صاحب المتجر) بيكتب رقمه المميز بمستنده فور توليده محليًا —
   /// حتى تقدر واجهة المطوّر تعرضه بدون ما تحتاج تتواصل مع الـ Worker/D1.
   Future<void> reportUniqueCode(String deviceId, String code) =>
-      _db.collection('devices').doc(deviceId).set(
-          {'unique_code': code}, SetOptions(merge: true));
+      _updateIfExists(deviceId, {'unique_code': code});
 
   /// كل الأجهزة يلي طلبت رقمها المميز ولسا بانتظار قرار (pending) — تُعرض
   /// كبطاقات بواجهة المطوّر المخصصة لهاد الطلبات.
@@ -189,6 +197,10 @@ class FirestoreService {
       _db.collection('devices').doc(deviceId).set(
           {'deleted': false, ..._adminAuth}, SetOptions(merge: true));
 
+  /// حذف نهائي فعلي للمستند. قاعدة delete بتسمح فقط لو deleted==true (أو
+  /// adminHash مخزّن بالمستند) — زر الحذف النهائي بيظهر أصلًا على الكروت
+  /// المحذوفة فقط. تطبيق الزبون بيكتشف الغياب ويصفّر نفسه (انظر
+  /// syncDeviceStatusFromFirebase / RealtimeStatusService).
   Future<void> adminPermanentlyDeleteDevice(String deviceId) =>
       _db.collection('devices').doc(deviceId).delete();
 
