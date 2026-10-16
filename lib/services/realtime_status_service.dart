@@ -46,7 +46,23 @@ class RealtimeStatusService {
     _isFirstSnapshot = false;
     final fromCache = snap.metadata.isFromCache;
 
-    if (!snap.exists) return; // نفس حذر الـ PWA: لا نتصرف بغياب المستند
+    if (!snap.exists) {
+      // غياب مؤكد من السيرفر (مش كاش) لجهاز كان مسجّل فعليًا = حذف نهائي من
+      // لوحة الأدمن: تصفير محلي كامل وإعادة تشغيل. جهاز جديد لسا ما تسجّل
+      // (deviceRegistered=false) أو رد من الكاش بنتجاهله زي قبل.
+      if (!fromCache && await _local.getBool(StorageKeys.deviceRegistered)) {
+        await _local.resetKeepingDeviceIdentity();
+        _restartApp();
+      }
+      return;
+    }
+
+    // شبكة أمان ثانية لبريد الحساب: لو المستند (من السيرفر) ناقصه البريد أو
+    // مختلف عن حساب جوجل الحالي، منكتبه فورًا بدون انتظار إعادة تشغيل
+    // التطبيق. ما بيعمل حلقة: بعد الكتابة بيصير مطابق فبيوقف.
+    if (!fromCache) {
+      SubscriptionService.instance.syncEmailToAccountDoc(snap.id, snap.data());
+    }
 
     final status = DeviceStatus.fromMap(snap.id, snap.data()!);
 
