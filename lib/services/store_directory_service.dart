@@ -129,6 +129,43 @@ class StoreDirectoryService {
     }
   }
 
+  /// ⚠️ للأدمن فقط (الحذف النهائي): يشيل المتجر من دليل تطبيق الزبون عبر
+  /// كوده القديم — لأن حذف مستند فايرستور ما بيلمس جدول الـWorker/D1، وبدونه
+  /// كان يضل المتجر المحذوف ظاهر بالدليل بكوده القديم للأبد.
+  /// أولًا بنحاول الحذف الفعلي (POST /store/delete: يمسح صف المتجر ومنتجاته)،
+  /// ولو الـWorker القديم لسا ما اتحدّث (404) بنرجع لإخفائه (push مع
+  /// hidden:true، نفس آلية "سحب الرقم الفريد"). يرجع true إذا نجح أيٌّ منهما.
+  Future<bool> adminHideStoreByCode(String code, String name) async {
+    final headers = {
+      'Content-Type': 'application/json',
+      'X-App-Secret': WorkerConfig.appSecret,
+    };
+    bool ok(http.Response r) => r.statusCode >= 200 && r.statusCode < 300;
+    try {
+      final del = await http
+          .post(Uri.parse('${WorkerConfig.baseUrl}/store/delete'),
+              headers: headers, body: jsonEncode({'code': code}))
+          .timeout(const Duration(seconds: 8));
+      if (ok(del)) return true;
+    } catch (_) {}
+    try {
+      final hide = await http
+          .post(Uri.parse('${WorkerConfig.baseUrl}/store/push'),
+              headers: headers,
+              body: jsonEncode({
+                'code': code,
+                'name': name,
+                'verified': false,
+                'subscriptionActive': false,
+                'hidden': true,
+              }))
+          .timeout(const Duration(seconds: 8));
+      return ok(hide);
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// يرفع حقول "الهوية الرقمية" الاختيارية (إيميل / واتساب / إنستغرام).
   Future<void> pushIdentity({
     required String email,
