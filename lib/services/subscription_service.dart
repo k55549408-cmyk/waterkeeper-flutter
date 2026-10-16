@@ -418,16 +418,21 @@ class SubscriptionService {
   Future<int> getUniqueCodeRequestAttempts() =>
       _getInt(StorageKeys.uniqueCodeRequestAttempts);
 
-  Future<void> requestUniqueCode() async {
+  /// يرجّع false فقط إذا تأكد السيرفر إنه مستند هالحساب مش موجود (انحذف
+  /// حذفًا نهائيًا من لوحة المطوّر) — الطلب ما بيوصل للوحة بهاي الحالة،
+  /// والمتصل لازم يتعامل معها (تصفير + إعادة تسجيل). أي حالة تانية (نجاح، أو
+  /// بلا إنترنت) بترجّع true.
+  Future<bool> requestUniqueCode() async {
     final attempts = await getUniqueCodeRequestAttempts() + 1;
     await _setInt(StorageKeys.uniqueCodeRequestAttempts, attempts);
     await _local.setString(StorageKeys.uniqueCodeRequest, 'pending');
     try {
       final deviceId = await getAccountKey();
-      await FirestoreService.instance.requestUniqueCode(deviceId);
+      return await FirestoreService.instance.requestUniqueCode(deviceId);
     } catch (_) {
       // بدون إنترنت: الطلب بيضل محفوظ محليًا كـ pending، وبينبعت فعليًا
       // بأول مزامنة لاحقة تلقائيًا (نفس فلسفة باقي عمليات التزامن بالتطبيق).
+      return true;
     }
   }
 
