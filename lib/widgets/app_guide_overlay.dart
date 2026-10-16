@@ -646,7 +646,18 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
 
   Future<void> _request() async {
     setState(() => _requesting = true);
-    await SubscriptionService.instance.requestUniqueCode();
+    final reached = await SubscriptionService.instance.requestUniqueCode();
+    if (!reached) {
+      // مستند هالحساب انحذف نهائيًا من لوحة المطوّر لكن هالنسخة لسا شغالة
+      // ببياناتها القديمة — الطلب ما رح يوصل أبدًا. نصفّر ونعيد التسجيل من
+      // جديد (نفس تصرّف الحذف النهائي)، وبعدها بيقدر يطلب رقمه من حساب
+      // جديد فعلي ويوصل الطلب للوحة.
+      await LocalStoreService.instance.resetKeepingDeviceIdentity();
+      RealtimeStatusService.instance.stop();
+      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+      restartWaterkeeperApp();
+      return;
+    }
     final attempts = await SubscriptionService.instance.getUniqueCodeRequestAttempts();
     if (mounted) setState(() {
       _status = 'pending';
