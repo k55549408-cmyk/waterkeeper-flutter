@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
+import '../services/store_directory_service.dart';
 import '../theme.dart';
 
 import 'admin_issues_screen.dart';
@@ -70,7 +71,13 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     }).toList();
     if (_query.trim().isNotEmpty) {
       final q = _query.trim();
-      list = list.where((d) => ((d.data()['name'] ?? '') as String).contains(q)).toList();
+      final ql = q.toLowerCase();
+      list = list.where((d) {
+        final data = d.data();
+        final name = (data['name'] ?? '').toString();
+        final email = (data['email'] ?? '').toString().toLowerCase();
+        return name.contains(q) || email.contains(ql);
+      }).toList();
     }
     return list;
   }
@@ -89,6 +96,31 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
           SnackBar(content: Text('تعذّر تنفيذ العملية: $e')),
         );
       }
+    }
+    await _refresh();
+  }
+
+  /// حذف نهائي: لو المتجر كان عنده رقم فريد، أولًا بنخفيه من دليل تطبيق
+  /// الزبون (الـWorker/D1) بكوده القديم، وبعدين بنحذف مستند فايرستور. لو
+  /// فشل الإخفاء (بلا نت مثلًا) بيكمل الحذف بس بتظهر رسالة فيها الكود
+  /// لتخفيه يدويًا لاحقًا.
+  Future<void> _permanentlyDelete(String deviceId, Map<String, dynamic> data) async {
+    final code = (data['unique_code'] ?? '').toString();
+    String? warning;
+    if (code.isNotEmpty) {
+      final name = (data['name'] ?? '').toString();
+      final hidden = await StoreDirectoryService.instance.adminHideStoreByCode(code, name);
+      if (!hidden) {
+        warning = 'تم الحذف، لكن تعذّر إخفاء المتجر من دليل الزبائن — الكود القديم: $code';
+      }
+    }
+    try {
+      await FirestoreService.instance.adminPermanentlyDeleteDevice(deviceId);
+    } catch (e) {
+      warning = 'تعذّر الحذف النهائي: $e';
+    }
+    if (warning != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(warning)));
     }
     await _refresh();
   }
@@ -139,7 +171,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   style: const TextStyle(color: AppColors.ivory),
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
-                    hintText: 'ابحث باسم الجهاز...',
+                    hintText: 'ابحث بالاسم أو البريد...',
                     hintStyle: const TextStyle(color: Colors.white38),
                     prefixIcon: const Icon(Icons.search_rounded, color: AppColors.sage),
                     filled: true,
@@ -243,7 +275,10 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               style: const TextStyle(color: AppColors.sage, fontSize: 11)),
           if ((data['email'] as String?)?.isNotEmpty == true)
             Text('البريد: ${data['email']}',
-                style: const TextStyle(color: AppColors.gold, fontSize: 11)),
+                style: const TextStyle(color: AppColors.gold, fontSize: 11))
+          else
+            Text('البريد: لم يُسجَّل بعد (يظهر بأول فتح للتطبيق المحدّث)',
+                style: TextStyle(color: AppColors.sage.withOpacity(.7), fontSize: 11)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             _statusChip(isActive ? 'مفعّل حتى $activeUntilStr' : (isBlocked ? 'محظور' : 'غير مفعّل'), isActive),
@@ -258,7 +293,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                 _actionBtn('استعادة الكارت', AppColors.goldBright,
                     () => _act(() => FirestoreService.instance.adminRestoreDevice(deviceId))),
                 _actionBtn('حذف نهائي', AppColors.danger,
-                    () => _act(() => FirestoreService.instance.adminPermanentlyDeleteDevice(deviceId))),
+                    () => _permanentlyDelete(deviceId, data)),
               ],
             )
           else
