@@ -155,12 +155,15 @@ class LocalStoreService {
   Future<void> resetKeepingDeviceIdentity() async {
     final prefs = await _prefs;
     final deviceId = prefs.getString(StorageKeys.deviceId);
-    final wasRegistered = prefs.getBool(StorageKeys.deviceRegistered);
     await prefs.clear();
     if (deviceId != null) await prefs.setString(StorageKeys.deviceId, deviceId);
-    if (wasRegistered != null) {
-      await prefs.setBool(StorageKeys.deviceRegistered, wasRegistered);
-    }
+    // ⚠️ علامة "مسجّل" بتنمسح عمدًا (كانت بتنحفظ سابقًا): بعد الحذف النهائي
+    // لازم العميل يقدر يسجّل من جديد بنفس الحساب كصفحة بيضا (اسم جديد،
+    // بيانات جديدة). لو ضلت true كان التطبيق يعتبر إنه "انحذف عمدًا" ولا
+    // ينشئ له مستند أبدًا.
+    // وعلامة الترحيل بتنحط true حتى ما يعاد نسخ مستند قديم (مفتاحه
+    // deviceId) فوق الحساب الجديد النظيف.
+    await prefs.setBool(StorageKeys.migratedToAccountKey, true);
   }
 
   // ---------- بيانات كل حساب جوجل منفصلة عن الباقي على نفس الجهاز ----------
