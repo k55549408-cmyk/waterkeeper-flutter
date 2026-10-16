@@ -69,11 +69,14 @@ class FirestoreService {
   /// الرقم) كانت تعيد إنشاء المستند المحذوف بحقل واحد، فيبدو "الحذف
   /// النهائي" كأنه ما اشتغل. الإنشاء الفعلي الأول بيضل حصرًا عبر
   /// registerOrUpdateDevice.
-  Future<void> _updateIfExists(String deviceId, Map<String, dynamic> data) async {
+  /// يرجّع true إذا انكتب التحديث، و false إذا المستند مش موجود فعليًا على
+  /// السيرفر (not-found).
+  Future<bool> _updateIfExists(String deviceId, Map<String, dynamic> data) async {
     try {
       await _db.collection('devices').doc(deviceId).update(data);
+      return true;
     } on FirebaseException catch (e) {
-      if (e.code == 'not-found') return;
+      if (e.code == 'not-found') return false;
       rethrow;
     }
   }
@@ -94,7 +97,9 @@ class FirestoreService {
 
   /// العميل بيطلب رقمه المميز من واجهة الدليل — حالة "pending" لحد ما
   /// يقرر المطوّر (منح/عدم منح) من لوحة تحكمه.
-  Future<void> requestUniqueCode(String deviceId) =>
+  /// يرجّع false إذا مستند الحساب مش موجود على السيرفر (انحذف حذفًا نهائيًا)
+  /// — يعني الطلب ما وصل ولن يوصل أبدًا للوحة المطوّر.
+  Future<bool> requestUniqueCode(String deviceId) =>
       _updateIfExists(deviceId, {'unique_code_request': 'pending'});
 
   Future<void> adminGrantUniqueCode(String deviceId) =>
