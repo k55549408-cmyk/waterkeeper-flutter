@@ -176,7 +176,7 @@ class SubscriptionService {
         await FirestoreService.instance.registerOrUpdateDevice(
           deviceId,
           activeUntil: iso,
-          name: name,
+          name: name.isEmpty ? null : name,
           email: AuthService.instance.email,
         );
         logDiag('تفعيل: أنشأنا doc جديد activeUntil=$iso');
@@ -203,12 +203,21 @@ class SubscriptionService {
         if (doc.metadata.isFromCache) return false;
         final alreadyRegistered =
             await _local.getBool(StorageKeys.deviceRegistered);
-        if (alreadyRegistered) return false; // نعتمد على آخر حالة محفوظة محليًا
+        if (alreadyRegistered) {
+          // ⚠️ تأكيد من السيرفر (مش كاش) إنه المستند مش موجود، بينما هالجهاز
+          // كان مسجّل فعليًا قبل: يعني الأدمن عمل "حذف نهائي". نصفّر كل شيء
+          // محليًا (نفس تصرّف deleted:true) وبيرجع يسجّل من جديد بنفس
+          // الحساب كحساب جديد كليًا.
+          logDiag('sync: المستند انحذف نهائيًا من السيرفر — تصفير محلي');
+          await _local.resetKeepingDeviceIdentity();
+          return true;
+        }
         final name = await _local.getString(StorageKeys.username) ?? '';
         await FirestoreService.instance.registerOrUpdateDevice(
           deviceId,
           activeUntil: _defaultExpiry,
-          name: name,
+          // قاعدة create بترفض name فاضي — منرسله فقط لو موجود
+          name: name.isEmpty ? null : name,
           email: AuthService.instance.email,
         );
         await _local.setBool(StorageKeys.deviceRegistered, true);
@@ -226,6 +235,11 @@ class SubscriptionService {
       if (!doc.metadata.isFromCache) {
         await _local.setBool(StorageKeys.deviceRegistered, true);
       }
+      // ⚠️ البريد بكتابة مستقلة ومبكرة (قبل أي parsing أو كتابة محلية): سابقًا
+      // كان آخر خطوة بالدالة، فأي استثناء قبله (مثلًا حقل بنوع غير متوقع
+      // بمستند قديم، أو فشل تخزين محلي) كان يتخطّاه بصمت وبيضل كرت هالزبون
+      // بلا بريد للأبد.
+      await syncEmailToAccountDoc(deviceId, doc.data());
       final status = DeviceStatus.fromMap(doc.id, doc.data()!);
       logDiag('sync: deleted=${status.deleted} activeUntil=${status.activeUntil} blocked=${status.blocked}');
       if (status.deleted) {
@@ -243,28 +257,43 @@ class SubscriptionService {
       if (status.uniqueCodeRequest != null) {
         await _local.setString(StorageKeys.uniqueCodeRequest, status.uniqueCodeRequest!);
       }
-      // ⚠️ تصليح 1: هاد المسار (جهاز موجود مسبقًا بفايرستور) كان بس يقرأ
-      // الحالة وما يكتب شي أبدًا — يعني البريد (email) ما كان ينعكس إلا
-      // لجهاز جديد كليًا أو وقت التجديد (extendExpiryOneMonth). أغلب
-      // الأجهزة أصلًا مفعّلة من قبل وما رح تجدد قريبًا، فكان البريد ما رح
-      // يظهر بلوحة الأدمن إلهن أبدًا رغم إضافة الحقل.
-      // ⚠️ تصليح 2 (أهم): لازم البريد يترسل بكتابة منفصلة تمامًا عن أي حقل
-      // تاني — قاعدة الأمان بفايرستور بترفض أي تحديث بيلمس أكتر من حقل
-      // واحد مش معروف إلها بالضبط، فلو ضفناه مع active_until (متل أول
-      // محاولة) كانت الكتابة كلها (بما فيها التمديد نفسه لو كنا بمسار
-      // التجديد) بترفض بصمت.
-      final storedEmail = doc.data()!['email'] as String?;
-      final currentEmail = AuthService.instance.email;
-      if (currentEmail != null &&
-          currentEmail.isNotEmpty &&
-          currentEmail != storedEmail) {
-        await FirestoreService.instance.updateDeviceEmail(deviceId, currentEmail);
-      }
       return false;
     } catch (e) {
       // لا اتصال؛ نعتمد على القيم المحلية المخزنة سابقًا
       logDiag('sync: فشل! ${e.toString().substring(0, e.toString().length > 60 ? 60 : e.toString().length)}');
       return false;
+    }
+  }
+
+  /// يضمن إنّ مستند الحساب بفايرستور فيه بريد حساب جوجل الحالي (يلي سجّل
+  /// دخوله فعليًا) — بكتابة منفصلة تمامًا عن أي حقل تاني، لأن قاعدة الأمان
+  /// بترفض أي تحديث بيلمس أكتر من حقل واحد معروف بنفس الكتابة.
+  ///
+  /// [existingData] = بيانات المستند الحالية لو معروفة (من get أو من مستمع
+  /// realtime)؛ لو null منقرأها هون. ما بتكتب إذا المستند مش موجود (الإنشاء
+  /// الأول بيحمل البريد أصلًا من registerOrUpdateDevice) ولا إذا البريد
+  /// مطابق. أي فشل (قواعد/إنترنت) بيتسجّل بالـ diag بدل ما يضيع بصمت،
+  /// وبيعاد المحاولة تلقائيًا بأول مزامنة/تشغيل لاحق.
+  Future<void> syncEmailToAccountDoc(
+    String deviceId,
+    Map<String, dynamic>? existingData,
+  ) async {
+    try {
+      final currentEmail = AuthService.instance.email;
+      if (currentEmail == null || currentEmail.isEmpty) return;
+      var data = existingData;
+      if (data == null) {
+        final doc = await FirestoreService.instance.fetchDeviceDoc(deviceId);
+        if (!doc.exists) return;
+        data = doc.data();
+      }
+      final stored = data?['email'];
+      if (stored is String && stored == currentEmail) return;
+      await FirestoreService.instance.updateDeviceEmail(deviceId, currentEmail);
+      logDiag('email: كتبنا البريد لمستند ${shortId(deviceId)}');
+    } catch (e) {
+      final msg = e.toString();
+      logDiag('email: فشل كتابة البريد! ${msg.substring(0, msg.length > 80 ? 80 : msg.length)}');
     }
   }
 
