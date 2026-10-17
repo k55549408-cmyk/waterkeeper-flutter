@@ -194,20 +194,18 @@ class FirestoreService {
       _db.collection('devices').doc(deviceId).set(
           {'verified': verified, ..._adminAuth}, SetOptions(merge: true));
 
-  Future<void> adminSoftDeleteDevice(String deviceId) =>
-      _db.collection('devices').doc(deviceId).set(
-          {'deleted': true, ..._adminAuth}, SetOptions(merge: true));
-
-  Future<void> adminRestoreDevice(String deviceId) =>
-      _db.collection('devices').doc(deviceId).set(
-          {'deleted': false, ..._adminAuth}, SetOptions(merge: true));
-
-  /// حذف نهائي فعلي للمستند. قاعدة delete بتسمح فقط لو deleted==true (أو
-  /// adminHash مخزّن بالمستند) — زر الحذف النهائي بيظهر أصلًا على الكروت
-  /// المحذوفة فقط. تطبيق الزبون بيكتشف الغياب ويصفّر نفسه (انظر
-  /// syncDeviceStatusFromFirebase / RealtimeStatusService).
-  Future<void> adminPermanentlyDeleteDevice(String deviceId) =>
-      _db.collection('devices').doc(deviceId).delete();
+  /// الحذف الوحيد المتبقي (النهائي). خطوتين:
+  /// 1) نكتب deleted:true + adminHash — لأن قاعدة delete بتسمح فقط لو
+  ///    المستند عليه deleted==true أو adminHash مخزّن فيه، وكرت ما لمسه
+  ///    الأدمن قبل هيك ما عنده ولا واحد منهم (فكان الحذف بيترفض). وكمان
+  ///    بتوصل للعميل المفتوح إشارة حذف فورية قبل ما يغيب المستند.
+  /// 2) نحذف المستند فعليًا. تطبيق الزبون بيكتشف الحذف ويصفّر نفسه (انظر
+  ///    syncDeviceStatusFromFirebase / RealtimeStatusService).
+  Future<void> adminPermanentlyDeleteDevice(String deviceId) async {
+    final ref = _db.collection('devices').doc(deviceId);
+    await ref.set({'deleted': true, ..._adminAuth}, SetOptions(merge: true));
+    await ref.delete();
+  }
 
   /// فحص إجباري لا يمكن الالتفاف عليه بإعادة تثبيت التطبيق: بما إنو مفتاح
   /// مستند فايرستور صار uid حساب جوجل نفسه (مو deviceId عشوائي)، أي حظر
