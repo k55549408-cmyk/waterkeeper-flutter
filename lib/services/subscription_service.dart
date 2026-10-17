@@ -243,6 +243,14 @@ class SubscriptionService {
       final status = DeviceStatus.fromMap(doc.id, doc.data()!);
       logDiag('sync: deleted=${status.deleted} activeUntil=${status.activeUntil} blocked=${status.blocked}');
       if (status.deleted) {
+        // ⚠️ التصفير فقط بتأكيد من السيرفر (مش كاش): لو المستند وصل من الكاش
+        // المحلي القديم (مثلًا بعد ما الأدمن شال علامة deleted)، تصفير
+        // الجهاز بناءً عليه كان بيرجّع العميل لشاشة تسجيل الدخول بحلقة
+        // متكررة رغم إنه المستند الفعلي على السيرفر سليم.
+        if (doc.metadata.isFromCache) {
+          logDiag('sync: deleted من الكاش فقط — تجاهلنا (بانتظار تأكيد السيرفر)');
+          return false;
+        }
         // تأكيد صريح من لوحة الأدمن — نصفّر كل شيء محليًا فيما عدا هوية الجهاز.
         await _local.resetKeepingDeviceIdentity();
         return true;
