@@ -240,6 +240,34 @@ class FirestoreService {
     return snap.docs.map((d) => Issue.fromMap(d.id, d.data())).toList();
   }
 
+  /// عدد بلاغات هالحساب يلي انرسلت من [sinceMs] وما بعد (على السيرفر، مش
+  /// الكاش) — لتطبيق الحد اليومي. الفلترة بالتطبيق مش بالاستعلام عشان ما
+  /// نحتاج فهرس مركّب بفايرستور (تساوي + نطاق على حقلين مختلفين).
+  Future<int> countIssuesSince(String deviceId, int sinceMs) async {
+    final snap = await _db
+        .collection('issues')
+        .where('deviceId', isEqualTo: deviceId)
+        .get(const GetOptions(source: Source.server));
+    return snap.docs.where((d) => ((d.data()['createdAt'] ?? 0) as num) >= sinceMs).length;
+  }
+
+  /// يحذف كل بلاغات هالجهاز (ومحادثاتها مع المطوّر) من السيرفر نهائيًا —
+  /// قاعدة issues بتسمح بالحذف. بدفعات (حد Firestore 500 عملية بالدفعة).
+  Future<void> deleteAllIssuesForDevice(String deviceId) async {
+    final snap = await _db
+        .collection('issues')
+        .where('deviceId', isEqualTo: deviceId)
+        .get(const GetOptions(source: Source.server));
+    final docs = snap.docs;
+    for (var i = 0; i < docs.length; i += 400) {
+      final batch = _db.batch();
+      for (final d in docs.skip(i).take(400)) {
+        batch.delete(d.reference);
+      }
+      await batch.commit();
+    }
+  }
+
   Future<List<Issue>> fetchAllIssues() async {
     final snap = await _db.collection('issues').get();
     return snap.docs.map((d) => Issue.fromMap(d.id, d.data())).toList();
