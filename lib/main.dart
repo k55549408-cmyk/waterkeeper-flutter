@@ -277,6 +277,16 @@ class _StartupGateState extends State<_StartupGate> {
   /// (خلفية التطبيق الغامقة الموحّدة) أثناء هذا الفحص السريع يحل المشكلة
   /// تمامًا — الشاشة المضيئة ما عم تُبنى إطلاقًا إلا لو فعليًا رح تُعرض.
   Future<void> _bootDecideSignIn() async {
+    // ⚠️ حارس أمان أخير: مهما كان سبب التعليق (شبكة، فايرستور، أي خطوة
+    // غير متوقعة)، التطبيق ما بيضل عالق على شاشة التحميل أكتر من 15 ثانية —
+    // بيكمل لقفل الـPIN (لو الجلسة موجودة) أو لشاشة تسجيل الدخول، بنفس
+    // فلسفة "بلا إنترنت: منعتمد على آخر حالة محلية".
+    Future.delayed(const Duration(seconds: 15), () {
+      if (!mounted || _stage != _Stage.loading) return;
+      logDiag('boot: حارس 15 ثانية — فكّينا شاشة التحميل');
+      setState(() => _stage =
+          AuthService.instance.isSignedIn ? _Stage.locked : _Stage.googleSignIn);
+    });
     final shownBefore =
         await LocalStoreService.instance.getBool(StorageKeys.signinScreenShown);
     if (shownBefore && AuthService.instance.isSignedIn) {
@@ -299,8 +309,15 @@ class _StartupGateState extends State<_StartupGate> {
     // للحساب القديم، ممكن ياخد اسم الحساب القديم قبل ما ينمسح ويسجّله على
     // حساب جوجل الجديد بالغلط، أو يتسابق معه بأي ترتيب غير متوقع.
     try {
+      // ⚠️ بحد زمني: هالخطوة بتتصل بفايرستور (قراءة + كتابة) بدون أي timeout
+      // داخلها — لو الاتصال علّق (شبكة ضعيفة/محجوبة، أو كتابة ما إجاها رد
+      // من السيرفر) كانت شاشة "جاري التأكد من حسابك..." تضل للأبد. هلق بعد
+      // 6 ثواني منكمل (الترحيل بيعاد تلقائيًا بأول تسجيل دخول لاحق).
       await SubscriptionService.instance
-          .migrateLegacyDeviceToAccountIfNeeded();
+          .migrateLegacyDeviceToAccountIfNeeded()
+          .timeout(const Duration(seconds: 6), onTimeout: () {
+        logDiag('boot: انتهت مهلة ترحيل الحساب القديم — منكمل');
+      });
       final uid = AuthService.instance.uid;
       if (uid != null) {
         // لو اختلف الحساب عن آخر حساب كان مسجّل دخول على هذا الجهاز: نحفظ
