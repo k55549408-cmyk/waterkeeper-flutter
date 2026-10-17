@@ -314,6 +314,7 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       backgroundColor: AppColors.panel2,
       title: Text(widget.existing == null ? 'إضافة منتج' : 'تعديل منتج',
           style: const TextStyle(color: AppColors.ivory)),
@@ -391,67 +392,100 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
     );
   }
 
+  /// ⚠️ سطرين بدل سطر واحد: سابقًا كان بنفس السطر خانتين (اسم النوع +
+  /// السعر) + 3 أزرار + عدّاد، فبحوار ضيق ما كان يضل للخانتين عرض كافي —
+  /// حشوة الخانة (18 من كل جهة بالثيم) كانت تاكل مساحة النص كلها، فالنص
+  /// المكتوب ما كان بيبين. هلق: سطر للخانتين بعرض كامل، وسطر تحته للكمية
+  /// والحذف. وكل خانة إلها key ثابت (id النوع) حتى ما تتلخبط القيم عند
+  /// حذف نوع من النص.
   Widget _variantRow(int idx, ProductVariant v) {
+    const fieldPad = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
         children: [
-          Expanded(
-            flex: 3,
-            child: TextFormField(
-              initialValue: v.name,
-              style: const TextStyle(color: AppColors.ivory, fontSize: 13),
-              decoration: const InputDecoration(hintText: 'اسم النوع (مثال: كبير)', hintStyle: TextStyle(fontSize: 12)),
-              onChanged: (val) => _variants[idx] = ProductVariant(
-                  id: _variants[idx].id, name: val, price: _variants[idx].price, stock: _variants[idx].stock),
-            ),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: TextFormField(
+                  key: ValueKey('vname_${v.id}'),
+                  initialValue: v.name,
+                  style: const TextStyle(color: AppColors.ivory, fontSize: 14),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    contentPadding: fieldPad,
+                    hintText: 'اسم النوع (مثال: كبير)',
+                    hintStyle: TextStyle(fontSize: 12),
+                  ),
+                  onChanged: (val) => _variants[idx] = ProductVariant(
+                      id: _variants[idx].id, name: val, price: _variants[idx].price, stock: _variants[idx].stock),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: TextFormField(
+                  key: ValueKey('vprice_${v.id}'),
+                  initialValue: v.price == 0 ? '' : v.price.toString(),
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(color: AppColors.ivory, fontSize: 14),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    contentPadding: fieldPad,
+                    hintText: 'السعر',
+                    hintStyle: TextStyle(fontSize: 12),
+                  ),
+                  onChanged: (val) => _variants[idx] = ProductVariant(
+                      id: _variants[idx].id,
+                      name: _variants[idx].name,
+                      price: double.tryParse(_normalizeDigits(val)) ?? 0,
+                      stock: _variants[idx].stock),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 6),
-          Expanded(
-            flex: 2,
-            child: TextFormField(
-              initialValue: v.price == 0 ? '' : v.price.toString(),
-              keyboardType: TextInputType.number,
-              style: const TextStyle(color: AppColors.ivory, fontSize: 13),
-              decoration: const InputDecoration(hintText: 'السعر', hintStyle: TextStyle(fontSize: 12)),
-              onChanged: (val) => _variants[idx] = ProductVariant(
-                  id: _variants[idx].id,
-                  name: _variants[idx].name,
-                  price: double.tryParse(_normalizeDigits(val)) ?? 0,
-                  stock: _variants[idx].stock),
-            ),
-          ),
-          const SizedBox(width: 6),
-          IconButton(
-            iconSize: 18,
-            color: AppColors.sage,
-            onPressed: () => setState(() {
-              final cur = _variants[idx];
-              final nv = cur.stock > 0 ? cur.stock - 1 : 0;
-              _variants[idx] = ProductVariant(id: cur.id, name: cur.name, price: cur.price, stock: nv);
-            }),
-            icon: const Icon(Icons.remove_circle_outline),
-          ),
-          SizedBox(
-            width: 26,
-            child: Text('${v.stock}',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: v.stock <= 0 ? AppColors.danger : AppColors.ivory, fontSize: 13)),
-          ),
-          IconButton(
-            iconSize: 18,
-            color: AppColors.sage,
-            onPressed: () => setState(() {
-              final cur = _variants[idx];
-              _variants[idx] = ProductVariant(id: cur.id, name: cur.name, price: cur.price, stock: cur.stock + 1);
-            }),
-            icon: const Icon(Icons.add_circle_outline),
-          ),
-          IconButton(
-            iconSize: 18,
-            color: AppColors.danger,
-            onPressed: () => _removeVariant(idx),
-            icon: const Icon(Icons.close_rounded),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              const Text('الكمية', style: TextStyle(color: AppColors.sage, fontSize: 11)),
+              IconButton(
+                iconSize: 20,
+                visualDensity: VisualDensity.compact,
+                color: AppColors.sage,
+                onPressed: () => setState(() {
+                  final cur = _variants[idx];
+                  final nv = cur.stock > 0 ? cur.stock - 1 : 0;
+                  _variants[idx] = ProductVariant(id: cur.id, name: cur.name, price: cur.price, stock: nv);
+                }),
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              SizedBox(
+                width: 28,
+                child: Text('${v.stock}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: v.stock <= 0 ? AppColors.danger : AppColors.ivory, fontSize: 14)),
+              ),
+              IconButton(
+                iconSize: 20,
+                visualDensity: VisualDensity.compact,
+                color: AppColors.sage,
+                onPressed: () => setState(() {
+                  final cur = _variants[idx];
+                  _variants[idx] = ProductVariant(id: cur.id, name: cur.name, price: cur.price, stock: cur.stock + 1);
+                }),
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                iconSize: 20,
+                visualDensity: VisualDensity.compact,
+                color: AppColors.danger,
+                onPressed: () => _removeVariant(idx),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
           ),
         ],
       ),
