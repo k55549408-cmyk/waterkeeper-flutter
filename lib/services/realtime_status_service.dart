@@ -71,6 +71,8 @@ class RealtimeStatusService {
     }
 
     if (status.deleted) {
+      // نفس القاعدة: ما منصفّر بناءً على نسخة كاش قديمة — بس بتأكيد السيرفر.
+      if (fromCache) return;
       await _local.resetKeepingDeviceIdentity();
       _restartApp();
       return;
