@@ -20,7 +20,6 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   bool _loading = true;
   bool _loadingMore = false;
   bool _reachedEnd = false;
-  bool _showDeleted = true;
   String _query = '';
 
   @override
@@ -66,7 +65,6 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   List<QueryDocumentSnapshot<Map<String, dynamic>>> get _visible {
     var list = _docs.where((d) {
       final data = d.data();
-      if (!_showDeleted && data['deleted'] == true) return false;
       return true;
     }).toList();
     if (_query.trim().isNotEmpty) {
@@ -98,6 +96,29 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       }
     }
     await _refresh();
+  }
+
+  /// الحذف النهائي صار بضغطة وحدة على أي كرت، فبنطلب تأكيد صريح قبل التنفيذ.
+  Future<void> _confirmPermanentDelete(String deviceId, Map<String, dynamic> data) async {
+    final name = (data['name'] ?? 'جهاز بدون اسم').toString();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تأكيد الحذف النهائي'),
+        content: Text(
+            'سيُحذف حساب "$name" نهائيًا من السيرفر، وتُمسح كل بيانات تطبيقه '
+            '(منتجات/مبيعات/ديون) عند أول فتح، ويُزال من دليل الزبائن. '
+            'لا يمكن التراجع. إذا بدك تمنعه من الدخول استخدم "حظر" بدل الحذف.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف نهائي', style: TextStyle(color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await _permanentlyDelete(deviceId, data);
   }
 
   /// حذف نهائي: لو المتجر كان عنده رقم فريد، أولًا بنخفيه من دليل تطبيق
@@ -188,23 +209,6 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                InkWell(
-                  onTap: () => setState(() => _showDeleted = !_showDeleted),
-                  child: Row(
-                    children: [
-                      Checkbox(
-                        value: _showDeleted,
-                        onChanged: (v) => setState(() => _showDeleted = v ?? true),
-                        activeColor: AppColors.goldBright,
-                      ),
-                      const Expanded(
-                        child: Text('إظهار الكروت المحذوفة أيضًا',
-                            style: TextStyle(color: AppColors.sage, fontSize: 12)),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
                 if (visible.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 30),
@@ -266,7 +270,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                 color: AppColors.danger.withOpacity(.2),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Text('⚠ هذا الكارت محذوف',
+              child: const Text('⚠ كارت محذوف (قديم) — احذفه نهائيًا لتنظيفه',
                   style: TextStyle(color: Color(0xFFFFB4B4), fontWeight: FontWeight.bold, fontSize: 11)),
             ),
           Text((data['name'] ?? 'جهاز بدون اسم').toString(),
@@ -290,10 +294,8 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               spacing: 6,
               runSpacing: 6,
               children: [
-                _actionBtn('استعادة الكارت', AppColors.goldBright,
-                    () => _act(() => FirestoreService.instance.adminRestoreDevice(deviceId))),
                 _actionBtn('حذف نهائي', AppColors.danger,
-                    () => _permanentlyDelete(deviceId, data)),
+                    () => _confirmPermanentDelete(deviceId, data)),
               ],
             )
           else
@@ -346,8 +348,8 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     ),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: _actionBtn('حذف', AppColors.danger,
-                          () => _act(() => FirestoreService.instance.adminSoftDeleteDevice(deviceId))),
+                      child: _actionBtn('حذف نهائي', AppColors.danger,
+                          () => _confirmPermanentDelete(deviceId, data)),
                     ),
                   ],
                 ),
