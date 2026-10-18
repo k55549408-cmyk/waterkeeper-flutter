@@ -25,28 +25,13 @@ class GoogleSignInScreen extends StatefulWidget {
 }
 
 class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
-  bool _checking = true;
+  // ⚠️ ما عاد في مرحلة "فحص" داخل هالشاشة: قرار (تجاوزها أو عرضها) صار كله
+  // بالـ _StartupGate (_bootDecideSignIn) قبل ما تنبني. سابقًا كان _bootCheck
+  // هون يعمل فحص تاني ويستنى onSignedIn() — ولو انعلق أو رمى خطأ كانت تضل
+  // شاشة دوّارة فاتحة للأبد (الحالة اللي ظهرت بعد الحذف النهائي).
+  final bool _checking = false;
   bool _signingIn = false;
   String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _bootCheck();
-  }
-
-  Future<void> _bootCheck() async {
-    final shownBefore =
-        await LocalStoreService.instance.getBool(StorageKeys.signinScreenShown);
-    if (shownBefore && AuthService.instance.isSignedIn) {
-      // ظهرت هاي الشاشة من قبل على هذا الجهاز وصار تسجيل دخول فعلي منها،
-      // ومسجّل دخوله حاليًا (الجلسة محفوظة) — نكمل مباشرة بدون ما يشوف
-      // المستخدم هاي الشاشة تاني.
-      await widget.onSignedIn();
-      return;
-    }
-    setState(() => _checking = false);
-  }
 
   Future<void> _signIn() async {
     setState(() {
