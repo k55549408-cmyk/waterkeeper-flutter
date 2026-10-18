@@ -17,6 +17,17 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
   bool _loading = true;
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _docs = [];
 
+  /// كم متجر عنده نفس الرقم الفريد — لتنبيه المطوّر لأي تكرار.
+  Map<String, int> get _codeCounts {
+    final m = <String, int>{};
+    for (final d in _docs) {
+      final c = (d.data()['unique_code'] ?? '').toString();
+      if (c.isEmpty) continue;
+      m[c] = (m[c] ?? 0) + 1;
+    }
+    return m;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -84,13 +95,16 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
                         style: TextStyle(color: AppColors.sage)))
                 : ListView(
                     padding: const EdgeInsets.all(16),
-                    children: [for (final d in _docs) _storeCard(d.id, d.data())],
+                    children: [
+                      for (final d in _docs)
+                        _storeCard(d.id, d.data(), _codeCounts[(d.data()['unique_code'] ?? '').toString()] ?? 1),
+                    ],
                   ),
       ),
     );
   }
 
-  Widget _storeCard(String deviceId, Map<String, dynamic> data) {
+  Widget _storeCard(String deviceId, Map<String, dynamic> data, int sameCodeCount) {
     final name = (data['name'] ?? 'متجر بدون اسم').toString();
     final code = (data['unique_code'] ?? '—').toString();
     final revoked = data['unique_code_request'] == 'revoked';
@@ -122,6 +136,11 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
               Text('الرقم الفريد: $code',
                   style: const TextStyle(
                       color: Color(0xFF6FCF97), fontWeight: FontWeight.w700, fontSize: 13)),
+              if (sameCodeCount > 1) ...[
+                const SizedBox(height: 6),
+                Text('⚠ رقم مكرر: $sameCodeCount متاجر عندها نفس الرقم (بيتصلّح تلقائيًا بأول فتح لتطبيق أحدهم بالنسخة المحدّثة)',
+                    style: const TextStyle(color: AppColors.danger, fontSize: 11, fontWeight: FontWeight.w700)),
+              ],
               if (revoked) ...[
                 const SizedBox(height: 6),
                 const Text('مسحوب حاليًا — المتجر مخفي عن تطبيق الزبون',
