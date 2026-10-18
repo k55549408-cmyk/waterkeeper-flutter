@@ -211,6 +211,11 @@ class FirestoreService {
   /// 2) نحذف المستند فعليًا. تطبيق الزبون بيكتشف الحذف ويصفّر نفسه (انظر
   ///    syncDeviceStatusFromFirebase / RealtimeStatusService).
   Future<void> adminPermanentlyDeleteDevice(String deviceId) async {
+    // نمسح بلاغات/محادثات هالحساب كمان (collection issues) — "محو كامل".
+    // فشلها ما بيوقف حذف الحساب نفسه.
+    try {
+      await deleteAllIssuesForDevice(deviceId);
+    } catch (_) {}
     final ref = _db.collection('devices').doc(deviceId);
     await ref.set({'deleted': true, ..._adminAuth}, SetOptions(merge: true));
     await ref.delete();
