@@ -38,21 +38,39 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
       _signingIn = true;
       _error = null;
     });
+    // خطوة 1: تسجيل الدخول بجوجل نفسه. أي فشل هون هو فعلاً "فشل تسجيل
+    // دخول" — ونعرض سببه الحقيقي (كود الخطأ) بسطر صغير تحت الرسالة، بدل
+    // ما نكتفي بجملة عامة "تأكد من الإنترنت" يلي كانت تخبّي السبب الحقيقي
+    // (مثلاً SHA-1 غير مسجّل بفايربيس = ApiException 10).
     try {
       final user = await AuthService.instance.signInWithGoogle();
       if (user == null) {
         // المستخدم ألغى الاختيار من نافذة جوجل
-        setState(() => _signingIn = false);
+        if (mounted) setState(() => _signingIn = false);
         return;
       }
-      await LocalStoreService.instance.setBool(StorageKeys.signinScreenShown, true);
-      await widget.onSignedIn();
     } catch (e) {
-      setState(() {
-        _signingIn = false;
-        _error = 'تعذّر تسجيل الدخول. تأكد من الإنترنت وحاول مرة أخرى';
-      });
+      final raw = e.toString().replaceAll('\n', ' ');
+      final detail = raw.length > 140 ? raw.substring(0, 140) : raw;
+      if (mounted) {
+        setState(() {
+          _signingIn = false;
+          _error = 'تعذّر تسجيل الدخول. تأكد من الإنترنت وحاول مرة أخرى\n[$detail]';
+        });
+      }
+      return;
     }
+    // خطوة 2: متابعة الإقلاع. تسجيل الدخول نجح فعلاً هون، فأي خطأ بالخطوات
+    // اللي بعده ما لازم يظهر للعميل كأنه فشل دخول — الجلسة محفوظة وبيكمل
+    // التطبيق من main.dart.
+    try {
+      await LocalStoreService.instance
+          .setBool(StorageKeys.signinScreenShown, true);
+      await widget.onSignedIn();
+    } catch (_) {
+      // نتجاهل — البوابة بتتولى الباقي
+    }
+    if (mounted) setState(() => _signingIn = false);
   }
 
   static const _ink = Color(0xFF14142B);
