@@ -255,6 +255,18 @@ class SubscriptionService {
         await _local.resetKeepingDeviceIdentity();
         return true;
       }
+      // ⚠️ الاسم المحفوظ بالسيرفر لازم يرجع محليًا: لو حساب جوجل كان مسجّل
+      // قبل (إعادة تثبيت/جهاز تاني/تبديل حساب) والاسم المحلي فاضي، ما منطلب
+      // من العميل يكتب اسمه من جديد — منرجّعه من مستند حسابه.
+      final srvName = doc.data()?['name'];
+      if (!doc.metadata.isFromCache && srvName is String && srvName.trim().isNotEmpty) {
+        final localName =
+            ((await _local.getString(StorageKeys.username)) ?? '').trim();
+        if (localName.isEmpty) {
+          await _local.setString(StorageKeys.username, srvName.trim());
+          logDiag('sync: رجّعنا الاسم من السيرفر');
+        }
+      }
       if (status.activeUntil != null) {
         await _local.setString(StorageKeys.expiryDate, status.activeUntil!);
       } else {
