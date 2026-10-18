@@ -45,8 +45,14 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
     try {
       final user = await AuthService.instance.signInWithGoogle();
       if (user == null) {
-        // المستخدم ألغى الاختيار من نافذة جوجل
-        if (mounted) setState(() => _signingIn = false);
+        // المستخدم ألغى الاختيار من نافذة جوجل — أو جوجل رجّعت "إلغاء" بدون
+        // حساب (بتصير أحيانًا مع إعداد SHA-1 غلط). منعرض رسالة بدل الصمت.
+        if (mounted) {
+          setState(() {
+            _signingIn = false;
+            _error = 'ما اكتمل تسجيل الدخول (نافذة جوجل أُغلقت أو رجعت بدون حساب). حاول مرة تانية.';
+          });
+        }
         return;
       }
     } catch (e) {
@@ -63,14 +69,26 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
     // خطوة 2: متابعة الإقلاع. تسجيل الدخول نجح فعلاً هون، فأي خطأ بالخطوات
     // اللي بعده ما لازم يظهر للعميل كأنه فشل دخول — الجلسة محفوظة وبيكمل
     // التطبيق من main.dart.
+    String? stepError;
     try {
       await LocalStoreService.instance
           .setBool(StorageKeys.signinScreenShown, true);
       await widget.onSignedIn();
-    } catch (_) {
-      // نتجاهل — البوابة بتتولى الباقي
+    } catch (e) {
+      final raw = e.toString().replaceAll('\n', ' ');
+      stepError = raw.length > 140 ? raw.substring(0, 140) : raw;
     }
-    if (mounted) setState(() => _signingIn = false);
+    // لو الشاشة لسا موجودة بعد ما رجعت onSignedIn يعني البوابة ما انتقلت
+    // لأي مرحلة تانية — منعرض الحالة بدل ما نرجع للشاشة بصمت.
+    if (mounted) {
+      setState(() {
+        _signingIn = false;
+        final who = AuthService.instance.email ?? 'بدون حساب';
+        _error = stepError != null
+            ? 'تم تسجيل الدخول ($who) لكن فشلت المتابعة\n[$stepError]'
+            : 'تم تسجيل الدخول ($who) لكن التطبيق رجع لنفس الشاشة';
+      });
+    }
   }
 
   static const _ink = Color(0xFF14142B);
