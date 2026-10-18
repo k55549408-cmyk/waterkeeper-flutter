@@ -30,6 +30,8 @@ class StorageKeys {
   static const migratedToAccountKey = 'waterkeeper_migrated_to_account_v1';
   static const activeAccountUid = 'waterkeeper_active_account_uid_v1';
   static const signinScreenShown = 'waterkeeper_signin_screen_shown_v1';
+  // الرقم الفريد للمتجر (دليل المتاجر) — خاص بكل حساب جوجل، مش بالجهاز.
+  static const storeDirectoryCode = 'store_directory_code_v1';
 }
 
 class LocalStoreService {
@@ -198,6 +200,10 @@ class LocalStoreService {
     StorageKeys.identityBuilt,
     StorageKeys.identityEditCount,
     StorageKeys.identityVisible,
+    // ⚠️ الرقم الفريد لازم يتبع الحساب مش الجهاز: لما كان خارج هالقائمة كان
+    // يضل محفوظ لما العميل يبدّل حساب جوجل، فالحساب الجديد ياخد نفس رقم
+    // الحساب القديم ويصير عندنا متجرين بنفس الرقم الفريد.
+    StorageKeys.storeDirectoryCode,
   ];
 
   String _accountSnapshotKey(String uid) =>
