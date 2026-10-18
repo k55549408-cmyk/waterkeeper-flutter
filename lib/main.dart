@@ -276,23 +276,31 @@ class _StartupGateState extends State<_StartupGate> {
   /// للتطبيق رغم إنه مسجل دخوله من قبل. هلق البقاء بمرحلة _Stage.loading
   /// (خلفية التطبيق الغامقة الموحّدة) أثناء هذا الفحص السريع يحل المشكلة
   /// تمامًا — الشاشة المضيئة ما عم تُبنى إطلاقًا إلا لو فعليًا رح تُعرض.
+  int _bootGen = 0;
+
   Future<void> _bootDecideSignIn() async {
+    final gen = ++_bootGen;
     // ⚠️ حارس أمان أخير: مهما كان سبب التعليق (شبكة، فايرستور، أي خطوة
     // غير متوقعة)، التطبيق ما بيضل عالق على شاشة التحميل أكتر من 15 ثانية —
     // بيكمل لقفل الـPIN (لو الجلسة موجودة) أو لشاشة تسجيل الدخول، بنفس
     // فلسفة "بلا إنترنت: منعتمد على آخر حالة محلية".
     Future.delayed(const Duration(seconds: 15), () {
-      if (!mounted || _stage != _Stage.loading) return;
+      if (!mounted || gen != _bootGen || _stage != _Stage.loading) return;
       logDiag('boot: حارس 15 ثانية — فكّينا شاشة التحميل');
       setState(() => _stage =
           AuthService.instance.isSignedIn ? _Stage.locked : _Stage.googleSignIn);
     });
-    final shownBefore =
-        await LocalStoreService.instance.getBool(StorageKeys.signinScreenShown);
-    if (shownBefore && AuthService.instance.isSignedIn) {
-      await _onGoogleSignedIn();
-      return;
+    try {
+      final shownBefore = await LocalStoreService.instance
+          .getBool(StorageKeys.signinScreenShown);
+      if (shownBefore && AuthService.instance.isSignedIn) {
+        await _onGoogleSignedIn();
+        return;
+      }
+    } catch (e) {
+      logDiag('boot: خطأ بقرار الإقلاع — $e');
     }
+    if (!mounted) return;
     setState(() => _stage = _Stage.googleSignIn);
   }
 
@@ -325,7 +333,9 @@ class _StartupGateState extends State<_StartupGate> {
         // محفوظة من قبل (بدون شاشات أول مرة)، وإلا نمسح المفاتيح المحلية
         // فقط لهذا الحساب (بدون التأثير على deviceId) حتى يبدأ تسلسل
         // "أول مرة" (اسم/PIN/تحقق اتصال) من جديد له تحديدًا.
-        await LocalStoreService.instance.switchToAccount(uid);
+        await LocalStoreService.instance
+            .switchToAccount(uid)
+            .timeout(const Duration(seconds: 5));
         // هلق بس، بعد ما خلص المسح/الاستعادة: نبلّش تجديد الكود وحالة
         // الجهاز (نفس شاشة "جاري التحقق من حسابك...") حتى يشتغلوا بالتوازي
         // مع فحص الحظر تحت، مش بعده بالتتابع.
@@ -338,11 +348,30 @@ class _StartupGateState extends State<_StartupGate> {
           setState(() => _stage = _Stage.blocked);
           return;
         }
+        // ⚠️ لو مزامنة الحالة اكتشفت إنه حساب هالجهاز انحذف نهائيًا من
+        // السيرفر (المحلي انمسح فعليًا هلق) لازم نستهلك هالنتيجة هون ونرميها.
+        // سابقًا كانت تضل محفوظة بـ _deviceStatusPrefetch، فبعد ما العميل
+        // يكمّل (PIN ثم الاسم ثم شاشة التحقق) كان _onInternetVerified يقراها
+        // "true" قديمة ويرجّعه لشاشة تسجيل الدخول من الأول — وهي الدائرة يلي
+        // شفتها بحساب التجربة. هلق الحالة نضيفة من هون: منكمل كحساب جديد.
+        final wiped = await (_deviceStatusPrefetch ?? Future<bool>.value(false))
+            .timeout(const Duration(seconds: 5), onTimeout: () => false);
+        if (wiped) {
+          logDiag('boot: الحساب انحذف نهائيًا — منكمل كحساب جديد');
+          _deviceStatusPrefetch = null;
+          RealtimeStatusService.instance.stop();
+          // المسح شال هالعلامتين: منرجّعهم حتى ما تظهر شاشة تسجيل الدخول
+          // مرة تانية بالفتحة الجاية وحتى يتربط الحساب الحالي بالجهاز.
+          await LocalStoreService.instance
+              .setBool(StorageKeys.signinScreenShown, true);
+          await LocalStoreService.instance.switchToAccount(uid);
+        }
       }
     } catch (_) {
       // بلا إنترنت الآن: منعتمد على آخر حالة محلية معروفة (نفس فلسفة باقي
       // فحوصات التطبيق) بدل ما نمنع صاحب حساب سليم من فتح تطبيقه.
     }
+    if (!mounted) return;
     setState(() => _stage = _Stage.locked);
   }
 
@@ -456,7 +485,11 @@ class _StartupGateState extends State<_StartupGate> {
     _renewalPrefetch = null;
     _deviceStatusPrefetch = null;
     _internetCheckThenExpiry = false;
-    setState(() => _stage = _Stage.googleSignIn);
+    // نرجع لمرحلة التحميل ونعيد قرار الإقلاع من الصفر (بدل القفز مباشرة
+    // لشاشة تسجيل الدخول) — هيك القرار دايمًا بيعتمد على الحالة المحلية
+    // الفعلية بعد المسح، وما في أي شاشة وسيطة ممكن تعلق.
+    setState(() => _stage = _Stage.loading);
+    _bootDecideSignIn();
   }
 
   Widget _buildStage() {
