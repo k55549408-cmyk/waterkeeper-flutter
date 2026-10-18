@@ -384,6 +384,10 @@ class _StartupGateState extends State<_StartupGate> {
     // نفس الـ Future الجاهز بدل ما نبلّش طلب جديد من الصفر.
     _startPrefetch();
     await _renewalPrefetch;
+    // لازم مزامنة حالة الحساب تخلص قبل ما نقرا الاسم المحلي تحت: هي يلي
+    // بترجّع اسم الحساب من السيرفر لو المحلي فاضي (مدّتها محدودة بـ 6 ثواني).
+    await (_deviceStatusPrefetch ?? Future<bool>.value(false))
+        .timeout(const Duration(seconds: 6), onTimeout: () => false);
     if (await SubscriptionService.instance.isUpdateRequired()) {
       setState(() => _stage = _Stage.updateRequired);
       return;
