@@ -138,6 +138,28 @@ workflows:
             # يخلي الـ release buildType يستخدم مفتاحنا بدل مفتاح الـ debug
             perl -pi -e 's/signingConfig = signingConfigs\.getByName\("debug"\)/signingConfig = signingConfigs.getByName("release")/g' "$GRADLE_FILE"
           fi
+      - name: Disable R8 minify (fixes shared_preferences NoSuchMethodError crash)
+        script: |
+          # ⚠️ السبب الحقيقي لتعليق التطبيق على شاشات "جاري التأكد..." /
+          # الدوّارة الفاتحة بعد آخر بيلد: بلجن shared_preferences_android
+          # (النسخة الجديدة بتنحل تلقائيًا بكل بيلد لأنو ما في pubspec.lock)
+          # بينده دوال جافا بالاسم عبر JNI، و R8 (minifyReleaseWithR8) كان
+          # يعيد تسمية/يحذف هالدوال بنسخة الـrelease، فكل قراءة/كتابة للتخزين
+          # المحلي ترمي: java.lang.NoSuchMethodError: no non-static method
+          # "Lio/flutter/plugins/sharedpreferences/SharedPreferences..."
+          # وبما إنو كل قرارات الإقلاع بتبدأ بقراءة التخزين المحلي، كان
+          # التطبيق يعلق. الحل: نطفي تصغير الكود (R8) بنسخة الـrelease.
+          # (حجم الـAPK بيكبر شوي بس بلا أي تأثير على السلوك.)
+          GRADLE_KTS="android/app/build.gradle.kts"
+          if [ -f "$GRADLE_KTS" ] && ! grep -q "disable-r8-minify" "$GRADLE_KTS"; then
+            perl -0777 -pi -e 's/(buildTypes\s*\{\s*release\s*\{)/$1\n            \/\/ disable-r8-minify\n            isMinifyEnabled = false\n            isShrinkResources = false/' "$GRADLE_KTS"
+          fi
+          GRADLE_GROOVY="android/app/build.gradle"
+          if [ -f "$GRADLE_GROOVY" ] && ! grep -q "disable-r8-minify" "$GRADLE_GROOVY"; then
+            perl -0777 -pi -e 's/(buildTypes\s*\{\s*release\s*\{)/$1\n            \/\/ disable-r8-minify\n            minifyEnabled false\n            shrinkResources false/' "$GRADLE_GROOVY"
+          fi
+          echo "--- release buildType after patch ---"
+          grep -n -A6 "buildTypes" "$GRADLE_KTS" "$GRADLE_GROOVY" 2>/dev/null || true
       - name: Place Firebase config
         script: |
           if [ -f "google-services.json" ]; then
