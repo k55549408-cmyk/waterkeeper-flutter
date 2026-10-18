@@ -129,10 +129,21 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     final code = (data['unique_code'] ?? '').toString();
     String? warning;
     if (code.isNotEmpty) {
-      final name = (data['name'] ?? '').toString();
-      final hidden = await StoreDirectoryService.instance.adminHideStoreByCode(code, name);
-      if (!hidden) {
-        warning = 'تم الحذف، لكن تعذّر إخفاء المتجر من دليل الزبائن — الكود القديم: $code';
+      // لو حساب تاني (حي) عنده نفس الرقم (خلل تكرار قديم) ما منمسح صف الدليل
+      // حتى ما نخرّب متجره — بيتصلّح تلقائيًا بأول فتح لتطبيق أحدهم.
+      var shared = false;
+      try {
+        final owners = await FirestoreService.instance.deviceIdsWithUniqueCode(code);
+        shared = owners.any((id) => id != deviceId);
+      } catch (_) {}
+      if (shared) {
+        warning = 'تم الحذف، لكن الرقم $code مشترك مع متجر تاني — ما مسحت صف الدليل. استخدم "تنظيف الدليل" لاحقًا.';
+      } else {
+        final name = (data['name'] ?? '').toString();
+        final hidden = await StoreDirectoryService.instance.adminHideStoreByCode(code, name);
+        if (!hidden) {
+          warning = 'تم الحذف، لكن تعذّر مسح المتجر من دليل الزبائن — الكود القديم: $code (استخدم "تنظيف الدليل" لاحقًا)';
+        }
       }
     }
     try {
