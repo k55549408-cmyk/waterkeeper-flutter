@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../services/firestore_service.dart';
+import '../services/store_directory_service.dart';
 import '../theme.dart';
 
 /// كل المتاجر يلي عندها رقم فريد فعّال أو مسحوب — بطاقة لكل متجر فيها
@@ -47,6 +48,80 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
     }
   }
 
+  /// تنظيف الدليل: بيجيب كل متاجر الـWorker/D1، وأي متجر (أو منتجات) ما إله
+  /// حساب حي بفايرستور بنفس الرقم الفريد = "يتيم" — بيعرضها وبيمسحها بعد
+  /// تأكيد المطوّر. لو ما قدر يتحقق من فايرستور (خطأ) بيوقف كليًا بدل ما
+  /// يمسح بالغلط.
+  Future<void> _sweepOrphans() async {
+    void say(String m) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    }
+
+    say('جاري فحص الدليل...');
+    final listing = await StoreDirectoryService.instance.adminListStores();
+    if (listing == null) {
+      say('تعذّر جلب الدليل (تأكد إنك نشرت worker.js الجديد وإنه في إنترنت)');
+      return;
+    }
+    final stores = (listing['stores'] as List? ?? [])
+        .whereType<Map>()
+        .map((m) => (code: (m['code'] ?? '').toString(), name: (m['name'] ?? '').toString()))
+        .where((s) => s.code.isNotEmpty)
+        .toList();
+    final storeCodes = stores.map((s) => s.code).toSet();
+    final productOnly = (listing['productCodes'] as List? ?? [])
+        .map((c) => c.toString())
+        .where((c) => c.isNotEmpty && !storeCodes.contains(c))
+        .toList();
+
+    final orphans = <({String code, String name})>[];
+    try {
+      for (final s in stores) {
+        final owners = await FirestoreService.instance.deviceIdsWithUniqueCode(s.code);
+        if (owners.isEmpty) orphans.add(s);
+      }
+      for (final c in productOnly) {
+        final owners = await FirestoreService.instance.deviceIdsWithUniqueCode(c);
+        if (owners.isEmpty) orphans.add((code: c, name: '(منتجات بلا متجر)'));
+      }
+    } catch (e) {
+      say('تعذّر التحقق من فايرستور — ما مسحت شي: $e');
+      return;
+    }
+    if (orphans.isEmpty) {
+      say('الدليل نظيف — كل متجر إله حساب');
+      return;
+    }
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('متاجر يتيمة بالدليل'),
+          content: SingleChildScrollView(
+            child: Text(
+              'هاي المتاجر موجودة بدليل الزبائن بس ما إلها حساب بفايرستور:\n\n'
+              '${orphans.map((o) => '• ${o.name.isEmpty ? "بدون اسم" : o.name} — ${o.code}').join('\n')}\n\n'
+              'مسحها نهائي (المتجر + منتجاته + هويته الرقمية). متأكد؟',
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('مسح الكل')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    var failed = 0;
+    for (final o in orphans) {
+      final done = await StoreDirectoryService.instance.adminHideStoreByCode(o.code, o.name);
+      if (!done) failed++;
+    }
+    say(failed == 0 ? 'تم مسح ${orphans.length} من الدليل' : 'تم، بس فشل مسح $failed — جرّب تاني');
+  }
+
   // ⚠️ تصليح مهم: نفس خلل _act بلوحة الأدمن الرئيسية — بدون try/catch هون
   // كان أي فشل بالكتابة يضيع بصمت تمامًا بلا أي رسالة ولا حتى تحديث القائمة.
   Future<void> _revoke(String deviceId) async {
@@ -84,6 +159,11 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
           foregroundColor: AppColors.ivory,
           title: const Text('المتاجر ذوات الرقم الفريد'),
           actions: [
+            IconButton(
+              tooltip: 'تنظيف الدليل',
+              onPressed: _sweepOrphans,
+              icon: const Icon(Icons.cleaning_services_outlined),
+            ),
             IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
           ],
         ),
