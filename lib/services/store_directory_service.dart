@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'local_store_service.dart';
 import 'subscription_service.dart';
@@ -20,18 +21,68 @@ class StoreDirectoryService {
   StoreDirectoryService._();
   static final instance = StoreDirectoryService._();
 
-  static const _storeCodeKey = 'store_directory_code_v1';
+  static const _storeCodeKey = StorageKeys.storeDirectoryCode;
 
-  /// كود مميز قصير (6 أرقام) يُنشأ مرة وحدة لكل متجر ويبقى ثابتًا بعدها.
+  // نفحص تكرار الرقم مرة وحدة بالجلسة لكل (حساب + رقم) — حتى ما نكلّف
+  // قراءة Firestore عند كل حفظ منتجات (pushProducts بتنده هالدالة كل مرة).
+  String? _verifiedKey;
+
+  /// كود مميز قصير (6 أرقام) يُنشأ مرة وحدة لكل حساب ويبقى ثابتًا بعدها.
+  ///
+  /// - لو ما في رقم محلي: بنحاول نتبنّى الرقم المحفوظ أصلًا بمستند الحساب على
+  ///   السيرفر (حتى نفس الحساب بعد إعادة تثبيت/جهاز جديد يرجع لنفس رقمه ولا
+  ///   يتولّد له رقم جديد يترك رقمه القديم يتيم بالدليل)، وإلا بنولّد رقم جديد.
+  /// - بنتأكد إنه ما في حساب تاني بنفس الرقم؛ لو في (خلل قديم)، الحساب
+  ///   صاحب الـuid الأكبر بيغيّر رقمه لرقم جديد فريد، والتاني بيحتفظ برقمه.
   Future<String> getOrCreateStoreCode() async {
-    final existing = await LocalStoreService.instance.getString(_storeCodeKey);
-    final String code;
-    if (existing != null && existing.isNotEmpty) {
-      code = existing;
-    } else {
-      code = (100000 + DateTime.now().millisecondsSinceEpoch % 900000).toString();
-      await LocalStoreService.instance.setString(_storeCodeKey, code);
+    final deviceId = await SubscriptionService.instance.getAccountKey();
+    final local = LocalStoreService.instance;
+    var code = (await local.getString(_storeCodeKey)) ?? '';
+
+    if (code.isEmpty) {
+      try {
+        final doc = await FirestoreService.instance.fetchDeviceDoc(deviceId);
+        final c = doc.data()?['unique_code'];
+        if (!doc.metadata.isFromCache && c is String && c.trim().isNotEmpty) {
+          code = c.trim();
+        }
+      } catch (_) {}
     }
+
+    var needNew = code.isEmpty;
+    final sessionKey = '$deviceId|$code';
+    if (!needNew && _verifiedKey != sessionKey) {
+      try {
+        final owners =
+            await FirestoreService.instance.deviceIdsWithUniqueCode(code);
+        final others = owners.where((id) => id != deviceId);
+        if (others.any((id) => id.compareTo(deviceId) < 0)) needNew = true;
+        if (!needNew) _verifiedKey = sessionKey;
+      } catch (_) {
+        // بلا إنترنت/صلاحيات: منكمل بالرقم الحالي بدون فحص
+      }
+    }
+
+    if (needNew) {
+      final rand = Random.secure();
+      String candidate = (100000 + rand.nextInt(900000)).toString();
+      for (var i = 0; i < 8; i++) {
+        try {
+          final owners =
+              await FirestoreService.instance.deviceIdsWithUniqueCode(candidate);
+          if (owners.where((id) => id != deviceId).isEmpty) break;
+        } catch (_) {
+          break;
+        }
+        candidate = (100000 + rand.nextInt(900000)).toString();
+      }
+      code = candidate;
+      await local.setString(_storeCodeKey, code);
+      _verifiedKey = '$deviceId|$code';
+    } else if ((await local.getString(_storeCodeKey)) != code) {
+      await local.setString(_storeCodeKey, code);
+    }
+
     // نبعت الرقم لمستند الحساب بفايرستور بكل مرة (مش فقط لحظة توليده) —
     // لو فشلت أول محاولة (بلا إنترنت تلك اللحظة)، كان الكود يبقى محفوظ
     // محليًا للأبد بدون ما يوصل فايرستور إطلاقًا، فتبويب "المتاجر ذوات
@@ -39,7 +90,6 @@ class StoreDirectoryService {
     // فاتح تطبيقه عادي كل يوم. الكتابة idempotent (merge) فما بيأثر
     // تكرارها.
     try {
-      final deviceId = await SubscriptionService.instance.getAccountKey();
       await FirestoreService.instance.reportUniqueCode(deviceId, code);
     } catch (_) {}
     return code;
