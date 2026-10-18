@@ -179,6 +179,23 @@ class StoreDirectoryService {
     }
   }
 
+  /// للأدمن فقط: كل متاجر دليل الـWorker (code/name/hidden) + أكواد منتجات
+  /// بلا متجر. يرجع null لو فشل الطلب (Worker قديم لسا ما اتحدّث، أو بلا نت).
+  Future<Map<String, dynamic>?> adminListStores() async {
+    try {
+      final res = await http
+          .get(Uri.parse('${WorkerConfig.baseUrl}/admin/stores'),
+              headers: {'X-App-Secret': WorkerConfig.appSecret})
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode != 200) return null;
+      final body = jsonDecode(res.body);
+      final r = body is Map ? body['result'] : null;
+      return r is Map<String, dynamic> ? r : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// ⚠️ للأدمن فقط (الحذف النهائي): يشيل المتجر من دليل تطبيق الزبون عبر
   /// كوده القديم — لأن حذف مستند فايرستور ما بيلمس جدول الـWorker/D1، وبدونه
   /// كان يضل المتجر المحذوف ظاهر بالدليل بكوده القديم للأبد.
