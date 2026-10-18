@@ -128,6 +128,15 @@ class FirestoreService {
   Future<void> reportUniqueCode(String deviceId, String code) =>
       _updateIfExists(deviceId, {'unique_code': code});
 
+  /// معرّفات كل مستندات الحسابات يلي رقمها الفريد = [code] (لفحص التكرار).
+  Future<List<String>> deviceIdsWithUniqueCode(String code) async {
+    final snap = await _db
+        .collection('devices')
+        .where('unique_code', isEqualTo: code)
+        .get();
+    return snap.docs.map((d) => d.id).toList();
+  }
+
   /// كل الأجهزة يلي طلبت رقمها المميز ولسا بانتظار قرار (pending) — تُعرض
   /// كبطاقات بواجهة المطوّر المخصصة لهاد الطلبات.
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
