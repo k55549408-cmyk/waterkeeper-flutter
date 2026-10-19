@@ -18,6 +18,7 @@ import 'screens/internet_check_screen.dart';
 import 'screens/blocked_screen.dart';
 import 'screens/update_required_screen.dart';
 import 'screens/google_signin_screen.dart';
+import 'widgets/loading_intro.dart';
 import 'services/realtime_status_service.dart';
 // import 'firebase_options.dart'; // فعّلها بعد ما تشغّل: flutterfire configure
 
@@ -260,9 +261,18 @@ class _StartupGateState extends State<_StartupGate> {
         .catchError((_) => false);
   }
 
+  // أنيميشن القطرة عند أول فتح للتطبيق: حتى لو خلص فحص الحساب بسرعة،
+  // منبقي شاشة LoadingIntro ظاهرة لحد ما توصل مرحلة اللمعان وتخلص (حوالي
+  // 2.25 ثانية)، وبعدها بتتبدّل الشاشة عادي. بس لأول إقلاع — إعادة التشغيل
+  // الداخلية (_restart) ما بتنتظر.
+  bool _introDone = false;
+
   @override
   void initState() {
     super.initState();
+    Future.delayed(const Duration(milliseconds: 2250), () {
+      if (mounted) setState(() => _introDone = true);
+    });
     _bootDecideSignIn();
   }
 
@@ -492,6 +502,7 @@ class _StartupGateState extends State<_StartupGate> {
     // نرجع لمرحلة التحميل ونعيد قرار الإقلاع من الصفر (بدل القفز مباشرة
     // لشاشة تسجيل الدخول) — هيك القرار دايمًا بيعتمد على الحالة المحلية
     // الفعلية بعد المسح، وما في أي شاشة وسيطة ممكن تعلق.
+    _introDone = true;
     setState(() => _stage = _Stage.loading);
     _bootDecideSignIn();
   }
@@ -504,18 +515,7 @@ class _StartupGateState extends State<_StartupGate> {
         // _onGoogleSignedIn سوا — دمجناهم مقصود بنفس الـ _stage بدون أي
         // setState بينهم، حتى يحسّهم الزبون خطوة واحدة متصلة ("جاري التأكد
         // من حسابك") مش ومضتين متتاليتين.
-        return const Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(height: 16),
-                Text('جاري التأكد من حسابك...'),
-              ],
-            ),
-          ),
-        );
+        return const LoadingIntro();
       case _Stage.googleSignIn:
         return GoogleSignInScreen(onSignedIn: _onGoogleSignedIn);
       case _Stage.locked:
@@ -543,6 +543,9 @@ class _StartupGateState extends State<_StartupGate> {
     // ⚠️ شريط التشخيص المؤقت (النص الأخضر) تم إخفاؤه من واجهة المستخدم —
     // منطق logDiag بباقي الملفات باقٍ كما هو بدون أي تغيير (لو احتجناه
     // نرجّع نفعّله بسهولة)، بس ما عاد يُعرض أي شيء منه على الشاشة.
+    if (!_introDone && _stage != _Stage.loading) {
+      return const LoadingIntro();
+    }
     return _buildStage();
   }
 }
