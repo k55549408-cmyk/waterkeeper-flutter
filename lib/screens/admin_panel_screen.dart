@@ -248,7 +248,8 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     final activeUntilStr = data['active_until'] as String?;
     final activeUntil = activeUntilStr != null ? DateTime.tryParse(activeUntilStr) : null;
     final isActive = activeUntil != null && activeUntil.isAfter(DateTime.now());
-    final isBlocked = data['blocked'] == true && !isActive;
+    // الحظر بيطبّق حتى لو الاشتراك لسا ساري، فلازم يظهر زر فك الحظر بكل الحالات.
+    final isBlocked = data['blocked'] == true;
     final isVerified = data['verified'] != false;
     final isDeleted = data['deleted'] == true;
 
@@ -296,7 +297,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                 style: TextStyle(color: AppColors.sage.withOpacity(.7), fontSize: 11)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
-            _statusChip(isActive ? 'مفعّل حتى $activeUntilStr' : (isBlocked ? 'محظور' : 'غير مفعّل'), isActive),
+            _statusChip(isBlocked ? 'محظور' : (isActive ? 'مفعّل حتى $activeUntilStr' : 'غير مفعّل'), isActive && !isBlocked),
             _statusChip(isVerified ? 'موثّق ✓' : 'التوثيق ملغى', isVerified),
           ]),
           const SizedBox(height: 10),
