@@ -173,10 +173,40 @@ class StoreDirectoryService {
         // ياخد تأثير فعلي بنتيجة بحث تطبيق الزبون — شوف الرسالة المرفقة.
         'hidden': requestStatus == 'revoked',
       });
+      // الهوية الرقمية وخيار الظهور كانوا يتبعتوا مرة وحدة بس لحظة الحفظ/
+      // التبديل — فأي فشل صامت (نت ضعيف)، أو تغيّر الرقم الفريد، أو صف
+      // ممسوح بالدليل = الهوية ما بتوصل لتطبيق الزبون للأبد. هلا منعيد
+      // رفعها مع كل مزامنة (الـWorker بيعمل upsert فآمن).
+      if (requestStatus == 'granted') {
+        await _resyncIdentity(code);
+      }
     } catch (_) {
       // نفس فلسفة sync الحالية بالتطبيق: فشل التزامن هون ما لازم يوقف أو
       // يعطّل استخدام صاحب المحل للتطبيق — الدليل هيتحدّث بالمحاولة الجاية.
     }
+  }
+
+  Future<void> _resyncIdentity(String code) async {
+    try {
+      final store = LocalStoreService.instance;
+      final email = (await store.getString(StorageKeys.identityEmail) ?? '').trim();
+      final whatsapp = (await store.getString(StorageKeys.identityWhatsapp) ?? '').trim();
+      final instagram = (await store.getString(StorageKeys.identityInstagram) ?? '').trim();
+      final visible = await store.getBool(StorageKeys.identityVisible);
+      // بنرفعها دايمًا حتى لو فاضية: لو الرقم كان لمتجر محذوف قبل، هيك
+      // بنمسح أي إيميل/واتس/إنستا قديمة بقيت بالدليل بدل ما تطلع باسم المتجر
+      // الجديد.
+      await _post('/store/identity', {
+        'code': code,
+        'email': email,
+        'whatsapp': whatsapp,
+        'instagram': instagram,
+      });
+      // ما بنفعّل ظهور البطاقة إلا إذا في حقل واحد على الأقل معبّى.
+      final hasAny = email.isNotEmpty || whatsapp.isNotEmpty || instagram.isNotEmpty;
+      await _post('/store/identity-visibility',
+          {'code': code, 'visible': visible && hasAny});
+    } catch (_) {}
   }
 
   /// للأدمن فقط: كل متاجر دليل الـWorker (code/name/hidden) + أكواد منتجات
