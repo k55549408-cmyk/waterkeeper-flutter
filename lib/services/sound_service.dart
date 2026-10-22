@@ -11,8 +11,8 @@ class SoundService {
   SoundService._();
   static final SoundService instance = SoundService._();
 
-  static const _clickAsset = 'sounds/click_soft.wav';
-  static const _joyAsset = 'sounds/success_joy.wav';
+  static const _clickAsset = 'images/click_soft.wav';
+  static const _joyAsset = 'images/success_joy.wav';
 
   bool _enabled = true;
   bool _ready = false;
