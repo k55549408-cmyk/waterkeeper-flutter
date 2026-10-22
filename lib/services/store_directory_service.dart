@@ -95,15 +95,20 @@ class StoreDirectoryService {
     return code;
   }
 
-  Future<void> _post(String path, Map<String, Object?> body) async {
-    await http.post(
-      Uri.parse('${WorkerConfig.baseUrl}$path'),
-      headers: {
-        'Content-Type': 'application/json',
-        'X-App-Secret': WorkerConfig.appSecret,
-      },
-      body: jsonEncode(body),
-    );
+  /// يرجّع true فقط إذا رد الـWorker بنجاح (2xx). سابقًا كانت ما بتفحص الرد
+  /// أبدًا، فأي فشل (500، timeout) كان يضيع بصمت وتضل الحالة بالدليل قديمة.
+  Future<bool> _post(String path, Map<String, Object?> body) async {
+    final res = await http
+        .post(
+          Uri.parse('${WorkerConfig.baseUrl}$path'),
+          headers: {
+            'Content-Type': 'application/json',
+            'X-App-Secret': WorkerConfig.appSecret,
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 12));
+    return res.statusCode >= 200 && res.statusCode < 300;
   }
 
   /// يرفع/يحدّث كتالوج منتجات المتجر بالكامل عبر الـWorker (اسم، فئة،
@@ -186,27 +191,45 @@ class StoreDirectoryService {
     }
   }
 
-  Future<void> _resyncIdentity(String code) async {
+  /// يرفع الهوية الرقمية وخيار الظهور مع بعض (الاثنين بالتتابع) ويرجّع true
+  /// إذا نجحوا. بيعيد المحاولة مرة وحدة لو فشلوا.
+  Future<bool> _resyncIdentity(String code) async {
+    final store = LocalStoreService.instance;
+    final email = (await store.getString(StorageKeys.identityEmail) ?? '').trim();
+    final whatsapp = (await store.getString(StorageKeys.identityWhatsapp) ?? '').trim();
+    final instagram = (await store.getString(StorageKeys.identityInstagram) ?? '').trim();
+    final visible = await store.getBool(StorageKeys.identityVisible);
+    // ما بنفعّل ظهور البطاقة إلا إذا في حقل واحد على الأقل معبّى.
+    final hasAny = email.isNotEmpty || whatsapp.isNotEmpty || instagram.isNotEmpty;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        // بنرفعها دايمًا حتى لو فاضية: لو الرقم كان لمتجر محذوف قبل، هيك
+        // بنمسح أي إيميل/واتس/إنستا قديمة بقيت بالدليل.
+        final ok1 = await _post('/store/identity', {
+          'code': code,
+          'email': email,
+          'whatsapp': whatsapp,
+          'instagram': instagram,
+        });
+        final ok2 = await _post('/store/identity-visibility',
+            {'code': code, 'visible': visible && hasAny});
+        if (ok1 && ok2) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  /// يزامن الهوية الرقمية + خيار الظهور فورًا مع الدليل (يُستخدم عند تبديل
+  /// "عرض/إلغاء عرض بطاقة هويتي"). يرجّع true إذا انطبق التغيير فعلًا.
+  Future<bool> syncIdentityNow() async {
     try {
-      final store = LocalStoreService.instance;
-      final email = (await store.getString(StorageKeys.identityEmail) ?? '').trim();
-      final whatsapp = (await store.getString(StorageKeys.identityWhatsapp) ?? '').trim();
-      final instagram = (await store.getString(StorageKeys.identityInstagram) ?? '').trim();
-      final visible = await store.getBool(StorageKeys.identityVisible);
-      // بنرفعها دايمًا حتى لو فاضية: لو الرقم كان لمتجر محذوف قبل، هيك
-      // بنمسح أي إيميل/واتس/إنستا قديمة بقيت بالدليل بدل ما تطلع باسم المتجر
-      // الجديد.
-      await _post('/store/identity', {
-        'code': code,
-        'email': email,
-        'whatsapp': whatsapp,
-        'instagram': instagram,
-      });
-      // ما بنفعّل ظهور البطاقة إلا إذا في حقل واحد على الأقل معبّى.
-      final hasAny = email.isNotEmpty || whatsapp.isNotEmpty || instagram.isNotEmpty;
-      await _post('/store/identity-visibility',
-          {'code': code, 'visible': visible && hasAny});
-    } catch (_) {}
+      final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
+      if (requestStatus != 'granted') return false;
+      final code = await getOrCreateStoreCode();
+      return await _resyncIdentity(code);
+    } catch (_) {
+      return false;
+    }
   }
 
   /// للأدمن فقط: كل متاجر دليل الـWorker (code/name/hidden) + أكواد منتجات
