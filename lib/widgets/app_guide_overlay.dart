@@ -1065,7 +1065,17 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
     final newValue = !_identityVisible;
     setState(() => _identityVisible = newValue);
     await LocalStoreService.instance.setBool(StorageKeys.identityVisible, newValue);
-    await StoreDirectoryService.instance.pushIdentityVisibility(newValue);
+    // نزامن الهوية + الظهور مع بعض ونتأكد إنه الرد نجح فعلًا. لو فشل (نت
+    // ضعيف...) بنرجّع الزر لحالته السابقة ونعلم المستخدم، بدل ما يبين
+    // مفعّل عنده وهو بالدليل لسا مخفي.
+    final ok = await StoreDirectoryService.instance.syncIdentityNow();
+    if (!ok && mounted) {
+      setState(() => _identityVisible = !newValue);
+      await LocalStoreService.instance.setBool(StorageKeys.identityVisible, !newValue);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذّر تحديث ظهور بطاقتك — تحقق من الإنترنت وحاول مرة أخرى')),
+      );
+    }
   }
 
   Widget _infoRow(String iconSvg, String text) {
