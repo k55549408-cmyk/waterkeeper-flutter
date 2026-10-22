@@ -3,6 +3,8 @@ import '../models/issue.dart';
 import '../services/firestore_service.dart';
 import '../services/subscription_service.dart';
 import '../theme.dart';
+import '../widgets/chat_thread.dart';
+import '../widgets/report_issue_dialog.dart';
 
 /// يطابق myIssuesScreen بالأصل: بلاغات هذا الجهاز مع ردود المتجر.
 class MyIssuesScreen extends StatefulWidget {
@@ -25,7 +27,6 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
     final deviceId = await SubscriptionService.instance.getAccountKey();
     try {
       final issues = await FirestoreService.instance.fetchIssuesForDevice(deviceId);
-      issues.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       if (mounted) setState(() => _issues = issues);
     } catch (_) {
       if (mounted) setState(() => _issues = []);
@@ -73,7 +74,34 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
         elevation: 0,
         backgroundColor: Colors.transparent,
         foregroundColor: AppColors.ivory,
-        title: const Text('بلاغاتي'),
+        titleSpacing: 0,
+        title: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.panel2,
+                border: Border.all(color: AppColors.goldBright.withOpacity(.6), width: 1.2),
+              ),
+              child: const Icon(Icons.support_agent_rounded,
+                  color: AppColors.goldBright, size: 21),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('بلاغاتي',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                Text('محادثتك مع المطوّر',
+                    style: TextStyle(
+                        fontSize: 11, color: AppColors.sage.withOpacity(.85))),
+              ],
+            ),
+          ],
+        ),
         // الأزرار (actions) بتظهر على يسار الشريط بالاتجاه العربي (RTL).
         actions: [
           IconButton(
@@ -88,133 +116,156 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
           ),
         ],
       ),
-      body: _issues == null
-          ? const Center(child: CircularProgressIndicator())
-          : _issues!.isEmpty
-              ? const Center(
-                  child: Text('لا توجد بلاغات مرسلة بعد', style: TextStyle(color: AppColors.sage)))
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _issues!.length,
-                  itemBuilder: (context, i) => TweenAnimationBuilder<double>(
-                    key: ValueKey(_issues![i].id),
-                    duration: const Duration(milliseconds: 380),
-                    curve: Curves.easeOutBack,
-                    tween: Tween(begin: 0, end: 1),
-                    builder: (context, value, child) => Opacity(
-                      opacity: value.clamp(0.0, 1.0),
-                      child: Transform.translate(offset: Offset(0, (1 - value) * 12), child: child),
-                    ),
-                    child: _conversation(_issues![i]),
-                  ),
+      body: Column(
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                const Positioned.fill(child: _ChatWallpaper()),
+                Positioned.fill(
+                  child: _issues == null
+                      ? const Center(child: CircularProgressIndicator())
+                      : _issues!.isEmpty
+                          ? const Center(
+                              child: Text('لا توجد بلاغات مرسلة بعد',
+                                  style: TextStyle(color: AppColors.sage)))
+                          : _thread(),
                 ),
+              ],
+            ),
+          ),
+          _composer(),
+        ],
+      ),
     ),
     );
   }
 
-  // ألوان فقاعات المحادثة: رسائل الزبون (يمين) زيتي، رسائل المتجر (يسار) ذهبي.
-  static const _oliveTop = Color(0xFF7A8A35);
-  static const _oliveBottom = Color(0xFF5A6727);
-
-  String _hm(int ms) {
-    final d = DateTime.fromMillisecondsSinceEpoch(ms);
-    return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-  }
-
-  /// محادثة بلاغ واحد بشكل تطبيقات التواصل: رسالة الزبون على اليمين بلون
-  /// زيتي، وردود المتجر على اليسار بلون ذهبي، مع وقت صغير تحت كل رسالة.
-  Widget _conversation(Issue issue) {
-    final date = DateTime.fromMillisecondsSinceEpoch(issue.createdAt);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Column(
-        children: [
-          // شارة التاريخ بالنص
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(.08),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text('${date.year}/${date.month}/${date.day}',
-                style: const TextStyle(color: AppColors.sage, fontSize: 11)),
-          ),
-          const SizedBox(height: 10),
-          _bubble(text: issue.text, at: issue.createdAt, mine: true),
-          for (final r in issue.replies)
-            _bubble(text: r.text, at: r.at, mine: r.from != 'admin'),
-          if (issue.replies.isEmpty)
-            const Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: EdgeInsets.only(top: 6, right: 6),
-                child: Text('بانتظار الرد...',
-                    style: TextStyle(color: AppColors.sage, fontSize: 11.5)),
-              ),
-            ),
-        ],
-      ),
+  /// كل بلاغات هالحساب كمحادثة وحدة متصلة: الأقدم فوق والأحدث تحت، وشارة
+  /// التاريخ مرة وحدة بس لكل يوم. القائمة معكوسة (reverse) حتى تفتح دايمًا
+  /// على آخر رسالة وتنزل الرسائل الجديدة تحت.
+  Widget _thread() {
+    final msgs = ChatThread.messagesFromIssues(_issues!);
+    final widgets =
+        ChatThread.build(context, msgs, otherLabel: 'المطوّر', showTicks: true);
+    final waiting = msgs.isNotEmpty && msgs.last.fromUser;
+    if (waiting) {
+      widgets.add(const Align(
+        alignment: Alignment.centerRight,
+        child: Padding(
+          padding: EdgeInsets.only(top: 8, right: 6),
+          child: Text('بانتظار الرد...',
+              style: TextStyle(color: AppColors.sage, fontSize: 11.5)),
+        ),
+      ));
+    }
+    return ListView(
+      reverse: true,
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
+      children: widgets.reversed.toList(),
     );
   }
 
-  Widget _bubble({required String text, required int at, required bool mine}) {
-    final maxWidth = MediaQuery.of(context).size.width * 0.78;
-    // Alignment (مش AlignmentDirectional) = يمين/يسار فعلي بغض النظر عن RTL.
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+  /// شريط كتابة بشكل واتساب: بالضغط عليه بتفتح نافذة الإبلاغ (نفس الحد
+  /// اليومي والتحقق)، وبعد الإرسال بتتحدّث المحادثة.
+  Widget _composer() {
+    Future<void> open() async {
+      await showDialog(context: context, builder: (_) => const ReportIssueDialog());
+      if (mounted) _load();
+    }
+
+    return SafeArea(
+      top: false,
       child: Container(
-        margin: const EdgeInsets.only(top: 6),
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: mine
-                ? const [_oliveTop, _oliveBottom]
-                : const [AppColors.goldBright, AppColors.gold],
-          ),
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(mine ? 16 : 4),
-            bottomRight: Radius.circular(mine ? 4 : 16),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(.25),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        color: const Color(0xFF0A1B1D).withOpacity(.92),
+        child: Row(
           children: [
-            if (!mine)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 2),
-                child: Text('المتجر',
-                    style: TextStyle(
-                        color: Color(0xFF5B441E), fontSize: 11, fontWeight: FontWeight.w700)),
+            Expanded(
+              child: GestureDetector(
+                onTap: open,
+                child: Container(
+                  height: 46,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  alignment: AlignmentDirectional.centerStart,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1B2D33),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Text('اكتب بلاغًا جديدًا...',
+                      style: TextStyle(
+                          color: AppColors.ivory.withOpacity(.45), fontSize: 14)),
+                ),
               ),
-            Text(text,
-                style: TextStyle(
-                    color: mine ? AppColors.ivory : const Color(0xFF2B1F08),
-                    fontSize: 14,
-                    height: 1.45)),
-            const SizedBox(height: 3),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Text(_hm(at),
-                  style: TextStyle(
-                      color: (mine ? AppColors.ivory : const Color(0xFF2B1F08)).withOpacity(.6),
-                      fontSize: 10)),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: open,
+              child: Container(
+                width: 46,
+                height: 46,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.goldBright, AppColors.gold],
+                  ),
+                ),
+                child: const Icon(Icons.send_rounded, color: Color(0xFF241705), size: 21),
+              ),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+/// خلفية المحادثة: نقوش خفيفة جدًا (قطرات وحلقات) بالذهبي مثل خلفية واتساب.
+class _ChatWallpaper extends StatelessWidget {
+  const _ChatWallpaper();
+
+  @override
+  Widget build(BuildContext context) =>
+      const IgnorePointer(child: CustomPaint(painter: _WallpaperPainter()));
+}
+
+class _WallpaperPainter extends CustomPainter {
+  const _WallpaperPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = AppColors.goldBright.withOpacity(.05);
+    const step = 56.0;
+    var row = 0;
+    for (double y = 20; y < size.height + step; y += step, row++) {
+      final shift = row.isEven ? 0.0 : step / 2;
+      var col = 0;
+      for (double x = 20 + shift; x < size.width + step; x += step, col++) {
+        final c = Offset(x, y);
+        switch ((row + col) % 3) {
+          case 0: // قطرة
+            final p = Path()
+              ..moveTo(c.dx, c.dy - 9)
+              ..quadraticBezierTo(c.dx + 8, c.dy + 2, c.dx, c.dy + 8)
+              ..quadraticBezierTo(c.dx - 8, c.dy + 2, c.dx, c.dy - 9);
+            canvas.drawPath(p, paint);
+            break;
+          case 1: // حلقة
+            canvas.drawCircle(c, 5, paint);
+            break;
+          default: // نجمة صغيرة
+            canvas.drawLine(c.translate(-5, 0), c.translate(5, 0), paint);
+            canvas.drawLine(c.translate(0, -5), c.translate(0, 5), paint);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WallpaperPainter old) => false;
 }
