@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'services/sound_service.dart';
 
 class AppFonts {
   static TextStyle amiri({
@@ -449,7 +450,12 @@ class AppButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(radius),
           child: InkWell(
             borderRadius: BorderRadius.circular(radius),
-            onTap: onPressed,
+            onTap: onPressed == null
+                ? null
+                : () {
+                    SoundService.instance.click();
+                    onPressed!();
+                  },
             splashColor: Colors.white.withOpacity(.18),
             highlightColor: Colors.white.withOpacity(.08),
             child: Stack(
@@ -514,7 +520,12 @@ class GlassButton extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: onPressed,
+            onTap: onPressed == null
+                ? null
+                : () {
+                    SoundService.instance.click();
+                    onPressed!();
+                  },
             splashColor: AppColors.goldBright.withOpacity(.15),
             child: Center(
               // نص/أيقونة غامقة بدل الذهبي الفاتح: اللمعة الزجاجية العلوية
