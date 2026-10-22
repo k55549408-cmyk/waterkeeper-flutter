@@ -11,6 +11,7 @@ import '../services/subscription_service.dart';
 import '../services/store_directory_service.dart';
 import '../services/local_store_service.dart';
 import '../services/sound_service.dart';
+import 'change_pin_dialog.dart';
 import '../screens/digital_identity_screen.dart';
 import '../theme.dart';
 
@@ -316,6 +317,7 @@ class _SettingsTabState extends State<_SettingsTab> {
   bool _loading = true;
   bool _switching = false;
   bool _sounds = SoundService.instance.enabled;
+  String? _pinMsg;
   String? _error;
   final _localAuth = LocalAuthentication();
 
@@ -558,6 +560,41 @@ class _SettingsTabState extends State<_SettingsTab> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text('جهازك لا يدعم البصمة أو لم تُفعَّل من إعدادات النظام.',
+                  style: AppFonts.tajawal(color: AppColors.sage, fontSize: 12)),
+            ),
+          const SizedBox(height: 24),
+          const LuxuryDivider(width: double.infinity, height: 1),
+          const SizedBox(height: 20),
+          Text('رمز الدخول (PIN)',
+              style: AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: 14)),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: GlassButton(
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => const ChangePinDialog(),
+                );
+                if (ok == true && mounted) {
+                  setState(() => _pinMsg = 'تم تغيير رمز PIN بنجاح');
+                }
+              },
+              height: 46,
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.lock_reset_rounded, size: 18),
+                  SizedBox(width: 8),
+                  Text('تغيير رمز PIN'),
+                ],
+              ),
+            ),
+          ),
+          if (_pinMsg != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_pinMsg!,
                   style: AppFonts.tajawal(color: AppColors.sage, fontSize: 12)),
             ),
           const SizedBox(height: 24),
