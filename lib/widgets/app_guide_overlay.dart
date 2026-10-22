@@ -10,6 +10,7 @@ import '../services/realtime_status_service.dart';
 import '../services/subscription_service.dart';
 import '../services/store_directory_service.dart';
 import '../services/local_store_service.dart';
+import '../services/sound_service.dart';
 import '../screens/digital_identity_screen.dart';
 import '../theme.dart';
 
@@ -314,6 +315,7 @@ class _SettingsTabState extends State<_SettingsTab> {
   bool _enabled = false;
   bool _loading = true;
   bool _switching = false;
+  bool _sounds = SoundService.instance.enabled;
   String? _error;
   final _localAuth = LocalAuthentication();
 
@@ -558,6 +560,40 @@ class _SettingsTabState extends State<_SettingsTab> {
               child: Text('جهازك لا يدعم البصمة أو لم تُفعَّل من إعدادات النظام.',
                   style: AppFonts.tajawal(color: AppColors.sage, fontSize: 12)),
             ),
+          const SizedBox(height: 24),
+          const LuxuryDivider(width: double.infinity, height: 1),
+          const SizedBox(height: 20),
+          Text('الأصوات',
+              style: AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: 14)),
+          const SizedBox(height: 10),
+          GoldGradientBorder(
+            radius: 14,
+            width: 1.1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Row(
+                children: [
+                  const Icon(Icons.volume_up_rounded, size: 26, color: AppColors.goldBright),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _sounds ? 'أصوات الأزرار مفعّلة' : 'أصوات الأزرار متوقفة',
+                      style: AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                  ),
+                  Switch(
+                    value: _sounds,
+                    onChanged: (v) async {
+                      setState(() => _sounds = v);
+                      await SoundService.instance.setEnabled(v);
+                      if (v) SoundService.instance.click();
+                    },
+                    activeColor: AppColors.goldBright,
+                  ),
+                ],
+              ),
+            ),
+          ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
