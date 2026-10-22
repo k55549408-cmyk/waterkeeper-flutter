@@ -3,6 +3,7 @@ import '../services/subscription_service.dart';
 import '../theme.dart';
 import '../widgets/crest_icon.dart';
 import '../widgets/celebration_overlay.dart';
+import '../services/sound_service.dart';
 
 class ExpiryScreen extends StatefulWidget {
   final VoidCallback onActivated;
@@ -79,6 +80,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> {
     if (!mounted) return;
     if (result.success) {
       setState(() => _submitting = false);
+      SoundService.instance.joy();
       showDialog(
         context: context,
         barrierDismissible: false,
