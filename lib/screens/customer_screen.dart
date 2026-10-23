@@ -177,7 +177,8 @@ class _CustomerScreenState extends State<CustomerScreen> {
                 child: GoldGradientBorder(
                   radius: 12,
                   width: 1.1,
-                  glass: true,
+                  // رمادي داكن بدل الزجاج (كان يطلع ذهبي لامع فاتح لأنه البلور بيعكس الإطار الذهبي خلفه).
+        innerColor: const Color(0xFF1A2428),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text(_totalMessage!,
