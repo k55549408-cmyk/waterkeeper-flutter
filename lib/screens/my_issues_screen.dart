@@ -4,7 +4,8 @@ import '../services/firestore_service.dart';
 import '../services/subscription_service.dart';
 import '../theme.dart';
 import '../widgets/chat_thread.dart';
-import '../widgets/report_issue_dialog.dart';
+import '../services/issue_service.dart';
+import '../services/sound_service.dart';
 
 /// يطابق myIssuesScreen بالأصل: بلاغات هذا الجهاز مع ردود المتجر.
 class MyIssuesScreen extends StatefulWidget {
@@ -16,11 +17,46 @@ class MyIssuesScreen extends StatefulWidget {
 
 class _MyIssuesScreenState extends State<MyIssuesScreen> {
   List<Issue>? _issues;
+  final _ctrl = TextEditingController();
+  bool _sending = false;
+  bool _blocked = false;
+  String? _sendError;
 
   @override
   void initState() {
     super.initState();
     _load();
+    IssueService.instance.isBlocked().then((b) {
+      if (mounted && b) setState(() => _blocked = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _ctrl.text.trim();
+    if (text.isEmpty || _sending || _blocked) return;
+    SoundService.instance.click();
+    setState(() {
+      _sending = true;
+      _sendError = null;
+    });
+    final r = await IssueService.instance.send(text);
+    if (!mounted) return;
+    if (r.ok) {
+      _ctrl.clear();
+      setState(() => _sending = false);
+      await _load();
+    } else {
+      setState(() {
+        _sending = false;
+        _sendError = r.error;
+      });
+    }
   }
 
   Future<void> _load() async {
@@ -166,54 +202,96 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
     );
   }
 
-  /// شريط كتابة بشكل واتساب: بالضغط عليه بتفتح نافذة الإبلاغ (نفس الحد
-  /// اليومي والتحقق)، وبعد الإرسال بتتحدّث المحادثة.
+  /// شريط كتابة حقيقي بشكل واتساب: بتكتب البلاغ مباشرة وبتضغط إرسال، بدون
+  /// نافذة منبثقة. نفس الحد اليومي وفحص الإيقاف يلي بنافذة الإبلاغ.
   Widget _composer() {
-    Future<void> open() async {
-      await showDialog(context: context, builder: (_) => const ReportIssueDialog());
-      if (mounted) _load();
-    }
-
     return SafeArea(
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         color: const Color(0xFF0A1B1D).withOpacity(.92),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              child: GestureDetector(
-                onTap: open,
-                child: Container(
-                  height: 46,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+            if (_sendError != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6, right: 6, left: 6),
+                child: Align(
                   alignment: AlignmentDirectional.centerStart,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1B2D33),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Text('اكتب بلاغًا جديدًا...',
-                      style: TextStyle(
-                          color: AppColors.ivory.withOpacity(.45), fontSize: 14)),
+                  child: Text(_sendError!,
+                      style: const TextStyle(color: AppColors.danger, fontSize: 12)),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: open,
-              child: Container(
-                width: 46,
-                height: 46,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [AppColors.goldBright, AppColors.gold],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 46),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1B2D33),
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: TextField(
+                      controller: _ctrl,
+                      enabled: !_blocked,
+                      minLines: 1,
+                      maxLines: 5,
+                      maxLength: 500,
+                      textInputAction: TextInputAction.newline,
+                      style: const TextStyle(
+                          color: AppColors.ivory, fontSize: 14.5, height: 1.4),
+                      onChanged: (_) {
+                        if (_sendError != null) setState(() => _sendError = null);
+                      },
+                      decoration: InputDecoration(
+                        filled: false,
+                        fillColor: Colors.transparent,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        errorBorder: InputBorder.none,
+                        isDense: true,
+                        counterText: '',
+                        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                        hintText: _blocked
+                            ? 'إرسال البلاغات متوقف لهذا الحساب'
+                            : 'اكتب بلاغًا جديدًا...',
+                        hintStyle: TextStyle(
+                            color: AppColors.ivory.withOpacity(.45), fontSize: 14),
+                      ),
+                    ),
                   ),
                 ),
-                child: const Icon(Icons.send_rounded, color: Color(0xFF241705), size: 21),
-              ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: _send,
+                  child: Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: _blocked
+                            ? [AppColors.goldDeep, AppColors.goldDeep]
+                            : const [AppColors.goldBright, AppColors.gold],
+                      ),
+                    ),
+                    child: _sending
+                        ? const Padding(
+                            padding: EdgeInsets.all(13),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Color(0xFF241705)),
+                          )
+                        : const Icon(Icons.send_rounded,
+                            color: Color(0xFF241705), size: 21),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
