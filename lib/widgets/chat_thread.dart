@@ -61,9 +61,12 @@ class ChatThread {
   }
 
   // ألوان بشكل واتساب بالوضع الداكن، مضبوطة على ثيم التطبيق (تيل/ذهبي).
-  static const _outBubble = Color(0xFF0B5C50); // رسائلي (صاحب المتجر)
+  // رسائل صاحب المتجر بفقاعة ذهبية (هوية التطبيق)، وردود المطوّر بفقاعة غامقة.
+  static const _outTop = Color(0xFFF0CE8A);
+  static const _outBottom = Color(0xFFD9B06A);
+  static const _outText = Color(0xFF2B1F08);
   static const _inBubble = Color(0xFF1B2D33); // ردود المطوّر
-  static const _tickRead = Color(0xFF53BDEB);
+  static const _tickRead = Color(0xFF1565C0); // أزرق غامق يبين فوق الذهبي
 
   /// ودجتات المحادثة (شارات تاريخ + فقاعات) بترتيب من الأقدم للأحدث.
   /// [otherLabel]: الاسم الصغير فوق ردود المطوّر (مثلًا "المتجر" أو "ردّك").
@@ -117,7 +120,7 @@ class ChatThread {
       bool first, bool ticks, bool read) {
     final mine = m.fromUser;
     final maxWidth = MediaQuery.of(context).size.width * 0.78;
-    final color = mine ? _outBubble : _inBubble;
+    final color = mine ? _outTop : _inBubble; // لون الذيل
     const r = Radius.circular(12);
     // الزاوية العلوية جهة الذيل مربّعة لأول رسالة بالمجموعة.
     final radius = BorderRadius.only(
@@ -130,7 +133,14 @@ class ChatThread {
       constraints: BoxConstraints(maxWidth: maxWidth),
       padding: const EdgeInsets.fromLTRB(11, 7, 11, 5),
       decoration: BoxDecoration(
-        color: color,
+        color: mine ? null : _inBubble,
+        gradient: mine
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [_outTop, _outBottom],
+              )
+            : null,
         borderRadius: radius,
         boxShadow: [
           BoxShadow(
@@ -154,8 +164,10 @@ class ChatThread {
                       fontWeight: FontWeight.w700)),
             ),
           Text(m.text,
-              style: const TextStyle(
-                  color: AppColors.ivory, fontSize: 14.5, height: 1.4)),
+              style: TextStyle(
+                  color: mine ? _outText : AppColors.ivory,
+                  fontSize: 14.5,
+                  height: 1.4)),
           const SizedBox(height: 2),
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -163,12 +175,13 @@ class ChatThread {
             children: [
               Text(_hm(m.at),
                   style: TextStyle(
-                      color: AppColors.ivory.withOpacity(.55), fontSize: 10.5)),
+                      color: (mine ? _outText : AppColors.ivory).withOpacity(.6),
+                      fontSize: 10.5)),
               if (ticks) ...[
                 const SizedBox(width: 3),
                 Icon(Icons.done_all_rounded,
                     size: 15,
-                    color: read ? _tickRead : AppColors.ivory.withOpacity(.55)),
+                    color: read ? _tickRead : _outText.withOpacity(.55)),
               ],
             ],
           ),
