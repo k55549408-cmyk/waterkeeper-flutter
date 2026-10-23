@@ -208,10 +208,18 @@ class _ConvCardState extends State<_ConvCard> {
     final unread = conv.unread;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: GoldGradientBorder(
-        radius: 14,
-        width: unread ? 1.5 : 1.1,
-        glass: true,
+      // بطاقة رمادية غامقة (بدل الزجاج الذهبي الفاتح يلي كان بيزعج العين).
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A2428),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: unread
+                ? AppColors.goldSoft.withOpacity(.55)
+                : Colors.white.withOpacity(.10),
+            width: 1.1,
+          ),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
