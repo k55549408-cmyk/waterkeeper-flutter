@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../widgets/chat_thread.dart';
 import '../services/issue_service.dart';
 import '../services/sound_service.dart';
+import '../services/issues_watcher_service.dart';
 
 /// يطابق myIssuesScreen بالأصل: بلاغات هذا الجهاز مع ردود المتجر.
 class MyIssuesScreen extends StatefulWidget {
@@ -25,14 +26,26 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    // القائمة من المراقب الفوري المشترك: بتفتح فورًا من آخر قيمة (بدون قراءة
+    // جديدة) وبتتحدّث لحالها لما يرد المطوّر أو تنرسل رسالة جديدة.
+    final watcher = IssuesWatcher.instance;
+    _issues = watcher.issues.value;
+    watcher.issues.addListener(_onIssues);
+    watcher.setViewing(true);
+    watcher.start();
     IssueService.instance.isBlocked().then((b) {
       if (mounted && b) setState(() => _blocked = true);
     });
   }
 
+  void _onIssues() {
+    if (mounted) setState(() => _issues = IssuesWatcher.instance.issues.value);
+  }
+
   @override
   void dispose() {
+    IssuesWatcher.instance.issues.removeListener(_onIssues);
+    IssuesWatcher.instance.setViewing(false);
     _ctrl.dispose();
     super.dispose();
   }
@@ -48,24 +61,14 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
     final r = await IssueService.instance.send(text);
     if (!mounted) return;
     if (r.ok) {
+      // المحادثة بتتحدّث لحالها من المراقب (الرسالة الجديدة بتظهر فورًا).
       _ctrl.clear();
       setState(() => _sending = false);
-      await _load();
     } else {
       setState(() {
         _sending = false;
         _sendError = r.error;
       });
-    }
-  }
-
-  Future<void> _load() async {
-    final deviceId = await SubscriptionService.instance.getAccountKey();
-    try {
-      final issues = await FirestoreService.instance.fetchIssuesForDevice(deviceId);
-      if (mounted) setState(() => _issues = issues);
-    } catch (_) {
-      if (mounted) setState(() => _issues = []);
     }
   }
 
