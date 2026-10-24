@@ -5,6 +5,7 @@ import 'firestore_service.dart';
 import 'local_store_service.dart';
 import 'subscription_service.dart';
 import 'nav_service.dart';
+import 'issues_watcher_service.dart';
 import '../models/device.dart';
 import '../screens/blocked_screen.dart';
 import '../screens/expiry_screen.dart';
@@ -152,6 +153,7 @@ class RealtimeStatusService {
 
   void _restartApp() {
     stop();
+    IssuesWatcher.instance.stop();
     // runApp() هون كان وهمي بالكامل: Flutter ما كان فعليًا يعيد بناء بوابة
     // الإقلاع من الصفر (نفس نوع الشجرة بالضبط) — restartWaterkeeperApp()
     // (بملف main.dart) بيصفّر نفس حالة البوابة الحيّة مباشرة، مضمون 100%.
