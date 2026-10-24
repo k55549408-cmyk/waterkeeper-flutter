@@ -6,6 +6,8 @@ import '../widgets/crest_icon.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/app_guide_overlay.dart';
 import '../widgets/report_issue_dialog.dart';
+import '../services/issues_watcher_service.dart';
+import 'my_issues_screen.dart';
 import '../services/subscription_service.dart';
 import '../services/realtime_status_service.dart';
 import 'admin_password_screen.dart';
@@ -39,6 +41,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadUserName();
     _loadVerified();
     StoreDirectoryService.instance.pushToDirectory();
+    // مراقب بلاغات الحساب (نقطة "رد جديد" على زر الإبلاغ) — مشترك مع شاشة
+    // "بلاغاتي"، وآمن للنداء أكتر من مرة.
+    IssuesWatcher.instance.start();
     // يعادل تحديث updateExpiryCountdown()/updateVerifiedBadge() بالـ PWA فور
     // وصول أي تحديث فوري من لوحة تحكم المطوّر أثناء وجود العميل على الرئيسية.
     RealtimeStatusService.instance.statusTick.addListener(_onStatusChanged);
@@ -125,12 +130,24 @@ class _HomeScreenState extends State<HomeScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _TopIconButton(
-                        iconBuilder: (c) => ChatIcon(color: c),
-                        tooltip: 'الإبلاغ عن مشكلة',
-                        onTap: () => showDialog(
-                          context: context,
-                          builder: (_) => const ReportIssueDialog(),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: IssuesWatcher.instance.hasUnread,
+                        builder: (context, unread, _) => _TopIconButton(
+                          iconBuilder: (c) => ChatIcon(color: c),
+                          tooltip: unread
+                              ? 'لديك رد جديد من المطوّر'
+                              : 'الإبلاغ عن مشكلة',
+                          badge: unread,
+                          // لو في رد جديد نروح مباشرة للمحادثة بدل ما نمر بالنافذة.
+                          onTap: () => unread
+                              ? Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                      builder: (_) => const MyIssuesScreen()),
+                                )
+                              : showDialog(
+                                  context: context,
+                                  builder: (_) => const ReportIssueDialog(),
+                                ),
                         ),
                       ),
                       GlassCircle(
@@ -253,11 +270,18 @@ class _TopIconButton extends StatelessWidget {
   final Widget Function(Color) iconBuilder;
   final String tooltip;
   final VoidCallback onTap;
-  const _TopIconButton({required this.iconBuilder, required this.tooltip, required this.onTap});
+  /// نقطة تنبيه صغيرة على زاوية الزر (مثلًا: رد جديد من المطوّر).
+  final bool badge;
+  const _TopIconButton({
+    required this.iconBuilder,
+    required this.tooltip,
+    required this.onTap,
+    this.badge = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
+    final button = Tooltip(
       message: tooltip,
       child: GlassCircle(
         size: 44,
@@ -271,6 +295,36 @@ class _TopIconButton extends StatelessWidget {
             child: Center(child: iconBuilder(AppColors.goldBright)),
           ),
         ),
+      ),
+    );
+    if (!badge) return button;
+    return SizedBox(
+      width: 44,
+      height: 44,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          button,
+          Positioned(
+            top: 1,
+            right: 1,
+            child: IgnorePointer(
+              child: Container(
+                width: 13,
+                height: 13,
+                decoration: BoxDecoration(
+                  color: AppColors.danger,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.ink, width: 1.6),
+                  boxShadow: [
+                    BoxShadow(
+                        color: AppColors.danger.withOpacity(.5), blurRadius: 6),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
