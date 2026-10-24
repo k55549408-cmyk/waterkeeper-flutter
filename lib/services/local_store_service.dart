@@ -70,6 +70,46 @@ class LocalStoreService {
   /// على productId/variantId المخزّنين مع كل SaleItem. عناصر بدون معرّف
   /// (فواتير/ديون قديمة، أو منتج تم حذفه لاحقًا) تُتجاهل بأمان. الكمية لا
   /// تنزل تحت الصفر أبدًا.
+  /// المتوفر بالمخزون لمنتج/نوع معيّن، أو null لو المنتج ما انوجد (محذوف) —
+  /// وقتها ما منمنع شي لأنو الخصم أصلاً بيتجاهل المنتجات المحذوفة.
+  static int? availableStock(
+      List<Product> products, String? productId, String? variantId) {
+    if (productId == null) return null;
+    final pIndex = products.indexWhere((p) => p.id == productId);
+    if (pIndex == -1) return null;
+    final product = products[pIndex];
+    if (variantId != null) {
+      final vIndex = product.variants.indexWhere((v) => v.id == variantId);
+      if (vIndex == -1) return null;
+      return product.variants[vIndex].stock;
+    }
+    return product.stock;
+  }
+
+  /// يتحقق إنو المخزون بيكفي لكل الأصناف بالقائمة (مجمّعة حسب المنتج/النوع،
+  /// لأنو نفس الصنف ممكن يتكرر بأكتر من سطر). يرجّع نص الخطأ العربي أو null
+  /// إذا كله تمام. يُستدعى قبل حفظ الفاتورة/الدين.
+  Future<String?> validateStock(List<SaleItem> items) async {
+    final products = await loadProducts();
+    final wanted = <String, int>{};
+    final names = <String, String>{};
+    for (final it in items) {
+      if (it.productId == null) continue;
+      final key = '${it.productId}|${it.variantId ?? ''}';
+      wanted[key] = (wanted[key] ?? 0) + it.qty;
+      names[key] = it.name;
+    }
+    for (final e in wanted.entries) {
+      final parts = e.key.split('|');
+      final avail = availableStock(
+          products, parts[0], parts[1].isEmpty ? null : parts[1]);
+      if (avail != null && e.value > avail) {
+        return 'المخزون لا يكفي لـ "${names[e.key]}" — المتوفر: $avail والمطلوب: ${e.value}';
+      }
+    }
+    return null;
+  }
+
   Future<void> decrementStockForItems(List<SaleItem> items) async {
     if (items.isEmpty) return;
     final products = await loadProducts();
@@ -89,11 +129,11 @@ class LocalStoreService {
           id: v.id,
           name: v.name,
           price: v.price,
-          stock: v.stock - 1,
+          stock: v.stock - item.qty < 0 ? 0 : v.stock - item.qty,
         );
         changed = true;
       } else if (product.stock > 0) {
-        product.stock -= 1;
+        product.stock = product.stock - item.qty < 0 ? 0 : product.stock - item.qty;
         changed = true;
       }
     }
