@@ -121,9 +121,9 @@ class _SalesScreenState extends State<SalesScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
-                      child: Text(item.name,
+                      child: Text('${item.name}${item.qty > 1 ? ' ×${item.qty}' : ''}',
                           style: const TextStyle(color: AppColors.ivory, fontSize: 13))),
-                  Text(fmtPrice(item.price),
+                  Text(fmtPrice(item.lineTotal),
                       style: const TextStyle(color: AppColors.sage, fontSize: 13)),
                 ],
               ),
