@@ -5,6 +5,7 @@ import '../services/local_store_service.dart';
 import '../services/store_directory_service.dart';
 import '../theme.dart';
 import '../widgets/product_card.dart';
+import '../widgets/qty_stepper.dart';
 
 enum SortMode { name, priceAsc, priceDesc, mostOrdered }
 
@@ -450,32 +451,16 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               const Text('الكمية', style: TextStyle(color: AppColors.sage, fontSize: 11)),
-              IconButton(
-                iconSize: 20,
-                visualDensity: VisualDensity.compact,
-                color: AppColors.sage,
-                onPressed: () => setState(() {
+              const SizedBox(width: 8),
+              // خانة رقم تنكتب مباشرة (مثلاً 1000) مع زرّي − و+ — الحد الأدنى 0.
+              QtyStepper(
+                key: ValueKey('pqty_${v.id}'),
+                qty: v.stock,
+                min: 0,
+                onChanged: (n) => setState(() {
                   final cur = _variants[idx];
-                  final nv = cur.stock > 0 ? cur.stock - 1 : 0;
-                  _variants[idx] = ProductVariant(id: cur.id, name: cur.name, price: cur.price, stock: nv);
+                  _variants[idx] = ProductVariant(id: cur.id, name: cur.name, price: cur.price, stock: n);
                 }),
-                icon: const Icon(Icons.remove_circle_outline),
-              ),
-              SizedBox(
-                width: 28,
-                child: Text('${v.stock}',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: v.stock <= 0 ? AppColors.danger : AppColors.ivory, fontSize: 14)),
-              ),
-              IconButton(
-                iconSize: 20,
-                visualDensity: VisualDensity.compact,
-                color: AppColors.sage,
-                onPressed: () => setState(() {
-                  final cur = _variants[idx];
-                  _variants[idx] = ProductVariant(id: cur.id, name: cur.name, price: cur.price, stock: cur.stock + 1);
-                }),
-                icon: const Icon(Icons.add_circle_outline),
               ),
               const SizedBox(width: 8),
               IconButton(
