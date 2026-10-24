@@ -19,6 +19,9 @@ class Issue {
   final String name;
   final String text;
   final int createdAt;
+  /// مفتاح اليوم (yyyy-MM-dd بتوقيت الجهاز) وقت الإرسال — يُستخدم لعدّ بلاغات
+  /// اليوم باستعلام count() رخيص (تساوي فقط، بدون فهرس مركّب).
+  final String day;
   bool read;
   final List<IssueReply> replies;
 
@@ -28,6 +31,7 @@ class Issue {
     required this.name,
     required this.text,
     required this.createdAt,
+    this.day = '',
     this.read = false,
     this.replies = const [],
   });
@@ -38,6 +42,7 @@ class Issue {
         name: map['name'] ?? '',
         text: map['text'] ?? '',
         createdAt: map['createdAt'] ?? 0,
+        day: map['day'] ?? '',
         read: map['read'] ?? false,
         replies: ((map['replies'] as List?) ?? [])
             .map((r) => IssueReply.fromMap(Map<String, dynamic>.from(r)))
@@ -49,6 +54,7 @@ class Issue {
         'name': name,
         'text': text,
         'createdAt': createdAt,
+        if (day.isNotEmpty) 'day': day,
         'read': read,
         'replies': replies.map((r) => r.toMap()).toList(),
       };
