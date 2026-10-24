@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../services/auth_service.dart';
 import '../services/local_store_service.dart';
 import '../widgets/crest_icon.dart';
@@ -219,74 +220,33 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
   }
 }
 
-/// شعار جوجل الرسمي داخل دائرة بيضاء (الشعار الملوّن لازم يكون على خلفية
-/// بيضاء/فاتحة، مو مباشرة على الأخضر). الصورة هي الملف الرسمي من جوجل:
-/// assets/images/google_g.png — حمّله من صفحة Google Identity Branding
-/// Guidelines وحطّه بنفس الاسم. لو الملف مش موجود لسا، بيظهر رسم تقريبي
-/// مؤقت بدل ما يتعطّل التطبيق.
+/// شعار جوجل الرسمي (حرف G متعدد الألوان) — نفس ملف الـSVG المعتمد من جوجل
+/// (Google Identity Branding Guidelines) بدون أي تعديل بالأشكال أو الألوان
+/// أو النِّسب: #EA4335 / #4285F4 / #FBBC05 / #34A853. محفوظ كنص SVG داخل
+/// الكود ويُرسم عبر flutter_svg، فما بنحتاج أي ملف خارجي (assets) ولا في
+/// رسم تقريبي بديل. موضوع على دائرة بيضاء لأن الشعار الملوّن لازم يكون
+/// على خلفية بيضاء/فاتحة، مو مباشرة على الأخضر.
+const _googleGSvg = '''
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+  <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+  <path fill="none" d="M0 0h48v48H0z"/>
+</svg>
+''';
+
 class _GoogleGlyph extends StatelessWidget {
   const _GoogleGlyph();
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 28,
-      height: 28,
+      width: 30,
+      height: 30,
       alignment: Alignment.center,
       decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-      child: Image.asset(
-        'assets/images/google_g.png',
-        width: 18,
-        height: 18,
-        errorBuilder: (_, __, ___) => const SizedBox(
-          width: 16,
-          height: 16,
-          child: CustomPaint(painter: _GoogleGlyphPainter()),
-        ),
-      ),
+      child: SvgPicture.string(_googleGSvg, width: 18, height: 18),
     );
   }
-}
-
-class _GoogleGlyphPainter extends CustomPainter {
-  const _GoogleGlyphPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = size.width / 2;
-    final center = Offset(r, r);
-    final stroke = size.width * 0.24;
-    final radius = r - stroke / 2;
-
-    void arc(double startDeg, double sweepDeg, Color color) {
-      final paint = Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.butt;
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        startDeg * 3.1415926535 / 180,
-        sweepDeg * 3.1415926535 / 180,
-        false,
-        paint,
-      );
-    }
-
-    // أربعة أقواس بألوان جوجل الأربعة (تقريب مبسّط لشعار G).
-    arc(-90, 90, const Color(0xFF4285F4));
-    arc(0, 90, const Color(0xFF34A853));
-    arc(90, 90, const Color(0xFFFBBC05));
-    arc(180, 80, const Color(0xFFEA4335));
-
-    // الخط الأفقي القصير بنص الحرف G.
-    final barPaint = Paint()..color = const Color(0xFF4285F4);
-    canvas.drawRect(
-      Rect.fromLTWH(r * 0.92, r - stroke * 0.42, r * 0.85, stroke * 0.84),
-      barPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
