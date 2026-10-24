@@ -7,6 +7,7 @@ import '../models/debt.dart';
 import '../services/local_store_service.dart';
 import '../services/store_directory_service.dart';
 import '../theme.dart';
+import '../widgets/qty_stepper.dart';
 
 class DebtsScreen extends StatefulWidget {
   const DebtsScreen({super.key});
@@ -59,27 +60,71 @@ class _DebtsScreenState extends State<DebtsScreen> {
     });
   }
 
+  void _toast(String msg) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  String _noStockMsg(String name, int avail) =>
+      'المخزون لا يكفي لـ "$name" — المتوفر: $avail';
+
+  void _recalcAmount() {
+    final total = _newDebtItems.fold<double>(0, (s, it) => s + it.lineTotal);
+    _amountController.text =
+        _newDebtItems.isEmpty ? '' : total.toStringAsFixed(2);
+  }
+
   void _addDebtItem(Product p, {ProductVariant? v}) {
+    final idx = _newDebtItems
+        .indexWhere((c) => c.productId == p.id && c.variantId == v?.id);
+    final avail = LocalStoreService.availableStock(_products, p.id, v?.id);
+    String? warn;
     setState(() {
-      _newDebtItems.add(SaleItem(
-        name: v != null ? '${p.name} — ${v.name}' : p.name,
-        price: v?.price ?? p.price,
-        productId: p.id,
-        variantId: v?.id,
-      ));
-      final total = _newDebtItems.fold<double>(0, (s, it) => s + it.price);
-      _amountController.text = total.toStringAsFixed(2);
+      if (idx >= 0) {
+        // نفس الصنف موجود: منزيد كميته بدل سطر جديد.
+        final next = _newDebtItems[idx].qty + 1;
+        if (avail != null && next > avail) {
+          warn = _noStockMsg(_newDebtItems[idx].name, avail);
+        } else {
+          _newDebtItems[idx].qty = next;
+        }
+      } else {
+        _newDebtItems.add(SaleItem(
+          name: v != null ? '${p.name} — ${v.name}' : p.name,
+          price: v?.price ?? p.price,
+          productId: p.id,
+          variantId: v?.id,
+        ));
+      }
+      _recalcAmount();
       _productSearchController.clear();
       _searchResults = [];
     });
+    if (warn != null) _toast(warn!);
+  }
+
+  void _setDebtItemQty(int i, int qty) {
+    final item = _newDebtItems[i];
+    final avail =
+        LocalStoreService.availableStock(_products, item.productId, item.variantId);
+    String? warn;
+    setState(() {
+      if (avail != null && qty > avail) {
+        item.qty = avail < 1 ? 1 : avail;
+        warn = _noStockMsg(item.name, avail);
+      } else {
+        item.qty = qty < 1 ? 1 : qty;
+      }
+      _recalcAmount();
+    });
+    if (warn != null) _toast(warn!);
   }
 
   void _removeDebtItem(int i) {
     setState(() {
       _newDebtItems.removeAt(i);
-      final total = _newDebtItems.fold<double>(0, (s, it) => s + it.price);
-      _amountController.text =
-          _newDebtItems.isEmpty ? '' : total.toStringAsFixed(2);
+      _recalcAmount();
     });
   }
 
@@ -87,6 +132,11 @@ class _DebtsScreenState extends State<DebtsScreen> {
     final name = _nameController.text.trim();
     final amount = double.tryParse(_amountController.text.trim()) ?? 0;
     if (name.isEmpty || amount <= 0) return;
+    final stockErr = await LocalStoreService.instance.validateStock(_newDebtItems);
+    if (stockErr != null) {
+      if (mounted) _toast(stockErr);
+      return;
+    }
     final debt = Debt(
       id: const Uuid().v4(),
       name: name,
@@ -154,7 +204,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
   Future<void> _removeDebtLinkedItem(Debt debt, int idx) async {
     setState(() {
       final it = debt.items.removeAt(idx);
-      debt.amount = (debt.amount - it.price).clamp(0, double.infinity);
+      debt.amount = (debt.amount - it.lineTotal).clamp(0, double.infinity);
     });
     await _persistDebts();
   }
@@ -253,17 +303,32 @@ class _DebtsScreenState extends State<DebtsScreen> {
                         color: AppColors.panel,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                              child: Text(_newDebtItems[i].name,
-                                  style: const TextStyle(color: AppColors.ivory))),
-                          Text(fmtPrice(_newDebtItems[i].price),
-                              style: const TextStyle(color: AppColors.goldBright)),
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded, color: AppColors.danger, size: 16),
-                            onPressed: () => _removeDebtItem(i),
+                          Row(
+                            children: [
+                              Expanded(
+                                  child: Text(_newDebtItems[i].name,
+                                      style: const TextStyle(color: AppColors.ivory))),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.close_rounded, color: AppColors.danger, size: 16),
+                                onPressed: () => _removeDebtItem(i),
+                              ),
+                            ],
+                          ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              QtyStepper(
+                                key: ValueKey('dqty_${_newDebtItems[i].productId}_${_newDebtItems[i].variantId}'),
+                                qty: _newDebtItems[i].qty,
+                                onChanged: (q) => _setDebtItemQty(i, q),
+                              ),
+                              Text(fmtPrice(_newDebtItems[i].lineTotal),
+                                  style: const TextStyle(color: AppColors.goldBright)),
+                            ],
                           ),
                         ],
                       ),
@@ -369,7 +434,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                debt.items.map((i) => '${i.name} (${fmtPrice(i.price)})').join('، '),
+                debt.items.map((i) => '${i.name}${i.qty > 1 ? ' ×${i.qty}' : ''} (${fmtPrice(i.lineTotal)})').join('، '),
                 style: const TextStyle(color: AppColors.sage, fontSize: 12),
               ),
             ),
@@ -528,9 +593,10 @@ class _DebtEditDialogState extends State<_DebtEditDialog> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
-                            child: Text(debt.items[i].name,
+                            child: Text(
+                                '${debt.items[i].name}${debt.items[i].qty > 1 ? ' ×${debt.items[i].qty}' : ''}',
                                 style: const TextStyle(color: AppColors.ivory, fontSize: 13))),
-                        Text(fmtPrice(debt.items[i].price),
+                        Text(fmtPrice(debt.items[i].lineTotal),
                             style: const TextStyle(
                                 color: AppColors.goldBright, fontWeight: FontWeight.bold)),
                         IconButton(
