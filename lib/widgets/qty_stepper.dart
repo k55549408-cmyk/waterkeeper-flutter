@@ -30,8 +30,9 @@ class _DigitsFormatter extends TextInputFormatter {
 /// بتتزامن مع القيمة الجديدة بعد كل تحديث.
 class QtyStepper extends StatefulWidget {
   final int qty;
+  final int min; // أقل قيمة مسموحة (1 للسلة، 0 لمخزون المنتج)
   final ValueChanged<int> onChanged;
-  const QtyStepper({super.key, required this.qty, required this.onChanged});
+  const QtyStepper({super.key, required this.qty, required this.onChanged, this.min = 1});
 
   @override
   State<QtyStepper> createState() => _QtyStepperState();
@@ -99,7 +100,7 @@ class _QtyStepperState extends State<QtyStepper> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _btn(Icons.remove_rounded, widget.qty > 1 ? () => widget.onChanged(widget.qty - 1) : null),
+        _btn(Icons.remove_rounded, widget.qty > widget.min ? () => widget.onChanged(widget.qty - 1) : null),
         const SizedBox(width: 6),
         SizedBox(
           width: 64,
@@ -131,7 +132,7 @@ class _QtyStepperState extends State<QtyStepper> {
             ),
             onChanged: (t) {
               final v = int.tryParse(t);
-              if (v == null || v < 1) return; // فاضية/صفر: ننتظر لحد ما يكتب رقم صحيح
+              if (v == null || v < widget.min) return; // فاضية/أقل من الحد: ننتظر لحد ما يكتب رقم صحيح
               widget.onChanged(v);
             },
             onSubmitted: (_) => _sync(force: true),
