@@ -6,6 +6,7 @@ import '../models/debt.dart';
 import '../services/local_store_service.dart';
 import '../services/store_directory_service.dart';
 import '../theme.dart';
+import '../widgets/qty_stepper.dart';
 
 class CustomerScreen extends StatefulWidget {
   const CustomerScreen({super.key});
@@ -48,16 +49,51 @@ class _CustomerScreenState extends State<CustomerScreen> {
     });
   }
 
+  String _noStockMsg(String name, int avail) =>
+      'المخزون لا يكفي لـ "$name" — المتوفر: $avail';
+
   void _addToCart(Product p, {ProductVariant? variant}) {
+    final idx = _cart.indexWhere(
+        (c) => c.productId == p.id && c.variantId == variant?.id);
+    final avail = LocalStoreService.availableStock(_products, p.id, variant?.id);
     setState(() {
-      _cart.add(SaleItem(
-        name: variant != null ? '${p.name} — ${variant.name}' : p.name,
-        price: variant?.price ?? p.price,
-        productId: p.id,
-        variantId: variant?.id,
-      ));
+      if (idx >= 0) {
+        // نفس الصنف موجود بالسلة: منزيد كميته بدل سطر جديد.
+        final next = _cart[idx].qty + 1;
+        if (avail != null && next > avail) {
+          _error = _noStockMsg(_cart[idx].name, avail);
+        } else {
+          _cart[idx].qty = next;
+          _error = null;
+        }
+      } else {
+        _cart.add(SaleItem(
+          name: variant != null ? '${p.name} — ${variant.name}' : p.name,
+          price: variant?.price ?? p.price,
+          productId: p.id,
+          variantId: variant?.id,
+        ));
+        _error = null;
+      }
       _searchController.clear();
       _results = [];
+    });
+  }
+
+  /// يضبط كمية سطر بالسلة. لو الكمية المطلوبة أكبر من المخزون بنمنعها
+  /// وبنرجّعها لأكبر كمية متوفرة مع رسالة تنبيه.
+  void _setQty(int index, int qty) {
+    final item = _cart[index];
+    final avail =
+        LocalStoreService.availableStock(_products, item.productId, item.variantId);
+    setState(() {
+      if (avail != null && qty > avail) {
+        item.qty = avail < 1 ? 1 : avail;
+        _error = _noStockMsg(item.name, avail);
+      } else {
+        item.qty = qty < 1 ? 1 : qty;
+        _error = null;
+      }
     });
   }
 
@@ -65,7 +101,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
     setState(() => _cart.removeAt(index));
   }
 
-  double get _total => _cart.fold(0, (sum, it) => sum + it.price);
+  double get _total => _cart.fold(0, (sum, it) => sum + it.lineTotal);
 
   void _calcTotal() {
     setState(() {
@@ -80,6 +116,11 @@ class _CustomerScreenState extends State<CustomerScreen> {
     setState(() => _error = null);
     if (_cart.isEmpty) {
       setState(() => _error = 'يرجى إضافة منتجات أولاً إلى القائمة.');
+      return;
+    }
+    final stockErr = await LocalStoreService.instance.validateStock(_cart);
+    if (stockErr != null) {
+      setState(() => _error = stockErr);
       return;
     }
     final sales = await LocalStoreService.instance.loadSales();
@@ -114,6 +155,11 @@ class _CustomerScreenState extends State<CustomerScreen> {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       setState(() => _error = 'يرجى كتابة اسم الزبون لتسجيل الدين.');
+      return;
+    }
+    final stockErr = await LocalStoreService.instance.validateStock(_cart);
+    if (stockErr != null) {
+      setState(() => _error = stockErr);
       return;
     }
     final debts = await LocalStoreService.instance.loadDebts();
@@ -319,18 +365,42 @@ class _CustomerScreenState extends State<CustomerScreen> {
                 color: AppColors.panel,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                      child: Text(_cart[i].name,
-                          style: const TextStyle(color: AppColors.ivory))),
-                  Text(fmtPrice(_cart[i].price),
-                      style: const TextStyle(
-                          color: AppColors.goldBright, fontWeight: FontWeight.w700)),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded, color: AppColors.danger, size: 18),
-                    onPressed: () => _removeFromCart(i),
+                  Row(
+                    children: [
+                      Expanded(
+                          child: Text(_cart[i].name,
+                              style: const TextStyle(color: AppColors.ivory))),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.close_rounded, color: AppColors.danger, size: 18),
+                        onPressed: () => _removeFromCart(i),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      QtyStepper(
+                        key: ValueKey('qty_${_cart[i].productId}_${_cart[i].variantId}'),
+                        qty: _cart[i].qty,
+                        onChanged: (q) => _setQty(i, q),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(fmtPrice(_cart[i].lineTotal),
+                              style: const TextStyle(
+                                  color: AppColors.goldBright, fontWeight: FontWeight.w700)),
+                          if (_cart[i].qty > 1)
+                            Text('${fmtPrice(_cart[i].price)} × ${_cart[i].qty}',
+                                style: const TextStyle(color: AppColors.sage, fontSize: 11)),
+                        ],
+                      ),
+                    ],
                   ),
                 ],
               ),
