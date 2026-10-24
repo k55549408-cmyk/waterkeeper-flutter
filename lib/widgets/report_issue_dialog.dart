@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:uuid/uuid.dart';
-import '../models/issue.dart';
-import '../services/firestore_service.dart';
+import '../services/issue_service.dart';
 import '../services/subscription_service.dart';
-import '../services/local_store_service.dart';
 import '../theme.dart';
 import '../screens/my_issues_screen.dart';
 
@@ -16,30 +13,9 @@ class ReportIssueDialog extends StatefulWidget {
 }
 
 class _ReportIssueDialogState extends State<ReportIssueDialog> {
-  /// الحد الأقصى للبلاغات باليوم الواحد لكل حساب (بتوقيت الجهاز، بيتجدد
-  /// عند منتصف الليل). بنعدّ الأكبر بين: عدّاد محلي بينحفظ باليوم (حتى حذف
-  /// المحادثات ما يرجّع المحاولات) وعدد بلاغات اليوم على السيرفر (حتى
-  /// إعادة التثبيت ما تصفّر العدّاد). تطبيق الحد من طرف التطبيق فقط — قواعد
-  /// فايرستور ما بتقدر تعدّ المستندات.
-  static const _maxPerDay = 3;
-
-  String _todayKey() {
-    final n = DateTime.now();
-    return '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
-  }
-
-  Future<int> _localSentToday(String deviceId) async {
-    final raw = await LocalStoreService.instance
-        .getString('waterkeeper_issues_day_v1_$deviceId');
-    if (raw == null) return 0;
-    final parts = raw.split(':');
-    if (parts.length != 2 || parts[0] != _todayKey()) return 0;
-    return int.tryParse(parts[1]) ?? 0;
-  }
-
-  Future<void> _bumpLocalSentToday(String deviceId, int newCount) =>
-      LocalStoreService.instance.setString(
-          'waterkeeper_issues_day_v1_$deviceId', '${_todayKey()}:$newCount');
+  // منطق الإرسال (فحص الإيقاف + الحد اليومي + الكتابة) صار كله بـ
+  // IssueService.send — كان مكرّر هون وبشاشة "بلاغاتي"، وأي تعديل بمكان
+  // وحد كان ينسى التاني.
 
   final _text = TextEditingController();
   String? _error;
@@ -74,38 +50,14 @@ class _ReportIssueDialogState extends State<ReportIssueDialog> {
       _sending = true;
       _error = null;
     });
-    try {
-      final deviceId = await SubscriptionService.instance.getAccountKey();
-      final now = DateTime.now();
-      final startOfDay = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
-      final serverToday =
-          await FirestoreService.instance.countIssuesSince(deviceId, startOfDay);
-      final localToday = await _localSentToday(deviceId);
-      final sentToday = serverToday > localToday ? serverToday : localToday;
-      if (sentToday >= _maxPerDay) {
-        if (mounted) {
-          setState(() {
-            _sending = false;
-            _error = 'وصلت للحد اليومي ($_maxPerDay بلاغات). يتجدد الحد غدًا، '
-                'وبتقدر ترسل بلاغ جديد وقتها.';
-          });
-        }
-        return;
-      }
-      final name = await LocalStoreService.instance.getString(StorageKeys.username) ?? '';
-      await FirestoreService.instance.submitIssue(Issue(
-        id: const Uuid().v4(),
-        deviceId: deviceId,
-        name: name,
-        text: _text.text.trim(),
-        createdAt: DateTime.now().millisecondsSinceEpoch,
-      ));
-      await _bumpLocalSentToday(deviceId, sentToday + 1);
-      if (mounted) Navigator.of(context).pop();
-    } catch (_) {
+    final r = await IssueService.instance.send(_text.text, checkBlocked: false);
+    if (!mounted) return;
+    if (r.ok) {
+      Navigator.of(context).pop();
+    } else {
       setState(() {
         _sending = false;
-        _error = 'تعذّر الإرسال — تحقق من الاتصال';
+        _error = r.error;
       });
     }
   }
