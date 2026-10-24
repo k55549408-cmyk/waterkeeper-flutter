@@ -39,7 +39,13 @@ class _Conv {
 }
 
 class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
+  /// كل البلاغات المحمّلة حاليًا (صفحة أو أكتر). المحادثات بتنبني منها بالذاكرة،
+  /// فالرد والحذف والتعليم كمقروء بيعدّلوا القائمة هون بدون أي إعادة قراءة من
+  /// فايرستور (قبل: كل عملية كانت تعيد قراءة المجموعة كلها).
+  List<Issue> _issues = [];
   List<_Conv>? _convs;
+  bool _loadingMore = false;
+  bool _hasMore = false;
   final Set<String> _expanded = {};
   bool _expandedInit = false;
 
@@ -49,27 +55,60 @@ class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
     _load();
   }
 
-  Future<void> _load({bool silent = false}) async {
-    if (!silent) setState(() => _convs = null);
+  /// يجمّع البلاغات المحمّلة بمحادثات (محادثة لكل متجر).
+  void _rebuild() {
+    final groups = <String, List<Issue>>{};
+    for (final i in _issues) {
+      final key = i.deviceId.isNotEmpty ? i.deviceId : 'issue:${i.id}';
+      groups.putIfAbsent(key, () => []).add(i);
+    }
+    final convs = groups.entries.map((e) => _Conv(e.key, e.value)).toList()
+      ..sort((a, b) => b.lastAt.compareTo(a.lastAt));
+    if (!_expandedInit) {
+      // أول مرة: المحادثات يلي فيها رسائل غير مقروءة بتنفتح لحالها.
+      for (final c in convs) {
+        if (c.unread) _expanded.add(c.key);
+      }
+      _expandedInit = true;
+    }
+    _convs = convs;
+  }
+
+  /// الصفحة الأولى (الأحدث). زر التحديث بيعيد تحميلها فقط.
+  Future<void> _load() async {
+    setState(() => _convs = null);
     try {
-      final issues = await FirestoreService.instance.fetchAllIssues();
-      final groups = <String, List<Issue>>{};
-      for (final i in issues) {
-        final key = i.deviceId.isNotEmpty ? i.deviceId : 'issue:${i.id}';
-        groups.putIfAbsent(key, () => []).add(i);
-      }
-      final convs = groups.entries.map((e) => _Conv(e.key, e.value)).toList()
-        ..sort((a, b) => b.lastAt.compareTo(a.lastAt));
-      if (!_expandedInit) {
-        // أول مرة: المحادثات يلي فيها رسائل غير مقروءة بتنفتح لحالها.
-        for (final c in convs) {
-          if (c.unread) _expanded.add(c.key);
-        }
-        _expandedInit = true;
-      }
-      if (mounted) setState(() => _convs = convs);
+      final page = await FirestoreService.instance.fetchIssuesPage();
+      _issues = page;
+      _hasMore = page.length >= FirestoreService.adminIssuesPageSize;
     } catch (_) {
-      if (mounted) setState(() => _convs = []);
+      _issues = [];
+      _hasMore = false;
+    }
+    if (mounted) setState(_rebuild);
+  }
+
+  /// الصفحة الأقدم — بس لما المطوّر يطلبها.
+  Future<void> _loadMore() async {
+    if (_loadingMore || _issues.isEmpty) return;
+    setState(() => _loadingMore = true);
+    try {
+      final oldest = _issues.map((i) => i.createdAt).reduce((a, b) => a < b ? a : b);
+      final page = await FirestoreService.instance.fetchIssuesPage(beforeCreatedAt: oldest);
+      final known = _issues.map((i) => i.id).toSet();
+      _issues = [..._issues, ...page.where((i) => !known.contains(i.id))];
+      _hasMore = page.length >= FirestoreService.adminIssuesPageSize;
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('تعذّر تحميل البلاغات الأقدم: $e')));
+      }
+    }
+    if (mounted) {
+      setState(() {
+        _loadingMore = false;
+        _rebuild();
+      });
     }
   }
 
@@ -77,12 +116,18 @@ class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
   // كان يضيع بصمت، فنعرض الخطأ.
   Future<void> _reply(_Conv conv, String text) async {
     if (text.trim().isEmpty) return;
+    final target = conv.latest;
     try {
-      await FirestoreService.instance.adminReplyToIssue(conv.latest.id, text.trim());
+      final reply = await FirestoreService.instance
+          .adminReplyToIssue(target.id, text.trim());
+      // نحدّث الذاكرة مباشرة بدل إعادة القراءة.
+      target.replies.add(reply);
+      target.read = true;
       // نعلّم باقي بلاغات المتجر مقروءة كمان (الرد على آخر بلاغ بيعلّمه هو بس).
       for (final i in conv.issues) {
-        if (!i.read && i.id != conv.latest.id) {
+        if (!i.read && i.id != target.id) {
           await FirestoreService.instance.adminMarkIssueRead(i.id);
+          i.read = true;
         }
       }
     } catch (e) {
@@ -91,7 +136,7 @@ class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
             .showSnackBar(SnackBar(content: Text('تعذّر تنفيذ العملية: $e')));
       }
     }
-    await _load(silent: true);
+    if (mounted) setState(_rebuild);
   }
 
   Future<void> _delete(_Conv conv) async {
@@ -113,9 +158,11 @@ class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
       ),
     );
     if (ok != true) return;
+    final deleted = <String>{};
     try {
       for (final i in conv.issues) {
         await FirestoreService.instance.adminDeleteIssue(i.id);
+        deleted.add(i.id);
       }
     } catch (e) {
       if (mounted) {
@@ -123,7 +170,8 @@ class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
             .showSnackBar(SnackBar(content: Text('تعذّر تنفيذ العملية: $e')));
       }
     }
-    await _load(silent: true);
+    _issues = _issues.where((i) => !deleted.contains(i.id)).toList();
+    if (mounted) setState(_rebuild);
   }
 
   @override
@@ -146,8 +194,24 @@ class _AdminIssuesScreenState extends State<AdminIssuesScreen> {
                         style: TextStyle(color: AppColors.sage)))
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: _convs!.length,
+                    itemCount: _convs!.length + (_hasMore ? 1 : 0),
                     itemBuilder: (context, i) {
+                      if (i == _convs!.length) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Center(
+                            child: _loadingMore
+                                ? const CircularProgressIndicator()
+                                : TextButton.icon(
+                                    onPressed: _loadMore,
+                                    icon: const Icon(Icons.history_rounded,
+                                        color: AppColors.goldBright, size: 18),
+                                    label: const Text('تحميل بلاغات أقدم',
+                                        style: TextStyle(color: AppColors.goldBright)),
+                                  ),
+                          ),
+                        );
+                      }
                       final conv = _convs![i];
                       return _ConvCard(
                         key: ValueKey(conv.key),
