@@ -243,7 +243,16 @@ class FirestoreService {
 
   // ---------- issues ----------
   Future<void> submitIssue(Issue issue) async {
-    await _db.collection('issues').doc(issue.id).set(issue.toMap());
+    final ref = _db.collection('issues').doc(issue.id);
+    try {
+      await ref.set(issue.toMap());
+    } on FirebaseException catch (e) {
+      // قواعد فايرستور القديمة ممكن تحصر حقول البلاغ — لو رفضت الحقل الجديد
+      // `day` نرسل البلاغ بدونه (العدّ اليومي بيضل شغّال محليًا بهالحالة).
+      if (e.code != 'permission-denied' || issue.day.isEmpty) rethrow;
+      final map = issue.toMap()..remove('day');
+      await ref.set(map);
+    }
   }
 
   Future<List<Issue>> fetchIssuesForDevice(String deviceId) async {
@@ -254,15 +263,30 @@ class FirestoreService {
     return snap.docs.map((d) => Issue.fromMap(d.id, d.data())).toList();
   }
 
-  /// عدد بلاغات هالحساب يلي انرسلت من [sinceMs] وما بعد (على السيرفر، مش
-  /// الكاش) — لتطبيق الحد اليومي. الفلترة بالتطبيق مش بالاستعلام عشان ما
-  /// نحتاج فهرس مركّب بفايرستور (تساوي + نطاق على حقلين مختلفين).
-  Future<int> countIssuesSince(String deviceId, int sinceMs) async {
-    final snap = await _db
+  /// مستمع فوري لبلاغات هالحساب (محادثته مع المطوّر). القراءة الأولى = عدد
+  /// بلاغاته مرة وحدة، وبعدها بنتحمّل فقط المستندات اللي تتغيّر — بدل get()
+  /// كامل عند كل فتح شاشة.
+  Stream<List<Issue>> watchIssuesForDevice(String deviceId) {
+    return _db
         .collection('issues')
         .where('deviceId', isEqualTo: deviceId)
-        .get(const GetOptions(source: Source.server));
-    return snap.docs.where((d) => ((d.data()['createdAt'] ?? 0) as num) >= sinceMs).length;
+        .snapshots()
+        .map((snap) =>
+            snap.docs.map((d) => Issue.fromMap(d.id, d.data())).toList());
+  }
+
+  /// عدد بلاغات هالحساب باليوم [dayKey] (yyyy-MM-dd) من السيرفر — باستعلام
+  /// تجميعي count() بدل تحميل كل المستندات: بيحاسَب كقراءة وحدة تقريبًا
+  /// (لكل 1000 مدخل فهرس) مهما كثرت بلاغات الحساب. شرطين تساوي فقط، فما
+  /// بنحتاج فهرس مركّب. بلاغات النسخ القديمة (بدون حقل day) ما بتنعدّ.
+  Future<int> countIssuesOnDay(String deviceId, String dayKey) async {
+    final agg = await _db
+        .collection('issues')
+        .where('deviceId', isEqualTo: deviceId)
+        .where('day', isEqualTo: dayKey)
+        .count()
+        .get();
+    return agg.count ?? 0;
   }
 
   /// يحذف كل بلاغات هالجهاز (ومحادثاتها مع المطوّر) من السيرفر نهائيًا —
@@ -282,22 +306,31 @@ class FirestoreService {
     }
   }
 
-  Future<List<Issue>> fetchAllIssues() async {
-    final snap = await _db.collection('issues').get();
+  /// حجم صفحة الأدمن لقائمة الشكاوى.
+  static const adminIssuesPageSize = 100;
+
+  /// صفحة من البلاغات مرتّبة من الأحدث للأقدم. [beforeCreatedAt]: لجلب
+  /// الصفحة الأقدم من هاد التوقيت (بدل قراءة المجموعة كلها عند كل فتح).
+  Future<List<Issue>> fetchIssuesPage({int? beforeCreatedAt}) async {
+    Query<Map<String, dynamic>> q = _db
+        .collection('issues')
+        .orderBy('createdAt', descending: true)
+        .limit(adminIssuesPageSize);
+    if (beforeCreatedAt != null) q = q.startAfter([beforeCreatedAt]);
+    final snap = await q.get(const GetOptions(source: Source.server));
     return snap.docs.map((d) => Issue.fromMap(d.id, d.data())).toList();
   }
 
-  Future<void> adminReplyToIssue(String issueId, String text) async {
-    final ref = _db.collection('issues').doc(issueId);
-    final snap = await ref.get();
-    if (!snap.exists) return;
-    final issue = Issue.fromMap(issueId, snap.data()!);
-    issue.replies.add(IssueReply(
-        from: 'admin', text: text, at: DateTime.now().millisecondsSinceEpoch));
-    await ref.set({
-      'replies': issue.replies.map((r) => r.toMap()).toList(),
+  /// ردّ الأدمن: arrayUnion ذرّي بدون قراءة مسبقة للمستند (كان get ثم set
+  /// = قراءة زيادة + احتمال ضياع رد لو انكتب ردّين بنفس اللحظة).
+  Future<IssueReply> adminReplyToIssue(String issueId, String text) async {
+    final reply = IssueReply(
+        from: 'admin', text: text, at: DateTime.now().millisecondsSinceEpoch);
+    await _db.collection('issues').doc(issueId).set({
+      'replies': FieldValue.arrayUnion([reply.toMap()]),
       'read': true,
     }, SetOptions(merge: true));
+    return reply;
   }
 
   Future<void> adminMarkIssueRead(String issueId) =>
