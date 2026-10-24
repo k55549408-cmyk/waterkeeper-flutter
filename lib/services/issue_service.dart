@@ -47,19 +47,22 @@ class IssueService {
     return int.tryParse(parts[1]) ?? 0;
   }
 
-  Future<IssueSendResult> send(String rawText) async {
+  /// [checkBlocked]: false لما المُنادي (نافذة الإبلاغ) فحص الإيقاف أصلًا
+  /// وقت فتحها — بنوفّر قراءة سيرفر زيادة عند كل إرسال.
+  Future<IssueSendResult> send(String rawText, {bool checkBlocked = true}) async {
     final text = rawText.trim();
     if (text.isEmpty) return const IssueSendResult.failure('اكتب تفاصيل المشكلة أولًا');
     try {
-      if (await isBlocked()) {
+      if (checkBlocked && await isBlocked()) {
         return const IssueSendResult.failure(
             'تم إيقاف إمكانية إرسال الشكاوى لهذا الحساب من قبل المتجر');
       }
       final deviceId = await SubscriptionService.instance.getAccountKey();
-      final now = DateTime.now();
-      final startOfDay = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+      final today = _todayKey();
+      // count() على السيرفر = قراءة وحدة تقريبًا (بدل تحميل كل بلاغات الحساب
+      // عند كل إرسال). بنعدّ الأكبر بين عدّاد السيرفر والعدّاد المحلي.
       final serverToday =
-          await FirestoreService.instance.countIssuesSince(deviceId, startOfDay);
+          await FirestoreService.instance.countIssuesOnDay(deviceId, today);
       final localToday = await _localSentToday(deviceId);
       final sentToday = serverToday > localToday ? serverToday : localToday;
       if (sentToday >= maxPerDay) {
@@ -73,9 +76,10 @@ class IssueService {
         name: name,
         text: text,
         createdAt: DateTime.now().millisecondsSinceEpoch,
+        day: today,
       ));
       await LocalStoreService.instance
-          .setString(_dayKey(deviceId), '${_todayKey()}:${sentToday + 1}');
+          .setString(_dayKey(deviceId), '$today:${sentToday + 1}');
       return const IssueSendResult.success();
     } catch (_) {
       return const IssueSendResult.failure('تعذّر الإرسال — تحقق من الاتصال');
