@@ -275,12 +275,12 @@ class _ConvCardState extends State<_ConvCard> {
       // بطاقة رمادية غامقة (بدل الزجاج الذهبي الفاتح يلي كان بيزعج العين).
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF1A2428),
+          color: AppColors.panel,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: unread
                 ? AppColors.goldSoft.withOpacity(.55)
-                : Colors.white.withOpacity(.10),
+                : AppColors.line,
             width: 1.1,
           ),
         ),
@@ -337,7 +337,7 @@ class _ConvCardState extends State<_ConvCard> {
                 ),
               ),
               if (widget.expanded) ...[
-                const Divider(color: Colors.white12, height: 14),
+                const Divider(color: Colors.black12, height: 14),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 380),
                   child: SingleChildScrollView(
