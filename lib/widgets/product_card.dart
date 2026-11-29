@@ -20,6 +20,8 @@ class ProductCard extends StatelessWidget {
     return GoldGradientBorder(
       radius: 16,
       width: 1.1,
+      innerColor: AppColors.charcoal,
+      borderColor: AppColors.teal,
       child: Padding(
       padding: const EdgeInsets.all(16),
       child: Opacity(
@@ -30,14 +32,14 @@ class ProductCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               decoration: BoxDecoration(
-                color: AppColors.goldBright.withOpacity(.12),
+                color: Colors.white.withOpacity(.12),
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.goldPale.withOpacity(.45)),
+                border: Border.all(color: Colors.white.withOpacity(.35)),
               ),
               child: Text(
                 product.category.isEmpty ? 'غذائي' : product.category,
                 style: const TextStyle(
-                    color: AppColors.goldBright,
+                    color: Colors.white,
                     fontSize: 11,
                     fontWeight: FontWeight.w700),
               ),
@@ -46,7 +48,7 @@ class ProductCard extends StatelessWidget {
             Text(
               product.name,
               style: const TextStyle(
-                color: AppColors.ivory,
+                color: Colors.white,
                 fontSize: 17,
                 fontWeight: FontWeight.w600,
               ),
@@ -75,7 +77,7 @@ class ProductCard extends StatelessWidget {
                       height: 44,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: AppColors.charcoal, width: 1.4),
+                        border: Border.all(color: Colors.white, width: 1.4),
                       ),
                       child: Material(
                         color: Colors.transparent,
@@ -83,11 +85,11 @@ class ProductCard extends StatelessWidget {
                         child: InkWell(
                           borderRadius: BorderRadius.circular(999),
                           onTap: onDelete,
-                          splashColor: AppColors.charcoal.withOpacity(.12),
+                          splashColor: Colors.white.withOpacity(.15),
                           child: const Center(
                             child: Text('حذف',
                                 style: TextStyle(
-                                    color: AppColors.charcoal,
+                                    color: Colors.white,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 14)),
                           ),
@@ -113,13 +115,13 @@ class ProductCard extends StatelessWidget {
         children: [
           Expanded(
             child: Text(name,
-                style: const TextStyle(color: AppColors.ivory, fontSize: 13)),
+                style: const TextStyle(color: Colors.white, fontSize: 13)),
           ),
           Row(
             children: [
               Text(fmtPrice(price),
                   style: const TextStyle(
-                      color: AppColors.goldBright,
+                      color: Colors.white,
                       fontWeight: FontWeight.w700,
                       fontSize: 13)),
               const SizedBox(width: 6),
@@ -127,16 +129,18 @@ class ProductCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: (inStock ? AppColors.teal : AppColors.charcoal)
-                      .withOpacity(.12),
+                  color: inStock ? AppColors.teal : Colors.transparent,
                   borderRadius: BorderRadius.circular(999),
+                  border: inStock
+                      ? null
+                      : Border.all(color: Colors.white.withOpacity(.6)),
                 ),
                 child: Text(
                   inStock ? 'متوفر ($stock)' : 'غير متوفر',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: inStock ? AppColors.teal : AppColors.charcoal,
+                    color: Colors.white,
                   ),
                 ),
               ),
