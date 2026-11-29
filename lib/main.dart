@@ -182,14 +182,21 @@ class WaterkeeperApp extends StatelessWidget {
           behavior: SnackBarBehavior.floating,
         ),
         switchTheme: SwitchThemeData(
-          thumbColor: MaterialStateProperty.resolveWith(
-            (states) => states.contains(MaterialState.selected) ? Colors.white : AppColors.sage,
-          ),
+          // مفتاح فحمي فخم: مفعّل = مسار فحمي + مقبض أبيض،
+          // معطّل = مسار رمادي فاتح + مقبض أبيض بحدّ فحمي رفيع.
+          thumbColor: const MaterialStatePropertyAll(Colors.white),
           trackColor: MaterialStateProperty.resolveWith(
             (states) => states.contains(MaterialState.selected)
-                ? AppColors.goldDeep
+                ? AppColors.charcoal
                 : AppColors.line,
           ),
+          trackOutlineColor: MaterialStateProperty.resolveWith(
+            (states) => states.contains(MaterialState.selected)
+                ? AppColors.charcoal
+                : AppColors.charcoal.withOpacity(.45),
+          ),
+          trackOutlineWidth: const MaterialStatePropertyAll(1.5),
+          overlayColor: MaterialStatePropertyAll(AppColors.charcoal.withOpacity(.10)),
         ),
         checkboxTheme: CheckboxThemeData(
           fillColor: MaterialStateProperty.resolveWith(
