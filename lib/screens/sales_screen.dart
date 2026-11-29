@@ -95,7 +95,7 @@ class _SalesScreenState extends State<SalesScreen> {
         radius: 14,
         width: 1.1,
         // رمادي داكن بدل الزجاج (كان يطلع ذهبي لامع فاتح لأنه البلور بيعكس الإطار الذهبي خلفه).
-        innerColor: const Color(0xFF1A2428),
+        innerColor: AppColors.panel,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -128,7 +128,7 @@ class _SalesScreenState extends State<SalesScreen> {
                 ],
               ),
             ),
-          const Divider(color: Colors.white24, height: 20),
+          const Divider(color: Colors.black26, height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
