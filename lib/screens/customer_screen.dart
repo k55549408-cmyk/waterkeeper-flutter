@@ -224,7 +224,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
                   radius: 12,
                   width: 1.1,
                   // رمادي داكن بدل الزجاج (كان يطلع ذهبي لامع فاتح لأنه البلور بيعكس الإطار الذهبي خلفه).
-        innerColor: const Color(0xFF1A2428),
+        innerColor: AppColors.panel,
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text(_totalMessage!,
@@ -240,7 +240,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
                 Expanded(
                   child: AppButton.tinted(
                     onPressed: _markPaid,
-                    colors: const [Color(0xFF335C3A), Color(0xFF7AA874), Color(0xFFA8CB9E), Color(0xFF7AA874)],
+                    colors: const [Color(0xFF063A3A), Color(0xFF0A5555), Color(0xFF0E6E6E), Color(0xFF0A5555)],
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
@@ -256,7 +256,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
                 Expanded(
                   child: AppButton.tinted(
                     onPressed: _markDebt,
-                    colors: const [Color(0xFF6E2A22), Color(0xFFC6685B), Color(0xFFE0A398), Color(0xFFC6685B)],
+                    colors: const [Color(0xFF1B1C1D), Color(0xFF2A2C2E), Color(0xFF3A3C3E), Color(0xFF2A2C2E)],
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
@@ -338,7 +338,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(.2),
+          color: AppColors.panel2,
           borderRadius: BorderRadius.circular(10),
         ),
         child: const Text('لم يتم إضافة أي منتجات لقائمة الزبون بعد.',
@@ -412,7 +412,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
 
   InputDecoration _decoration(String hint) => InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: Colors.white38),
+        hintStyle: const TextStyle(color: Colors.black38),
         filled: true,
         fillColor: AppColors.panel.withOpacity(.6),
         border: OutlineInputBorder(
