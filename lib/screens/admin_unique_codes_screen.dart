@@ -204,27 +204,28 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
         radius: 14,
         width: 1.1,
         glass: false,
-        innerColor: AppColors.panel2,
+        innerColor: AppColors.charcoal,
+        borderColor: AppColors.teal,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(name,
-                  style: const TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text('الرقم الفريد: $code',
                   style: const TextStyle(
-                      color: AppColors.teal, fontWeight: FontWeight.w700, fontSize: 13)),
+                      color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
               if (sameCodeCount > 1) ...[
                 const SizedBox(height: 6),
                 Text('⚠ رقم مكرر: $sameCodeCount متاجر عندها نفس الرقم (بيتصلّح تلقائيًا بأول فتح لتطبيق أحدهم بالنسخة المحدّثة)',
-                    style: const TextStyle(color: AppColors.danger, fontSize: 11, fontWeight: FontWeight.w700)),
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
               ],
               if (revoked) ...[
                 const SizedBox(height: 6),
                 const Text('مسحوب حاليًا — المتجر مخفي عن تطبيق الزبون',
-                    style: TextStyle(color: AppColors.danger, fontSize: 11)),
+                    style: TextStyle(color: Colors.white, fontSize: 11)),
               ],
               const SizedBox(height: 10),
               if (revoked)
@@ -243,20 +244,20 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
 
   Widget _actionBtn(String label, Color color, VoidCallback onTap) {
     return Material(
-      color: color.withOpacity(.12),
+      color: color == AppColors.teal ? AppColors.teal : Colors.white.withOpacity(.10),
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
-        splashColor: color.withOpacity(.28),
-        highlightColor: color.withOpacity(.12),
+        splashColor: Colors.white.withOpacity(.25),
+        highlightColor: Colors.white.withOpacity(.10),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: color.withOpacity(.45)),
+            border: Border.all(color: color == AppColors.teal ? AppColors.teal : Colors.white.withOpacity(.5)),
           ),
-          child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 11)),
+          child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 11)),
         ),
       ),
     );
