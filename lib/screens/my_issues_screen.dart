@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/issue.dart';
 import '../services/firestore_service.dart';
 import '../services/subscription_service.dart';
@@ -106,13 +107,15 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return LuxuryBackground(
+    return ColoredBox(
+      color: AppColors.chatBg,
       child: Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.transparent,
-        foregroundColor: AppColors.ivory,
+        backgroundColor: AppColors.charcoal,
+        foregroundColor: Colors.white,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         titleSpacing: 0,
         title: Row(
           children: [
@@ -121,11 +124,11 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
               height: 38,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.panel2,
-                border: Border.all(color: AppColors.goldBright.withOpacity(.6), width: 1.2),
+                color: AppColors.teal,
+                border: Border.all(color: Colors.white.withOpacity(.25), width: 1.2),
               ),
               child: const Icon(Icons.support_agent_rounded,
-                  color: AppColors.goldBright, size: 21),
+                  color: Colors.white, size: 21),
             ),
             const SizedBox(width: 10),
             Column(
@@ -136,7 +139,7 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 Text('محادثتك مع المطوّر',
                     style: TextStyle(
-                        fontSize: 11, color: AppColors.sage.withOpacity(.85))),
+                        fontSize: 11, color: AppColors.line)),
               ],
             ),
           ],
@@ -149,8 +152,8 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
             icon: Icon(
               Icons.delete_outline_rounded,
               color: (_issues == null || _issues!.isEmpty)
-                  ? AppColors.danger.withOpacity(.35)
-                  : AppColors.danger,
+                  ? Colors.white.withOpacity(.35)
+                  : Colors.white,
             ),
           ),
         ],
@@ -163,11 +166,11 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
                 const Positioned.fill(child: _ChatWallpaper()),
                 Positioned.fill(
                   child: _issues == null
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const Center(child: CircularProgressIndicator(color: Colors.white))
                       : _issues!.isEmpty
                           ? const Center(
                               child: Text('لا توجد بلاغات مرسلة بعد',
-                                  style: TextStyle(color: AppColors.sage)))
+                                  style: TextStyle(color: AppColors.line)))
                           : _thread(),
                 ),
               ],
@@ -194,7 +197,7 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
         child: Padding(
           padding: EdgeInsets.only(top: 8, right: 6),
           child: Text('بانتظار الرد...',
-              style: TextStyle(color: AppColors.sage, fontSize: 11.5)),
+              style: TextStyle(color: AppColors.line, fontSize: 11.5)),
         ),
       ));
     }
@@ -212,7 +215,7 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-        color: AppColors.panel.withOpacity(.92),
+        color: AppColors.charcoal,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -222,7 +225,7 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: Text(_sendError!,
-                      style: const TextStyle(color: AppColors.danger, fontSize: 12)),
+                      style: const TextStyle(color: Colors.white, fontSize: 12)),
                 ),
               ),
             Row(
@@ -233,18 +236,19 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
                     constraints: const BoxConstraints(minHeight: 46),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: AppColors.panel2,
+                      color: AppColors.chatBg,
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: TextField(
                       controller: _ctrl,
+                      cursorColor: Colors.white,
                       enabled: !_blocked,
                       minLines: 1,
                       maxLines: 5,
                       maxLength: 500,
                       textInputAction: TextInputAction.newline,
                       style: const TextStyle(
-                          color: AppColors.ivory, fontSize: 14.5, height: 1.4),
+                          color: Colors.white, fontSize: 14.5, height: 1.4),
                       onChanged: (_) {
                         if (_sendError != null) setState(() => _sendError = null);
                       },
@@ -263,7 +267,7 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
                             ? 'إرسال البلاغات متوقف لهذا الحساب'
                             : 'اكتب بلاغًا جديدًا...',
                         hintStyle: TextStyle(
-                            color: AppColors.ivory.withOpacity(.45), fontSize: 14),
+                            color: Colors.white.withOpacity(.5), fontSize: 14),
                       ),
                     ),
                   ),
@@ -297,7 +301,7 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
   }
 }
 
-/// خلفية المحادثة: نقوش خفيفة جدًا (قطرات وحلقات) بالذهبي مثل خلفية واتساب.
+/// خلفية المحادثة: نقوش خفيفة (قطرات وحلقات وعلامات +) بالأبيض الشفاف على الأسود الفحمي مثل واتساب.
 class _ChatWallpaper extends StatelessWidget {
   const _ChatWallpaper();
 
@@ -314,7 +318,7 @@ class _WallpaperPainter extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2
-      ..color = AppColors.goldBright.withOpacity(.05);
+      ..color = Colors.white.withOpacity(.08);
     const step = 56.0;
     var row = 0;
     for (double y = 20; y < size.height + step; y += step, row++) {
