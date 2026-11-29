@@ -144,7 +144,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                   if (_error != null) ...[
                     Text(_error!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppColors.charcoal, fontSize: 12.5)),
+                        style: const TextStyle(color: Color(0xFF2A2C2E), fontSize: 12.5)),
                     const SizedBox(height: 14),
                   ],
                   // ⚠️ الظل بطبقة خارجية (DecoratedBox) مش داخل Ink: لما كان الظل
