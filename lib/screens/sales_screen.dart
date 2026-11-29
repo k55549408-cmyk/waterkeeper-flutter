@@ -95,7 +95,8 @@ class _SalesScreenState extends State<SalesScreen> {
         radius: 14,
         width: 1.1,
         // رمادي داكن بدل الزجاج (كان يطلع ذهبي لامع فاتح لأنه البلور بيعكس الإطار الذهبي خلفه).
-        innerColor: AppColors.panel,
+        innerColor: AppColors.charcoal,
+        borderColor: AppColors.teal,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -106,11 +107,11 @@ class _SalesScreenState extends State<SalesScreen> {
             children: [
               Text(sale.customerName ?? 'بدون اسم',
                   style: const TextStyle(
-                      color: AppColors.goldBright,
+                      color: Colors.white,
                       fontWeight: FontWeight.w700,
                       fontSize: 15)),
               Text(DateFormat('d MMM y، h:mm a', 'ar').format(sale.date),
-                  style: const TextStyle(color: AppColors.sage, fontSize: 11)),
+                  style: const TextStyle(color: AppColors.line, fontSize: 11)),
             ],
           ),
           const SizedBox(height: 8),
@@ -122,20 +123,20 @@ class _SalesScreenState extends State<SalesScreen> {
                 children: [
                   Expanded(
                       child: Text('${item.name}${item.qty > 1 ? ' ×${item.qty}' : ''}',
-                          style: const TextStyle(color: AppColors.ivory, fontSize: 13))),
+                          style: const TextStyle(color: Colors.white, fontSize: 13))),
                   Text(fmtPrice(item.lineTotal),
-                      style: const TextStyle(color: AppColors.sage, fontSize: 13)),
+                      style: const TextStyle(color: AppColors.line, fontSize: 13)),
                 ],
               ),
             ),
-          const Divider(color: Colors.black26, height: 20),
+          const Divider(color: Colors.white24, height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('السعر النهائي', style: TextStyle(color: AppColors.sage)),
+              const Text('السعر النهائي', style: TextStyle(color: AppColors.line)),
               Text(fmtPrice(sale.total),
                   style: const TextStyle(
-                      color: AppColors.goldBright,
+                      color: Colors.white,
                       fontWeight: FontWeight.w800,
                       fontSize: 16)),
             ],
@@ -143,21 +144,21 @@ class _SalesScreenState extends State<SalesScreen> {
           Align(
             alignment: Alignment.centerLeft,
             child: Material(
-              color: AppColors.danger.withOpacity(.12),
+              color: Colors.white.withOpacity(.14),
               borderRadius: BorderRadius.circular(999),
               child: InkWell(
                 onTap: () => _delete(sale),
                 borderRadius: BorderRadius.circular(999),
-                splashColor: AppColors.danger.withOpacity(.28),
-                highlightColor: AppColors.danger.withOpacity(.12),
+                splashColor: Colors.white.withOpacity(.25),
+                highlightColor: Colors.white.withOpacity(.1),
                 child: const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.delete_outline, size: 14, color: AppColors.danger),
+                      Icon(Icons.delete_outline, size: 14, color: Colors.white),
                       SizedBox(width: 4),
-                      Text('حذف الفاتورة', style: TextStyle(color: AppColors.danger, fontSize: 12)),
+                      Text('حذف الفاتورة', style: TextStyle(color: Colors.white, fontSize: 12)),
                     ],
                   ),
                 ),
