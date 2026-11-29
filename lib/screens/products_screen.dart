@@ -109,13 +109,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
         foregroundColor: AppColors.ivory,
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.teal,
         elevation: 0,
+        shape: const CircleBorder(),
         onPressed: () => _openEditor(),
-        child: const GlassCircle(
-          size: 56,
-          child: Icon(Icons.add_rounded, color: AppColors.goldBright, size: 26),
-        ),
+        child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -127,7 +125,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     style: const TextStyle(color: AppColors.ivory),
                     decoration: InputDecoration(
                       hintText: 'ابحث عن اسم المنتج…',
-                      hintStyle: const TextStyle(color: Colors.white38),
+                      hintStyle: const TextStyle(color: Colors.black38),
                       prefixIcon: const Icon(Icons.search_rounded, color: AppColors.sage),
                       filled: true,
                       fillColor: AppColors.panel.withOpacity(.6),
@@ -163,7 +161,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           selectedColor: AppColors.goldBright,
                           backgroundColor: AppColors.panel,
                           labelStyle: TextStyle(
-                            color: active ? const Color(0xFF1B1206) : AppColors.sage,
+                            color: active ? Colors.white : AppColors.sage,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -333,7 +331,7 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
                 decoration: const InputDecoration(
                   labelText: 'الفئة',
                   labelStyle: TextStyle(color: AppColors.sage),
-                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.black26)),
                 ),
                 items: _ProductsScreenState.categories
                     .where((c) => c.isNotEmpty)
@@ -489,7 +487,7 @@ class _ProductEditorDialogState extends State<_ProductEditorDialog> {
           labelText: label,
           labelStyle: const TextStyle(color: AppColors.sage),
           enabledBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.white24)),
+              borderSide: BorderSide(color: Colors.black26)),
         ),
       ),
     );
