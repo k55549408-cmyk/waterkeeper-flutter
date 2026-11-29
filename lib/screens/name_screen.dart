@@ -111,9 +111,9 @@ class _NameScreenState extends State<NameScreen> {
                   onSubmitted: (_) => _save(),
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: Colors.black.withOpacity(.3),
+                    fillColor: AppColors.panel,
                     hintText: 'اسمك',
-                    hintStyle: const TextStyle(color: Colors.white38),
+                    hintStyle: const TextStyle(color: Colors.black38),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(999),
                       borderSide: BorderSide.none,
