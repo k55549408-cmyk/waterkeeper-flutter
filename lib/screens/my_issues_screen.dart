@@ -212,7 +212,7 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-        color: const Color(0xFF0A1B1D).withOpacity(.92),
+        color: AppColors.panel.withOpacity(.92),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -233,7 +233,7 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
                     constraints: const BoxConstraints(minHeight: 46),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1B2D33),
+                      color: AppColors.panel2,
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: TextField(
@@ -276,22 +276,16 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
                     height: 46,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: _blocked
-                            ? [AppColors.goldDeep, AppColors.goldDeep]
-                            : const [AppColors.goldBright, AppColors.gold],
-                      ),
+                      color: _blocked ? AppColors.goldDeep : AppColors.teal,
                     ),
                     child: _sending
                         ? const Padding(
                             padding: EdgeInsets.all(13),
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Color(0xFF241705)),
+                                strokeWidth: 2, color: Colors.white),
                           )
                         : const Icon(Icons.send_rounded,
-                            color: Color(0xFF241705), size: 21),
+                            color: Colors.white, size: 21),
                   ),
                 ),
               ],
