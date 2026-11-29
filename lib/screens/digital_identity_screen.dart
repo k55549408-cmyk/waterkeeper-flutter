@@ -6,14 +6,14 @@ import '../theme.dart';
 
 const whatsappBrandSvg = '''
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <circle cx="16" cy="16" r="16" fill="#0A5555"/>
+  <circle cx="16" cy="16" r="16" fill="#2A2C2E"/>
   <path fill="#FFFFFF" d="M16 6c-5.5 0-10 4.5-10 10 0 1.8.5 3.5 1.3 5L6 26l5.2-1.4c1.4.8 3.1 1.2 4.8 1.2 5.5 0 10-4.5 10-10S21.5 6 16 6zm5.9 14.3c-.2.7-1.4 1.3-2 1.4-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.3-5.1-4.5-.1-.2-1.2-1.6-1.2-3.1s.8-2.2 1.1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .5 0 .7.5.3.7.9 2.2 1 2.4.1.2.1.4 0 .6-.1.2-.2.4-.4.6-.2.2-.4.5-.6.6-.2.2-.4.4-.2.8.2.4 1 1.6 2.1 2.6 1.4 1.3 2.6 1.7 3 1.9.4.2.6.1.8-.1.2-.2.9-1 1.1-1.4.2-.4.5-.3.8-.2.3.1 2 1 2.4 1.1.4.2.6.3.7.5.1.2.1.9-.1 1.6z"/>
 </svg>
 ''';
 
 const instagramBrandSvg = '''
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect x="0" y="0" width="32" height="32" rx="9" fill="#0A5555"/>
+  <rect x="0" y="0" width="32" height="32" rx="9" fill="#2A2C2E"/>
   <rect x="8" y="8" width="16" height="16" rx="5" fill="none" stroke="#FFFFFF" stroke-width="2"/>
   <circle cx="16" cy="16" r="4" fill="none" stroke="#FFFFFF" stroke-width="2"/>
   <circle cx="21.5" cy="10.5" r="1.2" fill="#FFFFFF"/>
@@ -22,7 +22,7 @@ const instagramBrandSvg = '''
 
 const mailBrandSvg = '''
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect x="0" y="0" width="32" height="32" rx="9" fill="#0A5555"/>
+  <rect x="0" y="0" width="32" height="32" rx="9" fill="#2A2C2E"/>
   <path fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" d="M7 10h18v12H7z"/>
   <path fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" d="M7 10l9 7 9-7"/>
 </svg>
@@ -175,14 +175,14 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Transform.translate(
-                offset: const Offset(0, -2),
-                child: const Icon(Icons.verified_rounded, color: AppColors.goldBright, size: 17),
+ offset: const Offset(0, kBadgeLift),
+                child: const Icon(Icons.verified_rounded, color: AppColors.charcoal, size: 17),
               ),
               const SizedBox(width: 7),
               Flexible(
                 child: Text(
                   widget.storeName,
-                  style: AppFonts.tajawal(fontSize: 19, fontWeight: FontWeight.w700).copyWith(height: 1),
+                  style: AppFonts.tajawal(fontSize: 19, fontWeight: FontWeight.w700, color: AppColors.charcoal).copyWith(height: 1),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -191,21 +191,21 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
           const SizedBox(height: 22),
           Row(
             children: [
-              Expanded(child: Divider(color: AppColors.goldBright.withOpacity(.3))),
+              Expanded(child: Divider(color: AppColors.charcoal.withOpacity(.3))),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Icon(Icons.diamond_outlined, color: AppColors.goldBright.withOpacity(.7), size: 13),
+                child: Icon(Icons.diamond_outlined, color: AppColors.charcoal.withOpacity(.7), size: 13),
               ),
-              Expanded(child: Divider(color: AppColors.goldBright.withOpacity(.3))),
+              Expanded(child: Divider(color: AppColors.charcoal.withOpacity(.3))),
             ],
           ),
           const SizedBox(height: 16),
-          Text('الرقم الفريد', style: AppFonts.tajawal(color: AppColors.sage, fontSize: 11)),
+          Text('الرقم الفريد', style: AppFonts.tajawal(color: AppColors.charcoal, fontSize: 11)),
           const SizedBox(height: 4),
           Text(
             widget.storeCode,
             style: const TextStyle(
-              color: AppColors.goldBright,
+              color: AppColors.charcoal,
               fontWeight: FontWeight.w800,
               fontSize: 26,
               letterSpacing: 4,
