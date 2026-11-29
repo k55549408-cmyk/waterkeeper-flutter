@@ -1,5 +1,5 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme.dart';
 import '../widgets/crest_icon.dart';
@@ -150,21 +150,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                         ),
                       ),
-                      GlassCircle(
+                      const GlassCircle(
                         size: 64,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.goldBright.withOpacity(.28),
-                                blurRadius: 30,
-                                spreadRadius: 2,
-                              ),
-                            ],
-                          ),
-                          child: const CrestIcon.gold(size: 52),
-                        ),
+                        child: CrestIcon.gold(size: 52),
                       ),
                       _TopIconButton(
                         iconBuilder: (c) => HelpIcon(color: c),
@@ -182,7 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: GoogleFonts.amiri(
                       fontSize: 34,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.goldBright,
+                      color: AppColors.ivory,
                       letterSpacing: .5,
                     ),
                   ),
@@ -265,7 +253,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// زر دائري صغير أعلى الشاشة (مثل زر "؟" وزر الدردشة بجانب شعار التطبيق).
+/// زر دائري أعلى الشاشة (دردشة/مساعدة): فحمي ممتلئ وأيقونة بيضاء، بحجم
+/// لمس 48 (الحد الأدنى المريح).
 class _TopIconButton extends StatelessWidget {
   final Widget Function(Color) iconBuilder;
   final String tooltip;
@@ -284,42 +273,47 @@ class _TopIconButton extends StatelessWidget {
     final button = Tooltip(
       message: tooltip,
       child: GlassCircle(
-        size: 44,
+        size: 48,
+        color: AppColors.charcoal,
+        borderWidth: 0,
         child: Material(
           color: Colors.transparent,
           shape: const CircleBorder(),
           child: InkWell(
             customBorder: const CircleBorder(),
-            onTap: onTap,
-            splashColor: AppColors.goldBright.withOpacity(.15),
-            child: Center(child: iconBuilder(AppColors.goldBright)),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            splashColor: Colors.white.withOpacity(.2),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(child: iconBuilder(Colors.white)),
+            ),
           ),
         ),
       ),
     );
     if (!badge) return button;
     return SizedBox(
-      width: 44,
-      height: 44,
+      width: 48,
+      height: 48,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           button,
           Positioned(
-            top: 1,
-            right: 1,
+            top: 2,
+            right: 2,
             child: IgnorePointer(
               child: Container(
-                width: 13,
-                height: 13,
+                width: 14,
+                height: 14,
                 decoration: BoxDecoration(
-                  color: AppColors.danger,
+                  color: AppColors.teal,
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.ink, width: 1.6),
-                  boxShadow: [
-                    BoxShadow(
-                        color: AppColors.danger.withOpacity(.5), blurRadius: 6),
-                  ],
+                  border: Border.all(color: Colors.white, width: 2),
                 ),
               ),
             ),
@@ -339,6 +333,7 @@ class _HomeTile {
 
 /// شارة أيام الاشتراك المتبقية — ضغط مطوّل فقط (ثانيتين) يفتح لوحة تحكم
 /// المطوّر المخفية. لا يوجد أي إجراء للضغطة العادية.
+/// عادية: أبيض + نص فحمي. قاربت على الانتهاء (≤3 أيام): فحمي ممتلئ + نص أبيض.
 class _CountdownBadge extends StatelessWidget {
   final int daysLeft;
   final String text;
@@ -346,72 +341,35 @@ class _CountdownBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final low = daysLeft <= 3;
+    final fg = low ? Colors.white : AppColors.charcoal;
     return GestureDetector(
       onLongPress: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const AdminPasswordScreen()),
       ),
-      child: daysLeft <= 3
-          ? Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppColors.danger.withOpacity(.55), width: 1.1),
-                boxShadow: [
-                  BoxShadow(color: AppColors.danger.withOpacity(.25), blurRadius: 14, offset: const Offset(0, 4)),
-                  BoxShadow(color: Colors.black.withOpacity(.35), blurRadius: 20, offset: const Offset(0, 8)),
-                ],
-              ),
-              padding: const EdgeInsets.all(1.1),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(998),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Colors.white.withOpacity(.14),
-                          AppColors.danger.withOpacity(.10),
-                          Colors.black.withOpacity(.28),
-                        ],
-                      ),
-                    ),
-                    child: _countdownContent(),
-                  ),
-                ),
-              ),
-            )
-          : GoldGradientBorder(
-              radius: 999,
-              width: 1.1,
-              glass: true,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                child: _countdownContent(),
-              ),
-            ),
-    );
-  }
-
-  Widget _countdownContent() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.access_time_rounded,
-            size: 13, color: daysLeft <= 3 ? AppColors.danger : AppColors.sage),
-        const SizedBox(width: 4),
-        Text(text,
-            style: TextStyle(
-                color: daysLeft <= 3 ? AppColors.danger : AppColors.sage, fontSize: 11)),
-      ],
+      child: GoldGradientBorder(
+        radius: 999,
+        width: 1.2,
+        borderColor: AppColors.charcoal,
+        innerColor: low ? AppColors.charcoal : AppColors.panel,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.access_time_rounded, size: 13, color: fg),
+              const SizedBox(width: 4),
+              Text(text, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-/// يطابق userBadge بالأصل: شارة توثيق ذهبية (تظهر فقط لو الاشتراك ساري وغير
-/// ملغى التوثيق يدويًا من الأدمن) + اسم المستخدم + قلم تعديل.
+/// شارة المستخدم: شارة توثيق (تظهر فقط لو الاشتراك ساري وغير ملغى التوثيق
+/// يدويًا من الأدمن) + اسم المستخدم + قلم تعديل بمساحة لمس مريحة. كله فحمي.
 class _UserBadge extends StatelessWidget {
   final String name;
   final bool verified;
@@ -421,36 +379,73 @@ class _UserBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return GoldGradientBorder(
       radius: 999,
-      width: 1.1,
-      glass: true,
+      width: 1.2,
+      borderColor: AppColors.charcoal,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsetsDirectional.only(start: 12, end: 2),
         child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (verified) ...[
-            Tooltip(
-              message: 'الاشتراك مفعّل',
-              child: Transform.translate(
-                offset: const Offset(0, -2),
-                child: const Icon(Icons.verified_rounded, size: 14, color: AppColors.goldBright),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (verified) ...[
+              Tooltip(
+                message: 'الاشتراك مفعّل',
+                child: const Icon(Icons.verified_rounded, size: 15, color: AppColors.charcoal),
+              ),
+              const SizedBox(width: 4),
+            ],
+            Text(name,
+                style: const TextStyle(color: AppColors.charcoal, fontSize: 12.5, fontWeight: FontWeight.w700)),
+            InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const NameScreen(editMode: true)),
+              ),
+              child: const SizedBox(
+                width: 36,
+                height: 36,
+                child: Center(child: EditIcon(size: 14, color: AppColors.charcoal)),
               ),
             ),
-            const SizedBox(width: 4),
           ],
-          Text(name, style: const TextStyle(color: AppColors.ivory, fontSize: 12, fontWeight: FontWeight.w600)),
-          const SizedBox(width: 4),
-          InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const NameScreen(editMode: true)),
-            ),
-            child: const Padding(
-              padding: EdgeInsets.all(2),
-              child: EditIcon(size: 13, color: AppColors.goldBright),
+        ),
+      ),
+    );
+  }
+}
+
+/// بلاطة رئيسية: تركوازي غامق مسطّح بظل سفلي صلب، نص وأيقونة بيضاء.
+class _TealTile extends StatelessWidget {
+  final _HomeTile tile;
+  final double radius;
+  final Widget Function(Widget icon, Widget label) layout;
+  const _TealTile({required this.tile, required this.radius, required this.layout});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.teal,
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: const [BoxShadow(color: AppColors.tealDeep, offset: Offset(0, 5))],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(radius),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(radius),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            tile.onTap();
+          },
+          splashColor: Colors.white.withOpacity(.2),
+          highlightColor: Colors.white.withOpacity(.08),
+          child: layout(
+            tile.icon(Colors.white),
+            Text(
+              tile.title,
+              style: AppFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
             ),
           ),
-        ],
         ),
       ),
     );
@@ -463,88 +458,35 @@ class _RectTileWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GoldGradientBorder(
+    return _TealTile(
+      tile: tile,
       radius: 18,
-      width: 1.3,
-      innerGradient: const LinearGradient(
-        begin: Alignment(-0.6, -1),
-        end: Alignment(0.6, 1),
-        colors: [AppColors.panelHighlight, AppColors.panel2, AppColors.panel],
-        stops: [0, 0.35, 1],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16.7),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16.7),
-          onTap: tile.onTap,
-          splashColor: AppColors.goldBright.withOpacity(.15),
-          highlightColor: AppColors.goldBright.withOpacity(.06),
-          child: Container(
-            height: 64,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                tile.icon(AppColors.goldBright),
-                const SizedBox(width: 12),
-                Text(
-                  tile.title,
-                  style: AppFonts.tajawal(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.ivory,
-                  ),
-                ),
-              ],
-            ),
-          ),
+      layout: (icon, label) => Container(
+        height: 64,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [icon, const SizedBox(width: 12), label],
         ),
       ),
     );
   }
 }
+
 class _TileWidget extends StatelessWidget {
   final _HomeTile tile;
   const _TileWidget({required this.tile});
 
   @override
   Widget build(BuildContext context) {
-    return GoldGradientBorder(
+    return _TealTile(
+      tile: tile,
       radius: 20,
-      width: 1.3,
-      innerGradient: const LinearGradient(
-        begin: Alignment(-0.6, -1),
-        end: Alignment(0.6, 1),
-        colors: [AppColors.panelHighlight, AppColors.panel2, AppColors.panel],
-        stops: [0, 0.35, 1],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18.7),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18.7),
-          onTap: tile.onTap,
-          splashColor: AppColors.goldBright.withOpacity(.15),
-          highlightColor: AppColors.goldBright.withOpacity(.06),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                tile.icon(AppColors.goldBright),
-                const SizedBox(height: 14),
-                Text(
-                  tile.title,
-                  style: AppFonts.tajawal(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.ivory,
-                  ),
-                ),
-              ],
-            ),
-          ),
+      layout: (icon, label) => Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [icon, const SizedBox(height: 14), label],
         ),
       ),
     );
