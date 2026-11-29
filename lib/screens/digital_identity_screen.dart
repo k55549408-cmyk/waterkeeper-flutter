@@ -6,23 +6,14 @@ import '../theme.dart';
 
 const whatsappBrandSvg = '''
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <circle cx="16" cy="16" r="16" fill="#25D366"/>
+  <circle cx="16" cy="16" r="16" fill="#0A5555"/>
   <path fill="#FFFFFF" d="M16 6c-5.5 0-10 4.5-10 10 0 1.8.5 3.5 1.3 5L6 26l5.2-1.4c1.4.8 3.1 1.2 4.8 1.2 5.5 0 10-4.5 10-10S21.5 6 16 6zm5.9 14.3c-.2.7-1.4 1.3-2 1.4-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.3-5.1-4.5-.1-.2-1.2-1.6-1.2-3.1s.8-2.2 1.1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .5 0 .7.5.3.7.9 2.2 1 2.4.1.2.1.4 0 .6-.1.2-.2.4-.4.6-.2.2-.4.5-.6.6-.2.2-.4.4-.2.8.2.4 1 1.6 2.1 2.6 1.4 1.3 2.6 1.7 3 1.9.4.2.6.1.8-.1.2-.2.9-1 1.1-1.4.2-.4.5-.3.8-.2.3.1 2 1 2.4 1.1.4.2.6.3.7.5.1.2.1.9-.1 1.6z"/>
 </svg>
 ''';
 
 const instagramBrandSvg = '''
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <defs>
-    <linearGradient id="ig" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FFDB73"/>
-      <stop offset="25%" stop-color="#F58529"/>
-      <stop offset="50%" stop-color="#DD2A7B"/>
-      <stop offset="75%" stop-color="#8134AF"/>
-      <stop offset="100%" stop-color="#515BD4"/>
-    </linearGradient>
-  </defs>
-  <rect x="0" y="0" width="32" height="32" rx="9" fill="url(#ig)"/>
+  <rect x="0" y="0" width="32" height="32" rx="9" fill="#0A5555"/>
   <rect x="8" y="8" width="16" height="16" rx="5" fill="none" stroke="#FFFFFF" stroke-width="2"/>
   <circle cx="16" cy="16" r="4" fill="none" stroke="#FFFFFF" stroke-width="2"/>
   <circle cx="21.5" cy="10.5" r="1.2" fill="#FFFFFF"/>
@@ -31,7 +22,7 @@ const instagramBrandSvg = '''
 
 const mailBrandSvg = '''
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect x="0" y="0" width="32" height="32" rx="9" fill="#3B82F6"/>
+  <rect x="0" y="0" width="32" height="32" rx="9" fill="#0A5555"/>
   <path fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" d="M7 10h18v12H7z"/>
   <path fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" d="M7 10l9 7 9-7"/>
 </svg>
@@ -150,7 +141,7 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
                             ? const SizedBox(
                                 height: 18,
                                 width: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF1B1206)))
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                             : Text(_alreadyBuilt ? 'حفظ التعديلات' : 'بناء هوية متجري'),
                       ),
                     ),
@@ -168,19 +159,13 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
     return GoldGradientBorder(
       radius: 26,
       width: 1.4,
-      innerGradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [AppColors.panelHighlight, AppColors.panel2, AppColors.ink, Color(0xFF071C1F)],
-        stops: [0, 0.3, 0.7, 1],
-      ),
       child: Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24.6),
         boxShadow: [
-          BoxShadow(color: AppColors.goldBright.withOpacity(.16), blurRadius: 26, spreadRadius: 1),
+          BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 10),
         ],
       ),
       child: Column(
@@ -191,7 +176,7 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
             children: [
               Transform.translate(
                 offset: const Offset(0, -2),
-                child: const Icon(Icons.verified, color: AppColors.goldBright, size: 17),
+                child: const Icon(Icons.verified_rounded, color: AppColors.goldBright, size: 17),
               ),
               const SizedBox(width: 7),
               Flexible(
