@@ -268,7 +268,8 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         radius: 14,
         width: isDeleted ? 1.4 : 1.1,
         glass: false,
-        innerColor: AppColors.panel2,
+        innerColor: AppColors.charcoal,
+        borderColor: AppColors.teal,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -279,22 +280,22 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.danger.withOpacity(.2),
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(6),
               ),
               child: const Text('⚠ كارت محذوف (قديم) — احذفه نهائيًا لتنظيفه',
                   style: TextStyle(color: AppColors.charcoal, fontWeight: FontWeight.bold, fontSize: 11)),
             ),
           Text((data['name'] ?? 'جهاز بدون اسم').toString(),
-              style: const TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
           Text('المعرّف: $deviceId',
-              style: const TextStyle(color: AppColors.sage, fontSize: 11)),
+              style: const TextStyle(color: AppColors.line, fontSize: 11)),
           if ((data['email'] as String?)?.isNotEmpty == true)
             Text('البريد: ${data['email']}',
-                style: const TextStyle(color: AppColors.gold, fontSize: 11))
+                style: const TextStyle(color: Colors.white, fontSize: 11))
           else
             Text('البريد: لم يُسجَّل بعد (يظهر بأول فتح للتطبيق المحدّث)',
-                style: TextStyle(color: AppColors.sage.withOpacity(.7), fontSize: 11)),
+                style: TextStyle(color: AppColors.line, fontSize: 11)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             _statusChip(isBlocked ? 'محظور' : (isActive ? 'مفعّل حتى $activeUntilStr' : 'غير مفعّل'), isActive && !isBlocked),
@@ -379,34 +380,35 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: (active ? AppColors.sage : AppColors.danger).withOpacity(.15),
+        color: active ? AppColors.teal : Colors.transparent,
         borderRadius: BorderRadius.circular(999),
+        border: active ? null : Border.all(color: Colors.white.withOpacity(.6)),
       ),
       child: Text(label,
           style: TextStyle(
-              color: active ? AppColors.sage : AppColors.danger, fontSize: 11, fontWeight: FontWeight.w600)),
+              color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
     );
   }
 
   Widget _actionBtn(String label, Color color, VoidCallback onTap) {
     return Material(
-      color: color.withOpacity(.12),
+      color: color == AppColors.teal ? AppColors.teal : Colors.white.withOpacity(.10),
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
-        splashColor: color.withOpacity(.28),
-        highlightColor: color.withOpacity(.12),
+        splashColor: Colors.white.withOpacity(.25),
+        highlightColor: Colors.white.withOpacity(.10),
         child: Container(
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: color.withOpacity(.45)),
+            border: Border.all(color: color == AppColors.teal ? AppColors.teal : Colors.white.withOpacity(.5)),
           ),
           child: Text(label,
               textAlign: TextAlign.center,
-              style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 11)),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 11)),
         ),
       ),
     );
