@@ -275,11 +275,11 @@ class _ConvCardState extends State<_ConvCard> {
       // بطاقة رمادية غامقة (بدل الزجاج الذهبي الفاتح يلي كان بيزعج العين).
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.panel,
+          color: AppColors.charcoal,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: unread
-                ? AppColors.goldSoft.withOpacity(.55)
+                ? AppColors.teal
                 : AppColors.line,
             width: 1.1,
           ),
@@ -299,7 +299,7 @@ class _ConvCardState extends State<_ConvCard> {
                         height: 9,
                         margin: const EdgeInsetsDirectional.only(end: 8),
                         decoration: const BoxDecoration(
-                            color: AppColors.goldBright, shape: BoxShape.circle),
+                            color: Colors.white, shape: BoxShape.circle),
                       ),
                     Expanded(
                       child: Column(
@@ -307,23 +307,23 @@ class _ConvCardState extends State<_ConvCard> {
                         children: [
                           Text(conv.name,
                               style: const TextStyle(
-                                  color: AppColors.ivory, fontWeight: FontWeight.w700)),
+                                  color: Colors.white, fontWeight: FontWeight.w700)),
                           if (!widget.expanded)
                             Padding(
                               padding: const EdgeInsets.only(top: 2),
                               child: Text(_preview(msgs),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: AppColors.sage, fontSize: 12)),
+                                  style: const TextStyle(color: AppColors.line, fontSize: 12)),
                             ),
                         ],
                       ),
                     ),
                     Text('${conv.issues.length} بلاغ',
-                        style: const TextStyle(color: AppColors.sage, fontSize: 11)),
+                        style: const TextStyle(color: AppColors.line, fontSize: 11)),
                     IconButton(
                       iconSize: 18,
-                      color: AppColors.danger,
+                      color: Colors.white,
                       onPressed: widget.onDelete,
                       icon: const Icon(Icons.delete_outline),
                     ),
@@ -331,19 +331,26 @@ class _ConvCardState extends State<_ConvCard> {
                       widget.expanded
                           ? Icons.keyboard_arrow_up_rounded
                           : Icons.keyboard_arrow_down_rounded,
-                      color: AppColors.goldBright,
+                      color: Colors.white,
                     ),
                   ],
                 ),
               ),
               if (widget.expanded) ...[
-                const Divider(color: Colors.black12, height: 14),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 380),
-                  child: SingleChildScrollView(
-                    reverse: true, // يفتح على آخر رسالة
-                    child: Column(
-                      children: ChatThread.build(context, msgs, otherLabel: 'ردّك'),
+                const Divider(color: Colors.white24, height: 14),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.chatBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 380),
+                    child: SingleChildScrollView(
+                      reverse: true, // يفتح على آخر رسالة
+                      child: Column(
+                        children: ChatThread.build(context, msgs, otherLabel: 'ردّك'),
+                      ),
                     ),
                   ),
                 ),
@@ -353,13 +360,30 @@ class _ConvCardState extends State<_ConvCard> {
                     Expanded(
                       child: TextField(
                         controller: _replyController,
-                        style: const TextStyle(color: AppColors.ivory, fontSize: 13),
-                        decoration: const InputDecoration(
-                            hintText: 'اكتب ردًا...', hintStyle: TextStyle(fontSize: 12)),
+                        cursorColor: Colors.white,
+                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                        decoration: InputDecoration(
+                          hintText: 'اكتب ردًا...',
+                          hintStyle: TextStyle(fontSize: 12, color: Colors.white.withOpacity(.5)),
+                          filled: true,
+                          fillColor: AppColors.chatBg,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.send_rounded, color: AppColors.goldBright, size: 18),
+                      icon: const Icon(Icons.send_rounded, color: Colors.white, size: 18),
                       onPressed: () {
                         widget.onReply(_replyController.text);
                         _replyController.clear();
