@@ -194,12 +194,12 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppColors.panel, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: AppColors.charcoal, borderRadius: BorderRadius.circular(12)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text('اتجاه المبيعات (آخر 7 أيام)',
-              style: TextStyle(color: AppColors.sage, fontSize: 12)),
+              style: TextStyle(color: AppColors.line, fontSize: 12)),
           const SizedBox(height: 12),
           SizedBox(
             height: 60,
@@ -213,7 +213,7 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
                     child: Container(
                       height: 6 + (ratio * 54),
                       decoration: BoxDecoration(
-                        color: AppColors.goldBright,
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
@@ -227,7 +227,7 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
             children: labels
                 .map((l) => Expanded(
                       child: Center(
-                        child: Text(l, style: const TextStyle(color: AppColors.sage, fontSize: 10)),
+                        child: Text(l, style: const TextStyle(color: AppColors.line, fontSize: 10)),
                       ),
                     ))
                 .toList(),
@@ -252,7 +252,7 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
             ),
             child: Text(label,
                 style: TextStyle(
-                    color: selected ? const Color(0xFF1B1206) : AppColors.sage,
+                    color: selected ? Colors.white : AppColors.sage,
                     fontSize: 12,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
           ),
@@ -280,16 +280,16 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: AppColors.panel, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: AppColors.charcoal, borderRadius: BorderRadius.circular(12)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(color: AppColors.sage, fontSize: 12)),
+          Text(title, style: const TextStyle(color: AppColors.line, fontSize: 12)),
           const SizedBox(height: 4),
           Text(value,
-              style: const TextStyle(color: AppColors.goldBright, fontWeight: FontWeight.w800, fontSize: 20)),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20)),
           const SizedBox(height: 2),
-          Text(subtitle, style: const TextStyle(color: AppColors.sage, fontSize: 11)),
+          Text(subtitle, style: const TextStyle(color: AppColors.line, fontSize: 11)),
         ],
       ),
     );
