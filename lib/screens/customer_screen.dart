@@ -224,13 +224,14 @@ class _CustomerScreenState extends State<CustomerScreen> {
                   radius: 12,
                   width: 1.1,
                   // رمادي داكن بدل الزجاج (كان يطلع ذهبي لامع فاتح لأنه البلور بيعكس الإطار الذهبي خلفه).
-        innerColor: AppColors.panel,
+        innerColor: AppColors.charcoal,
+        borderColor: AppColors.teal,
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text(_totalMessage!,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                            color: AppColors.goldBright, fontWeight: FontWeight.w700)),
+                            color: Colors.white, fontWeight: FontWeight.w700)),
                   ),
                 ),
               ),
@@ -297,9 +298,9 @@ class _CustomerScreenState extends State<CustomerScreen> {
     return Container(
       margin: const EdgeInsets.only(top: 6),
       decoration: BoxDecoration(
-        color: AppColors.panel2,
+        color: AppColors.charcoal,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.gold),
+        border: Border.all(color: AppColors.teal),
       ),
       constraints: const BoxConstraints(maxHeight: 220),
       child: ListView(
@@ -311,9 +312,9 @@ class _CustomerScreenState extends State<CustomerScreen> {
                 .map((v) => ListTile(
                       dense: true,
                       title: Text('${p.name} — ${v.name}',
-                          style: const TextStyle(color: AppColors.ivory, fontSize: 13)),
+                          style: const TextStyle(color: Colors.white, fontSize: 13)),
                       trailing: Text(fmtPrice(v.price),
-                          style: const TextStyle(color: AppColors.goldBright)),
+                          style: const TextStyle(color: Colors.white)),
                       onTap: () => _addToCart(p, variant: v),
                     ));
           }
@@ -321,9 +322,9 @@ class _CustomerScreenState extends State<CustomerScreen> {
             ListTile(
               dense: true,
               title: Text(p.name,
-                  style: const TextStyle(color: AppColors.ivory, fontSize: 13)),
+                  style: const TextStyle(color: Colors.white, fontSize: 13)),
               trailing: Text(fmtPrice(p.price),
-                  style: const TextStyle(color: AppColors.goldBright)),
+                  style: const TextStyle(color: Colors.white)),
               onTap: () => _addToCart(p),
             ),
           ];
@@ -338,12 +339,12 @@ class _CustomerScreenState extends State<CustomerScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.panel2,
+          color: AppColors.charcoal,
           borderRadius: BorderRadius.circular(10),
         ),
         child: const Text('لم يتم إضافة أي منتجات لقائمة الزبون بعد.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.sage)),
+            style: TextStyle(color: AppColors.line)),
       );
     }
     return Column(
@@ -362,7 +363,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: AppColors.panel,
+                color: AppColors.charcoal,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
@@ -372,10 +373,10 @@ class _CustomerScreenState extends State<CustomerScreen> {
                     children: [
                       Expanded(
                           child: Text(_cart[i].name,
-                              style: const TextStyle(color: AppColors.ivory))),
+                              style: const TextStyle(color: Colors.white))),
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.close_rounded, color: AppColors.danger, size: 18),
+                        icon: const Icon(Icons.close_rounded, color: Colors.white, size: 18),
                         onPressed: () => _removeFromCart(i),
                       ),
                     ],
@@ -394,10 +395,10 @@ class _CustomerScreenState extends State<CustomerScreen> {
                         children: [
                           Text(fmtPrice(_cart[i].lineTotal),
                               style: const TextStyle(
-                                  color: AppColors.goldBright, fontWeight: FontWeight.w700)),
+                                  color: Colors.white, fontWeight: FontWeight.w700)),
                           if (_cart[i].qty > 1)
                             Text('${fmtPrice(_cart[i].price)} × ${_cart[i].qty}',
-                                style: const TextStyle(color: AppColors.sage, fontSize: 11)),
+                                style: const TextStyle(color: AppColors.line, fontSize: 11)),
                         ],
                       ),
                     ],
