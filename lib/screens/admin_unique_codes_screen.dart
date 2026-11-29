@@ -204,7 +204,7 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
         radius: 14,
         width: 1.1,
         glass: false,
-        innerColor: const Color(0xFF3A3A3D),
+        innerColor: AppColors.panel2,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -215,7 +215,7 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
               const SizedBox(height: 4),
               Text('الرقم الفريد: $code',
                   style: const TextStyle(
-                      color: Color(0xFF6FCF97), fontWeight: FontWeight.w700, fontSize: 13)),
+                      color: AppColors.teal, fontWeight: FontWeight.w700, fontSize: 13)),
               if (sameCodeCount > 1) ...[
                 const SizedBox(height: 6),
                 Text('⚠ رقم مكرر: $sameCodeCount متاجر عندها نفس الرقم (بيتصلّح تلقائيًا بأول فتح لتطبيق أحدهم بالنسخة المحدّثة)',
