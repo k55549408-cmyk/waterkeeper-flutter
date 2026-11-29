@@ -69,6 +69,9 @@ class AppColors {
   static const panel2 = Color(0xFFF1F2EF);
   static const panelHighlight = Color(0xFFFFFFFF);
 
+  // خلفية المحادثات (نمط واتساب الداكن): أسود فحمي أغمق من الفحمي.
+  static const chatBg = Color(0xFF161718);
+
   // "الذهبي" سابقًا → تركوازي غامق الآن.
   static const gold = teal;
   static const goldBright = teal;
