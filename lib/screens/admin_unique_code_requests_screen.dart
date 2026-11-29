@@ -108,7 +108,7 @@ class _AdminUniqueCodeRequestsScreenState
         radius: 14,
         width: 1.1,
         // رمادي داكن بدل الزجاج (كان يطلع ذهبي لامع فاتح لأنه البلور بيعكس الإطار الذهبي خلفه).
-        innerColor: const Color(0xFF1A2428),
+        innerColor: AppColors.panel,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -141,7 +141,7 @@ class _AdminUniqueCodeRequestsScreenState
               Expanded(
                 child: AppButton.tinted(
                   onPressed: () => _deny(deviceId),
-                  colors: const [Color(0xFF6E2A22), Color(0xFFC6685B), Color(0xFFE0A398), Color(0xFFC6685B)],
+                  colors: const [Color(0xFF1B1C1D), Color(0xFF2A2C2E), Color(0xFF3A3C3E), Color(0xFF2A2C2E)],
                   height: 42,
                   child: const Text('عدم منح رقم فريد'),
                 ),
