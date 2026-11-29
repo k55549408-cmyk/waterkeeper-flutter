@@ -92,10 +92,10 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
     }
   }
 
-  static const _ink = Color(0xFF14142B);
-  static const _muted = Color(0xFF6B6F85);
-  static const _green = Color(0xFF2E9E5B);
-  static const _greenDeep = Color(0xFF1C6E3C);
+  static const _ink = Color(0xFF2A2C2E);
+  static const _muted = Color(0xFF6B6E70);
+  static const _green = Color(0xFF0A5555);
+  static const _greenDeep = Color(0xFF063A3A);
 
   Widget _blob(double size) {
     return Container(
@@ -103,11 +103,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_green.withOpacity(.95), _greenDeep.withOpacity(.85)],
-        ),
+        color: _green.withOpacity(.10),
       ),
     );
   }
@@ -116,12 +112,12 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
   Widget build(BuildContext context) {
     if (_checking) {
       return const Scaffold(
-        backgroundColor: Color(0xFFF4F5FB),
+        backgroundColor: Color(0xFFFAFAF7),
         body: Center(child: CircularProgressIndicator(color: _green)),
       );
     }
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F5FB),
+      backgroundColor: const Color(0xFFFAFAF7),
       body: Stack(
         children: [
           Positioned(top: -70, right: -70, child: _blob(220)),
@@ -133,7 +129,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const CrestIcon(
-                      size: 64, ringColor: '#2E9E5B', dropStroke: '#4FBE7E', dropFill: 'rgba(46,158,91,0.12)'),
+                      size: 64, ringColor: '#0A5555', dropStroke: '#0A5555', dropFill: 'rgba(10,85,85,0.12)'),
                   const SizedBox(height: 22),
                   const Text('تسجيل دخول صاحب المتجر',
                       textAlign: TextAlign.center,
@@ -148,7 +144,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                   if (_error != null) ...[
                     Text(_error!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: Color(0xFFD64545), fontSize: 12.5)),
+                        style: const TextStyle(color: AppColors.charcoal, fontSize: 12.5)),
                     const SizedBox(height: 14),
                   ],
                   // ⚠️ الظل بطبقة خارجية (DecoratedBox) مش داخل Ink: لما كان الظل
@@ -171,11 +167,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                         child: Ink(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(999),
-                            gradient: LinearGradient(
-                              colors: [_green, _greenDeep],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
+                            color: _green,
                           ),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(999),
@@ -228,10 +220,10 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
 /// على خلفية بيضاء/فاتحة، مو مباشرة على الأخضر.
 const _googleGSvg = '''
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-  <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+  <path fill="#2A2C2E" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+  <path fill="#2A2C2E" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+  <path fill="#2A2C2E" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+  <path fill="#2A2C2E" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
   <path fill="none" d="M0 0h48v48H0z"/>
 </svg>
 ''';
