@@ -142,9 +142,9 @@ class _ExpiryScreenState extends State<ExpiryScreen> {
                   style: const TextStyle(color: AppColors.ivory, letterSpacing: 2),
                   decoration: InputDecoration(
                     filled: true,
-                    fillColor: Colors.black.withOpacity(.3),
+                    fillColor: AppColors.panel,
                     hintText: 'أدخل رمز التجديد',
-                    hintStyle: const TextStyle(color: Colors.white38),
+                    hintStyle: const TextStyle(color: Colors.black38),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(999),
                       borderSide: BorderSide.none,
@@ -175,7 +175,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> {
                             height: 18,
                             width: 18,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Color(0xFF1B1206)),
+                                strokeWidth: 2, color: Colors.white),
                           )
                         : const Text('تجديد'),
                   ),
