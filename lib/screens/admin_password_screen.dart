@@ -112,7 +112,7 @@ class _AdminPasswordScreenState extends State<AdminPasswordScreen> {
                     style: const TextStyle(color: AppColors.ivory),
                     decoration: InputDecoration(
                       hintText: 'كلمة السر',
-                      hintStyle: const TextStyle(color: Colors.white38),
+                      hintStyle: const TextStyle(color: Colors.black38),
                       filled: true,
                       fillColor: AppColors.panel,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
