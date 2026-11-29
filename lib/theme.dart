@@ -198,6 +198,9 @@ class LuxuryBackground extends StatelessWidget {
   }
 }
 
+/// رفع شارة التوثيق ليحاذي الاسم (قيمة واحدة لكل التطبيق؛ سالب = للأعلى).
+const double kBadgeLift = -3;
+
 String fmtPrice(num price) {
   final rounded = double.parse(price.toStringAsFixed(2));
   final formatted = rounded == rounded.truncateToDouble()
