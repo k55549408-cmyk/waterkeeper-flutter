@@ -412,8 +412,9 @@ class _DebtsScreenState extends State<DebtsScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.panel,
+        color: AppColors.charcoal,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.teal, width: 1.1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -423,11 +424,11 @@ class _DebtsScreenState extends State<DebtsScreen> {
             children: [
               Text(debt.name,
                   style: const TextStyle(
-                      color: AppColors.goldBright,
+                      color: Colors.white,
                       fontWeight: FontWeight.w700,
                       fontSize: 15)),
               Text(DateFormat('d MMM y، h:mm a', 'ar').format(debt.date),
-                  style: const TextStyle(color: AppColors.sage, fontSize: 11)),
+                  style: const TextStyle(color: AppColors.line, fontSize: 11)),
             ],
           ),
           if (debt.items.isNotEmpty)
@@ -435,7 +436,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 debt.items.map((i) => '${i.name}${i.qty > 1 ? ' ×${i.qty}' : ''} (${fmtPrice(i.lineTotal)})').join('، '),
-                style: const TextStyle(color: AppColors.sage, fontSize: 12),
+                style: const TextStyle(color: AppColors.line, fontSize: 12),
               ),
             ),
           const SizedBox(height: 10),
@@ -444,7 +445,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
             children: [
               Text(fmtPrice(debt.amount),
                   style: const TextStyle(
-                      color: AppColors.goldBright,
+                      color: Colors.white,
                       fontWeight: FontWeight.w800,
                       fontSize: 16)),
               Row(
@@ -466,21 +467,21 @@ class _DebtsScreenState extends State<DebtsScreen> {
 
   Widget _smallBtn(String label, Color color, VoidCallback onTap) {
     return Material(
-      color: color.withOpacity(.12),
+      color: color == AppColors.teal ? AppColors.teal : Colors.white.withOpacity(.10),
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
-        splashColor: color.withOpacity(.28),
-        highlightColor: color.withOpacity(.12),
+        splashColor: Colors.white.withOpacity(.25),
+        highlightColor: Colors.white.withOpacity(.10),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: color.withOpacity(.45)),
+            border: Border.all(color: color == AppColors.teal ? AppColors.teal : Colors.white.withOpacity(.5)),
           ),
           child: Text(label,
-              style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12)),
         ),
       ),
     );
