@@ -204,7 +204,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
                     hintText: 'ابحث بالاسم أو البريد...',
-                    hintStyle: const TextStyle(color: Colors.white38),
+                    hintStyle: const TextStyle(color: Colors.black38),
                     prefixIcon: const Icon(Icons.search_rounded, color: AppColors.sage),
                     filled: true,
                     fillColor: AppColors.panel.withOpacity(.6),
@@ -268,7 +268,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         radius: 14,
         width: isDeleted ? 1.4 : 1.1,
         glass: false,
-        innerColor: const Color(0xFF3A3A3D),
+        innerColor: AppColors.panel2,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -283,7 +283,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: const Text('⚠ كارت محذوف (قديم) — احذفه نهائيًا لتنظيفه',
-                  style: TextStyle(color: Color(0xFFFFB4B4), fontWeight: FontWeight.bold, fontSize: 11)),
+                  style: TextStyle(color: AppColors.charcoal, fontWeight: FontWeight.bold, fontSize: 11)),
             ),
           Text((data['name'] ?? 'جهاز بدون اسم').toString(),
               style: const TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
