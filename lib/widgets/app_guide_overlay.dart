@@ -72,7 +72,7 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
                 ],
               ),
             ),
-            const Divider(color: Colors.white12, height: 1),
+            const Divider(color: Colors.black12, height: 1),
             Expanded(
               child: TabBarView(
                 controller: _tab,
@@ -133,10 +133,10 @@ class _GuideTab extends StatelessWidget {
             color: AppColors.panel,
             borderRadius: BorderRadius.all(Radius.circular(12)),
             border: Border(
-              top: BorderSide(color: Color(0x4DC9A96E)),
-              right: BorderSide(color: Color(0x4DC9A96E)),
-              bottom: BorderSide(color: Color(0x4DC9A96E)),
-              left: BorderSide(color: Color(0x4DC9A96E)),
+              top: BorderSide(color: Color(0x4D0A5555)),
+              right: BorderSide(color: Color(0x4D0A5555)),
+              bottom: BorderSide(color: Color(0x4D0A5555)),
+              left: BorderSide(color: Color(0x4D0A5555)),
             ),
           ),
           child: Padding(
@@ -510,7 +510,7 @@ class _SettingsTabState extends State<_SettingsTab> {
                   ? const SizedBox(
                       height: 16,
                       width: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF241705)))
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -771,7 +771,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
           if (_status == 'granted' && _code != null) ...[
             Text(_code!,
                 style: const TextStyle(
-                    color: Color(0xFF6FCF97), fontWeight: FontWeight.w800, fontSize: 26)),
+                    color: AppColors.teal, fontWeight: FontWeight.w800, fontSize: 26)),
             if (_verified) ...[
               const SizedBox(height: 20),
               SizedBox(
@@ -813,7 +813,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                   ? const SizedBox(
                       height: 16,
                       width: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF1B1206)))
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : const Text('طلب رقمي الفريد'),
             ),
         ],
@@ -846,7 +846,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                 ? const SizedBox(
                     height: 16,
                     width: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF1B1206)))
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                 : Text(
                     'طلب رقمي الفريد مجددًا (بقي لك $remaining ${remaining == 1 ? "محاولة" : "محاولات"})'),
           ),
@@ -925,19 +925,13 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
           GoldGradientBorder(
             radius: 26,
             width: 1.4,
-            innerGradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.panelHighlight, AppColors.panel2, AppColors.ink, Color(0xFF071C1F)],
-              stops: [0, 0.3, 0.7, 1],
-            ),
             child: Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24.6),
               boxShadow: [
-                BoxShadow(color: AppColors.goldBright.withOpacity(.16), blurRadius: 26, spreadRadius: 1),
+                BoxShadow(color: Colors.black.withOpacity(.05), blurRadius: 10),
               ],
             ),
             child: Column(
