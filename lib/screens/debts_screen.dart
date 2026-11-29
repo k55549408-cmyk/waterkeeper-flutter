@@ -449,7 +449,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
                       fontSize: 16)),
               Row(
                 children: [
-                  _smallBtn('تم السداد', const Color(0xFF9FCB93), () => _payDebt(debt)),
+                  _smallBtn('تم السداد', AppColors.teal, () => _payDebt(debt)),
                   const SizedBox(width: 6),
                   _smallBtn('تعديل', AppColors.goldBright, () => _openEditDebt(debt)),
                   const SizedBox(width: 6),
@@ -488,7 +488,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
 
   InputDecoration _decoration(String hint) => InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: Colors.white38),
+        hintStyle: const TextStyle(color: Colors.black38),
         filled: true,
         fillColor: AppColors.panel.withOpacity(.6),
         border: OutlineInputBorder(
@@ -571,7 +571,7 @@ class _DebtEditDialogState extends State<_DebtEditDialog> {
                 decoration: const InputDecoration(
                   labelText: 'اسم الزبون',
                   labelStyle: TextStyle(color: AppColors.sage),
-                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.black26)),
                 ),
               ),
               const SizedBox(height: 14),
@@ -629,8 +629,8 @@ class _DebtEditDialogState extends State<_DebtEditDialog> {
                   labelText: 'مبلغ مقبوض من الزبون الآن (سداد جزئي أو كامل)',
                   labelStyle: TextStyle(color: AppColors.sage, fontSize: 12),
                   hintText: 'مثال: 5000',
-                  hintStyle: TextStyle(color: Colors.white38),
-                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                  hintStyle: TextStyle(color: Colors.black38),
+                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.black26)),
                 ),
               ),
               if (_error != null)
