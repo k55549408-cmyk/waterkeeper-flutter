@@ -20,12 +20,6 @@ class ProductCard extends StatelessWidget {
     return GoldGradientBorder(
       radius: 16,
       width: 1.1,
-      innerGradient: const LinearGradient(
-        begin: Alignment(-0.6, -1),
-        end: Alignment(0.6, 1),
-        colors: [AppColors.panelHighlight, AppColors.panel],
-        stops: [0, 0.6],
-      ),
       child: Padding(
       padding: const EdgeInsets.all(16),
       child: Opacity(
@@ -66,19 +60,40 @@ class ProductCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: GlassButton(
+                  child: AppButton(
                     onPressed: onEdit,
-                    height: 40,
+                    height: 44,
                     child: const Text('تعديل'),
                   ),
                 ),
                 const SizedBox(width: 8),
+                // الحذف إجراء خطر: ثانوي (حدّ فحمي) كي لا يكون أبرز من التعديل.
                 Expanded(
-                  child: AppButton.tinted(
-                    onPressed: onDelete,
-                    height: 40,
-                    colors: const [Color(0xFF6E2A22), Color(0xFFC6685B), Color(0xFFE0A398), Color(0xFFC6685B)],
-                    child: const Text('حذف'),
+                  child: Opacity(
+                    opacity: 1,
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: AppColors.charcoal, width: 1.4),
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(999),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: onDelete,
+                          splashColor: AppColors.charcoal.withOpacity(.12),
+                          child: const Center(
+                            child: Text('حذف',
+                                style: TextStyle(
+                                    color: AppColors.charcoal,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14)),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -112,8 +127,8 @@ class ProductCard extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: (inStock ? const Color(0xFF7AA874) : AppColors.danger)
-                      .withOpacity(.16),
+                  color: (inStock ? AppColors.teal : AppColors.charcoal)
+                      .withOpacity(.12),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -121,7 +136,7 @@ class ProductCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: inStock ? const Color(0xFF9FCB93) : const Color(0xFFE1998E),
+                    color: inStock ? AppColors.teal : AppColors.charcoal,
                   ),
                 ),
               ),
