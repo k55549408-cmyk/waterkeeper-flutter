@@ -72,15 +72,16 @@ class WaterkeeperApp extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: AppColors.ink,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFC29A56),
-          brightness: Brightness.dark,
-          surface: const Color(0xFF020F12),
+          seedColor: AppColors.teal,
+          brightness: Brightness.light,
+          surface: AppColors.ink,
         ).copyWith(
-          primary: AppColors.goldBright,
-          secondary: AppColors.gold,
-          error: AppColors.danger,
+          primary: AppColors.teal,
+          onPrimary: Colors.white,
+          secondary: AppColors.teal,
+          error: AppColors.charcoal,
         ),
-        textTheme: GoogleFonts.tajawalTextTheme(ThemeData(brightness: Brightness.dark).textTheme)
+        textTheme: GoogleFonts.tajawalTextTheme(ThemeData(brightness: Brightness.light).textTheme)
             .apply(bodyColor: AppColors.ivory, displayColor: AppColors.ivory),
         // شريط علوي شفاف موحّد بكل الشاشات (بدل تكرار نفس الإعدادات بكل
         // AppBar): خلفية شفافة، عنوان وأيقونات بلون ذهبي فاتح.
@@ -105,7 +106,7 @@ class WaterkeeperApp extends StatelessWidget {
         // وحدّ ذهبي عند التركيز — بدل كل شاشة توصّف TextField لحالها.
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: AppColors.panel.withOpacity(.55),
+          fillColor: AppColors.panel,
           hintStyle: GoogleFonts.tajawal(color: AppColors.ivory.withOpacity(.38)),
           labelStyle: GoogleFonts.tajawal(color: AppColors.sage),
           prefixIconColor: AppColors.sage,
@@ -132,8 +133,9 @@ class WaterkeeperApp extends StatelessWidget {
         // AppButton) بتاخد شكل كبسولي موحّد وظل ذهبي خفيف تلقائيًا.
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            elevation: 4,
-            shadowColor: AppColors.goldDeep.withOpacity(.5),
+            elevation: 0,
+            backgroundColor: AppColors.teal,
+            foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
             textStyle: GoogleFonts.tajawal(fontWeight: FontWeight.w800, fontSize: 15),
@@ -141,8 +143,8 @@ class WaterkeeperApp extends StatelessWidget {
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.goldBright,
-            side: BorderSide(color: AppColors.goldSoft.withOpacity(.55)),
+            foregroundColor: AppColors.teal,
+            side: const BorderSide(color: AppColors.teal, width: 1.4),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
             padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 18),
           ),
@@ -151,7 +153,8 @@ class WaterkeeperApp extends StatelessWidget {
           style: TextButton.styleFrom(foregroundColor: AppColors.goldBright),
         ),
         floatingActionButtonTheme: const FloatingActionButtonThemeData(
-          backgroundColor: Colors.transparent,
+          backgroundColor: AppColors.teal,
+          foregroundColor: Colors.white,
           elevation: 0,
           focusElevation: 0,
           hoverElevation: 0,
@@ -180,19 +183,19 @@ class WaterkeeperApp extends StatelessWidget {
         ),
         switchTheme: SwitchThemeData(
           thumbColor: MaterialStateProperty.resolveWith(
-            (states) => states.contains(MaterialState.selected) ? AppColors.goldBright : AppColors.ivory,
+            (states) => states.contains(MaterialState.selected) ? Colors.white : AppColors.sage,
           ),
           trackColor: MaterialStateProperty.resolveWith(
             (states) => states.contains(MaterialState.selected)
                 ? AppColors.goldDeep
-                : Colors.white.withOpacity(.15),
+                : AppColors.line,
           ),
         ),
         checkboxTheme: CheckboxThemeData(
           fillColor: MaterialStateProperty.resolveWith(
             (states) => states.contains(MaterialState.selected) ? AppColors.goldBright : Colors.transparent,
           ),
-          checkColor: const MaterialStatePropertyAll(Color(0xFF1B1206)),
+          checkColor: const MaterialStatePropertyAll(Colors.white),
           side: BorderSide(color: AppColors.goldSoft.withOpacity(.6)),
         ),
         radioTheme: RadioThemeData(
