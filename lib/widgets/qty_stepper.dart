@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../services/sound_service.dart';
 import '../theme.dart';
 
 /// يحوّل الأرقام العربية (٠-٩) والفارسية (۰-۹) لأرقام لاتينية ويمنع أي حرف
@@ -78,19 +79,33 @@ class _QtyStepperState extends State<QtyStepper> {
     super.dispose();
   }
 
+  /// زر +/−: مساحة لمس 48×48 (الشكل المرئي 40×40) مع ripple حقيقي وصوت/اهتزاز.
   Widget _btn(IconData icon, VoidCallback? onTap) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: AppColors.panel2,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: AppColors.goldSoft.withOpacity(.35)),
+    final enabled = onTap != null;
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: Center(
+        child: Material(
+          color: enabled ? AppColors.teal : AppColors.panel2,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: enabled
+                ? () {
+                    SoundService.instance.click();
+                    HapticFeedback.selectionClick();
+                    onTap!();
+                  }
+                : null,
+            splashColor: Colors.white.withOpacity(.25),
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Icon(icon, size: 22, color: enabled ? Colors.white : AppColors.sage.withOpacity(.5)),
+            ),
+          ),
         ),
-        child: Icon(icon, size: 18, color: onTap == null ? AppColors.sage.withOpacity(.4) : AppColors.goldBright),
       ),
     );
   }
@@ -101,10 +116,10 @@ class _QtyStepperState extends State<QtyStepper> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _btn(Icons.remove_rounded, widget.qty > widget.min ? () => widget.onChanged(widget.qty - 1) : null),
-        const SizedBox(width: 6),
+        const SizedBox(width: 2),
         SizedBox(
           width: 64,
-          height: 36,
+          height: 40,
           child: TextField(
             controller: _c,
             focusNode: _focus,
@@ -115,7 +130,7 @@ class _QtyStepperState extends State<QtyStepper> {
             decoration: InputDecoration(
               isDense: true,
               filled: true,
-              fillColor: AppColors.panel.withOpacity(.6),
+              fillColor: AppColors.panel,
               contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -138,7 +153,7 @@ class _QtyStepperState extends State<QtyStepper> {
             onSubmitted: (_) => _sync(force: true),
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 2),
         _btn(Icons.add_rounded, () => widget.onChanged(widget.qty + 1)),
       ],
     );
