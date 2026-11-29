@@ -108,7 +108,8 @@ class _AdminUniqueCodeRequestsScreenState
         radius: 14,
         width: 1.1,
         // رمادي داكن بدل الزجاج (كان يطلع ذهبي لامع فاتح لأنه البلور بيعكس الإطار الذهبي خلفه).
-        innerColor: AppColors.panel,
+        innerColor: AppColors.charcoal,
+        borderColor: AppColors.teal,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -117,12 +118,12 @@ class _AdminUniqueCodeRequestsScreenState
           Row(
             children: [
               Text(name,
-                  style: const TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
               if (isVerified) ...[
                 const SizedBox(width: 6),
                 Transform.translate(
-                  offset: const Offset(0, -2),
-                  child: const Icon(Icons.verified_rounded, size: 16, color: AppColors.goldBright),
+ offset: const Offset(0, kBadgeLift),
+                  child: const Icon(Icons.verified_rounded, size: 16, color: Colors.white),
                 ),
               ],
             ],
