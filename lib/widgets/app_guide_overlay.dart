@@ -148,7 +148,7 @@ class _GuideTab extends StatelessWidget {
                     style: TextStyle(color: AppColors.ivory, fontWeight: FontWeight.w700, fontSize: 15)),
                 SizedBox(width: 6),
                 Padding(
-                  padding: EdgeInsets.only(top: 0, bottom: 2),
+                  padding: EdgeInsets.only(top: 0, bottom: 5),
                   child: Icon(Icons.verified_rounded, color: AppColors.goldBright, size: 17),
                 ),
               ],
@@ -550,7 +550,6 @@ class _SettingsTabState extends State<_SettingsTab> {
                   Switch(
                     value: _enabled,
                     onChanged: _available ? _onBiometricToggle : null,
-                    activeColor: AppColors.goldBright,
                   ),
                 ],
               ),
@@ -625,7 +624,6 @@ class _SettingsTabState extends State<_SettingsTab> {
                       await SoundService.instance.setEnabled(v);
                       if (v) SoundService.instance.click();
                     },
-                    activeColor: AppColors.goldBright,
                   ),
                 ],
               ),
@@ -941,14 +939,14 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Transform.translate(
-                      offset: const Offset(0, -2),
-                      child: const Icon(Icons.verified_rounded, color: AppColors.goldBright, size: 17),
+ offset: const Offset(0, kBadgeLift),
+                      child: const Icon(Icons.verified_rounded, color: AppColors.charcoal, size: 17),
                     ),
                     const SizedBox(width: 7),
                     Flexible(
                       child: Text(
                         _name,
-                        style: AppFonts.tajawal(fontSize: 19, fontWeight: FontWeight.w700).copyWith(height: 1),
+                        style: AppFonts.tajawal(fontSize: 19, fontWeight: FontWeight.w700, color: AppColors.charcoal).copyWith(height: 1),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -967,20 +965,20 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                 const SizedBox(height: 22),
                 Row(
                   children: [
-                    Expanded(child: Divider(color: AppColors.goldBright.withOpacity(.3))),
+                    Expanded(child: Divider(color: AppColors.charcoal.withOpacity(.3))),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Icon(Icons.diamond_outlined, color: AppColors.goldBright.withOpacity(.7), size: 13),
+                      child: Icon(Icons.diamond_outlined, color: AppColors.charcoal.withOpacity(.7), size: 13),
                     ),
-                    Expanded(child: Divider(color: AppColors.goldBright.withOpacity(.3))),
+                    Expanded(child: Divider(color: AppColors.charcoal.withOpacity(.3))),
                   ],
                 ),
                 const SizedBox(height: 16),
-                Text('الرقم الفريد', style: AppFonts.tajawal(color: AppColors.sage, fontSize: 11)),
+                Text('الرقم الفريد', style: AppFonts.tajawal(color: AppColors.charcoal, fontSize: 11)),
                 const SizedBox(height: 4),
                 Text(_code ?? '',
                     style: const TextStyle(
-                        color: AppColors.goldBright, fontWeight: FontWeight.w800, fontSize: 26, letterSpacing: 4)),
+                        color: AppColors.charcoal, fontWeight: FontWeight.w800, fontSize: 26, letterSpacing: 4)),
               ],
             ),
             ),
@@ -1079,9 +1077,9 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: AppColors.goldBright.withOpacity(.06),
+          color: AppColors.charcoal.withOpacity(.06),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.goldBright.withOpacity(.25)),
+          border: Border.all(color: AppColors.charcoal.withOpacity(.35)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -1090,7 +1088,7 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(text,
-                  style: AppFonts.tajawal(fontSize: 12.5, color: AppColors.ivory),
+                  style: AppFonts.tajawal(fontSize: 12.5, color: AppColors.charcoal),
                   overflow: TextOverflow.ellipsis),
             ),
           ],
