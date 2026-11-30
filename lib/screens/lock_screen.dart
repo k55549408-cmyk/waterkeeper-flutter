@@ -270,8 +270,8 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
                                 height: 16,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: filled ? AppColors.goldBright : Colors.transparent,
-                                  border: Border.all(color: AppColors.gold, width: 1.5),
+                                  color: filled ? AppColors.teal : Colors.transparent,
+                                  border: Border.all(color: AppColors.teal, width: 1.5),
                                 ),
                               );
                             }),
@@ -327,7 +327,7 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
                         iconSize: 34,
                         color: AppColors.goldBright,
                         onPressed: _tryBiometric,
-                        icon: const Icon(Icons.fingerprint),
+                        icon: const Icon(Icons.fingerprint_rounded),
                       ),
                     ),
                 ],
@@ -354,7 +354,7 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
         }
         if (k == 'back') {
           return _padKey(
-              child: const Icon(Icons.backspace_outlined, color: AppColors.goldBright, size: 20),
+              child: const Icon(Icons.backspace_outlined, color: Colors.white, size: 20),
               onTap: _onBackspace);
         }
         return _padKey(
@@ -369,16 +369,18 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
       final size = constraints.biggest.shortestSide;
       return GlassCircle(
         size: size.isFinite && size > 0 ? size : 62,
+        color: AppColors.charcoal,
+        borderColor: AppColors.charcoal,
         child: Material(
           color: Colors.transparent,
           shape: const CircleBorder(),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
-            splashColor: AppColors.goldBright.withOpacity(.18),
+            splashColor: Colors.white.withOpacity(.2),
             child: Center(
               child: DefaultTextStyle(
-                style: const TextStyle(color: AppColors.ivory),
+                style: const TextStyle(color: Colors.white),
                 child: child,
               ),
             ),
