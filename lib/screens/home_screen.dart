@@ -5,7 +5,6 @@ import '../theme.dart';
 import '../widgets/crest_icon.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/app_guide_overlay.dart';
-import '../widgets/report_issue_dialog.dart';
 import '../services/issues_watcher_service.dart';
 import 'my_issues_screen.dart';
 import '../services/subscription_service.dart';
@@ -138,22 +137,16 @@ class _HomeScreenState extends State<HomeScreen> {
                               ? 'لديك رد جديد من المطوّر'
                               : 'الإبلاغ عن مشكلة',
                           badge: unread,
-                          // لو في رد جديد نروح مباشرة للمحادثة بدل ما نمر بالنافذة.
-                          onTap: () => unread
-                              ? Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) => const MyIssuesScreen()),
-                                )
-                              : showDialog(
-                                  context: context,
-                                  builder: (_) => const ReportIssueDialog(),
-                                ),
+                          // دائمًا مباشرة لشاشة المحادثة (فيها خانة كتابة بلاغ جديد).
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const MyIssuesScreen()),
+                          ),
                         ),
                       ),
-                      const SizedBox(
-                        width: 64,
-                        height: 64,
-                        child: Center(child: CrestIcon.drop(size: 44)),
+                      const GlassCircle(
+                        size: 64,
+                        child: CrestIcon.drop(size: 34),
                       ),
                       _TopIconButton(
                         iconBuilder: (c) => HelpIcon(color: c),
