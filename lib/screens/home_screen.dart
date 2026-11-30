@@ -150,9 +150,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                         ),
                       ),
-                      const GlassCircle(
-                        size: 64,
-                        child: CrestIcon.gold(size: 52),
+                      const SizedBox(
+                        width: 64,
+                        height: 64,
+                        child: Center(child: CrestIcon.drop(size: 44)),
                       ),
                       _TopIconButton(
                         iconBuilder: (c) => HelpIcon(color: c),
@@ -218,9 +219,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   }),
                   const SizedBox(height: 30),
                   const Text('صمم بواسطة',
-                      style: TextStyle(color: AppColors.sage, fontSize: 11)),
+                      style: TextStyle(color: AppColors.charcoal, fontSize: 11)),
                   const SizedBox(height: 20),
-                  Image.asset('assets/images/name-signature.png', height: 46),
+                  Image.asset('assets/images/name-signature.png',
+                      height: 46,
+                      color: AppColors.charcoal,
+                      colorBlendMode: BlendMode.srcIn),
                 ],
               ),
             ),
@@ -390,7 +394,7 @@ class _UserBadge extends StatelessWidget {
               Tooltip(
                 message: 'الاشتراك مفعّل',
                 child: Transform.translate(
- offset: const Offset(0, kBadgeLift),
+ offset: const Offset(0, -1),
                   child: const Icon(Icons.verified_rounded, size: 15, color: AppColors.charcoal),
                 ),
               ),
