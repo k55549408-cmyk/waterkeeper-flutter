@@ -141,9 +141,12 @@ class _SalesScreenState extends State<SalesScreen> {
                       fontSize: 16)),
             ],
           ),
+          const SizedBox(height: 8),
           Align(
-            alignment: Alignment.centerLeft,
-            child: Material(
+            alignment: AlignmentDirectional.centerStart,
+            child: Transform.translate(
+              offset: const Offset(6, 0),
+              child: Material(
               color: Colors.white.withOpacity(.14),
               borderRadius: BorderRadius.circular(999),
               child: InkWell(
@@ -163,6 +166,7 @@ class _SalesScreenState extends State<SalesScreen> {
                   ),
                 ),
               ),
+            ),
             ),
           ),
         ],
