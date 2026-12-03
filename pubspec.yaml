@@ -1,7 +1,7 @@
 name: waterkeeper_flutter
 description: تطبيق المتجر الافتراضي - Waterkeeper
 publish_to: 'none'
-version: 1.0.9+15
+version: 1.0.9+16
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -47,5 +47,5 @@ flutter:
 flutter_launcher_icons:
   android: true
   image_path: "assets/images/app_icon.png"
-  adaptive_icon_background: "#020F12"
+  adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/images/app_icon_adaptive.png"
