@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:http/http.dart' as http;
 import 'local_store_service.dart';
 import 'firestore_service.dart';
@@ -274,9 +275,13 @@ class SubscriptionService {
       }
       await _local.setBool(StorageKeys.blocked, status.blocked);
       await _local.setBool(StorageKeys.verified, status.verified);
-      if (status.uniqueCodeRequest != null) {
+      // طلب رقم فريد لسا ما وصل السيرفر: ما منكتب فوقه بقيمة السيرفر القديمة
+      // (كانت بترجّعه من pending لـ denied/فاضي بصمت)، وبنعيد إرساله.
+      final unsentReq = await hasUnsentUniqueCodeRequest();
+      if (status.uniqueCodeRequest != null && !unsentReq) {
         await _local.setString(StorageKeys.uniqueCodeRequest, status.uniqueCodeRequest!);
       }
+      if (unsentReq) await flushUnsentUniqueCodeRequest();
       return false;
     } catch (e) {
       // لا اتصال؛ نعتمد على القيم المحلية المخزنة سابقًا
@@ -446,13 +451,66 @@ class SubscriptionService {
     final attempts = await getUniqueCodeRequestAttempts() + 1;
     await _setInt(StorageKeys.uniqueCodeRequestAttempts, attempts);
     await _local.setString(StorageKeys.uniqueCodeRequest, 'pending');
+    // ⚠️ تصليح: سابقًا أي فشل بالكتابة (خصوصًا permission-denied من قواعد
+    // فايرستور) كان ينبلع بصمت وبيرجع true، فيظهر عند الزبون "بانتظار القرار"
+    // بينما الطلب ما وصل لفايرستور أبدًا — ولا كان في أي إعادة إرسال فعلية
+    // (التعليق القديم كان يوعد بمزامنة لاحقة بس ما كانت موجودة). هلق: علامة
+    // "غير مُرسَل" بتبقى لحد ما الكتابة تنجح فعليًا، وبيُعاد الإرسال تلقائيًا
+    // بكل مزامنة (syncDeviceStatusFromFirebase / المستمع الفوري).
+    await _local.setBool(StorageKeys.uniqueCodeRequestUnsent, true);
+    return _sendUniqueCodeRequest();
+  }
+
+  /// آخر خطأ فشل فيه إرسال طلب الرقم الفريد (لعرضه للزبون/التشخيص)، أو null.
+  String? lastUniqueCodeRequestError;
+
+  Future<bool> hasUnsentUniqueCodeRequest() =>
+      _local.getBool(StorageKeys.uniqueCodeRequestUnsent);
+
+  Future<bool> _sendUniqueCodeRequest() async {
     try {
       final deviceId = await getAccountKey();
-      return await FirestoreService.instance.requestUniqueCode(deviceId);
-    } catch (_) {
-      // بدون إنترنت: الطلب بيضل محفوظ محليًا كـ pending، وبينبعت فعليًا
-      // بأول مزامنة لاحقة تلقائيًا (نفس فلسفة باقي عمليات التزامن بالتطبيق).
+      final ok = await FirestoreService.instance.requestUniqueCode(deviceId);
+      if (ok) {
+        lastUniqueCodeRequestError = null;
+        await _local.setBool(StorageKeys.uniqueCodeRequestUnsent, false);
+      } else {
+        // المستند محذوف نهائيًا — المتصل بيصفّر ويعيد التسجيل.
+        await _local.setBool(StorageKeys.uniqueCodeRequestUnsent, false);
+      }
+      return ok;
+    } catch (e) {
+      lastUniqueCodeRequestError =
+          e is FirebaseException ? e.code : e.toString();
+      logDiag('uniqueCodeRequest: فشل الإرسال! $lastUniqueCodeRequestError');
+      // بيضل unsent=true: الطلب محفوظ محليًا كـ pending وبيُعاد إرساله
+      // تلقائيًا بالمزامنة الجاية.
       return true;
+    }
+  }
+
+  /// يعيد إرسال طلب الرقم الفريد لو كان محفوظ محليًا بدون ما يوصل السيرفر.
+  /// بيتنادى من المزامنة العادية بعد التأكد إنه مستند الحساب موجود.
+  Future<void> flushUnsentUniqueCodeRequest() async {
+    try {
+      if (!await hasUnsentUniqueCodeRequest()) return;
+      final status = await getUniqueCodeRequestStatus();
+      if (status != 'pending') {
+        // انلغى/اتبدّل محليًا بقرار من السيرفر — ما في شي نبعته.
+        await _local.setBool(StorageKeys.uniqueCodeRequestUnsent, false);
+        return;
+      }
+      final deviceId = await getAccountKey();
+      final ok = await FirestoreService.instance.requestUniqueCode(deviceId);
+      // ok=false (مستند مش موجود): منخلّي العلامة لحد ما يتسجّل الحساب.
+      if (ok) {
+        lastUniqueCodeRequestError = null;
+        await _local.setBool(StorageKeys.uniqueCodeRequestUnsent, false);
+      }
+    } catch (e) {
+      lastUniqueCodeRequestError =
+          e is FirebaseException ? e.code : e.toString();
+      logDiag('uniqueCodeRequest: فشلت إعادة الإرسال! $lastUniqueCodeRequestError');
     }
   }
 
