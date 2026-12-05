@@ -171,7 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const GlassCircle(
                         size: 64,
-                        child: CrestIcon.home(size: 52),
+                        child: CrestIcon.gold(size: 52),
                       ),
                       _TopIconButton(
                         iconBuilder: (c) => HelpIcon(color: c),
@@ -194,7 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const LuxuryDivider(color: AppColors.charcoal),
+                  const LuxuryDivider(),
                   const SizedBox(height: 28),
                   // صفّ ثالث تحت الشبكة مباشرة: بلاطة "الملخص" بعرض عمود
                   // واحد تحت بلاطة "الديون" (يمين، لأنو أول عنصر بصف RTL
@@ -542,7 +542,7 @@ class _UserBadge extends StatelessWidget {
   }
 }
 
-/// بلاطة رئيسية: رمادي فحمي مسطّح بظل سفلي صلب، نص وأيقونة بيضاء.
+/// بلاطة رئيسية: تركوازي غامق مسطّح بظل سفلي صلب، نص وأيقونة بيضاء.
 class _TealTile extends StatelessWidget {
   final _HomeTile tile;
   final double radius;
@@ -553,9 +553,9 @@ class _TealTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.charcoal,
+        color: AppColors.teal,
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: const [BoxShadow(color: Color(0xFF151617), offset: Offset(0, 5))],
+        boxShadow: const [BoxShadow(color: AppColors.tealDeep, offset: Offset(0, 5))],
       ),
       child: Material(
         color: Colors.transparent,
