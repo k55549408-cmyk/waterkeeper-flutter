@@ -33,7 +33,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int? _daysLeft;
   String? _userName;
   bool _showVerifiedBadge = false;
-  int _nameChanges = 0;
 
   @override
   void initState() {
@@ -76,25 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadUserName() async {
     final name = await LocalStoreService.instance.getString(StorageKeys.username);
-    final raw = await LocalStoreService.instance.getString(StorageKeys.nameChangeCount);
-    final count = int.tryParse(raw ?? '0') ?? 0;
-    if (mounted) {
-      setState(() {
-        _userName = name;
-        _nameChanges = count;
-      });
-    }
-  }
-
-  /// يفتح شاشة تعديل الاسم (فقط إذا لسا في تغييرات متبقية)، وبعد الرجوع
-  /// بيعيد قراءة الاسم والعدّاد: الاسم الجديد بيبين فورًا، وإذا كان هاد
-  /// آخر تغيير مسموح بيختفي القلم مباشرة.
-  Future<void> _openNameEditor() async {
-    if (_nameChanges >= NameScreen.maxChanges) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const NameScreen(editMode: true)),
-    );
-    await _loadUserName();
+    if (mounted) setState(() => _userName = name);
   }
 
   String _countdownText(int daysLeft) {
@@ -253,43 +234,16 @@ class _HomeScreenState extends State<HomeScreen> {
               top: 12,
               right: 12,
               left: 12,
-              child: LayoutBuilder(builder: (context, box) {
-                final hasDays = _daysLeft != null;
-                final hasName = _userName != null && _userName!.isNotEmpty;
-                final canEdit = _nameChanges < NameScreen.maxChanges;
-                final daysText = hasDays ? _countdownText(_daysLeft!) : '';
-                // الكبسولتين بنفس العرض بالضبط: عرض الأعرض فيهن (حسب محتواها)،
-                // بحد أقصى نص الشاشة ناقص فراغ بينهن. الاسم الأطول من هيك بيتقطّع بـ "…".
-                final w = _Pill.matchedWidth(
-                  context,
-                  maxWidth: (box.maxWidth - 10) / 2,
-                  contents: [
-                    if (hasDays) _Pill.countdownWidth(context, daysText),
-                    if (hasName)
-                      _Pill.nameWidth(context, _userName!,
-                          verified: _showVerifiedBadge, canEdit: canEdit),
-                  ],
-                );
-                return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    if (hasDays)
-                      _CountdownBadge(daysLeft: _daysLeft!, text: daysText, width: w)
-                    else
-                      const SizedBox(),
-                    if (hasName)
-                      _UserBadge(
-                        name: _userName!,
-                        verified: _showVerifiedBadge,
-                        canEdit: canEdit,
-                        onEdit: _openNameEditor,
-                        width: w,
-                      )
-                    else
-                      const SizedBox(),
-                  ],
-                );
-              }),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  if (_daysLeft != null) _CountdownBadge(daysLeft: _daysLeft!, text: _countdownText(_daysLeft!)),
+                  if (_userName != null && _userName!.isNotEmpty)
+                    _UserBadge(name: _userName!, verified: _showVerifiedBadge)
+                  else
+                    const SizedBox(),
+                ],
+              ),
             ),
           ],
         ),
@@ -383,8 +337,7 @@ class _HomeTile {
 class _CountdownBadge extends StatelessWidget {
   final int daysLeft;
   final String text;
-  final double? width;
-  const _CountdownBadge({required this.daysLeft, required this.text, this.width});
+  const _CountdownBadge({required this.daysLeft, required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -394,92 +347,20 @@ class _CountdownBadge extends StatelessWidget {
       onLongPress: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const AdminPasswordScreen()),
       ),
-      child: _Pill(
-        filled: low,
-        width: width,
-        children: [
-          Icon(Icons.access_time_rounded, size: _Pill.iconSize, color: fg),
-          const SizedBox(width: _Pill.gap),
-          Text(text, style: _Pill.textStyle(fg)),
-        ],
-      ),
-    );
-  }
-}
-
-/// كبسولة موحّدة لشارتَي الرئيسية (عداد الاشتراك + الاسم): نفس الارتفاع،
-/// نفس الحواف، نفس حجم الخط والأيقونات — سواء في توثيق أو لا، وسواء في قلم
-/// أو لا. أي تعديل بالمقاسات بيصير هون مرة وحدة وبينعكس عالاتنين.
-class _Pill extends StatelessWidget {
-  static const double height = 34;
-  static const double innerHeight = height - 2.4; // ناقص سماكة الإطار من فوق وتحت
-  static const double hPad = 12;
-  static const double iconSize = 14;
-  static const double gap = 5;
-  static TextStyle textStyle(Color c) =>
-      TextStyle(color: c, fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.1);
-
-  static const double _border = 1.2;
-  static const double editWidth = 30;
-  static const double editEndPad = 4;
-
-  /// عرض نص بنفس ستايل الكبسولة (مع تكبير الخط من إعدادات الموبايل).
-  static double _textW(BuildContext context, String t) {
-    final tp = TextPainter(
-      // نفس الخط الفعلي يلي بيرسمه الـ Text (خط الثيم + ستايل الكبسولة)
-      text: TextSpan(
-          text: t, style: DefaultTextStyle.of(context).style.merge(textStyle(AppColors.charcoal))),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    return tp.width;
-  }
-
-  static double countdownWidth(BuildContext context, String text) =>
-      _border * 2 + hPad * 2 + iconSize + gap + _textW(context, text);
-
-  static double nameWidth(BuildContext context, String name,
-          {required bool verified, required bool canEdit}) =>
-      _border * 2 +
-      hPad +
-      (verified ? iconSize + gap : 0) +
-      _textW(context, name) +
-      (canEdit ? editWidth + editEndPad : hPad);
-
-  /// العرض الموحّد: الأعرض بين الاتنين، بحد أقصى maxWidth.
-  static double matchedWidth(BuildContext context,
-      {required double maxWidth, required List<double> contents}) {
-    if (contents.isEmpty) return maxWidth;
-    final widest = contents.reduce((a, b) => a > b ? a : b).ceilToDouble() + 1;
-    return widest < maxWidth ? widest : maxWidth;
-  }
-
-  final List<Widget> children;
-  final bool filled;
-  /// عرض ثابت (لحتى الكبسولتين يطلعوا بنفس المقاس بالضبط).
-  final double? width;
-  /// مسافة الطرف الأخير (لما يكون في قلم بنصغّرها لأن القلم إله مساحته).
-  final double endPad;
-  const _Pill({required this.children, this.filled = false, this.endPad = hPad, this.width});
-
-  @override
-  Widget build(BuildContext context) {
-    return GoldGradientBorder(
-      radius: 999,
-      width: 1.2,
-      borderColor: AppColors.charcoal,
-      innerColor: filled ? AppColors.charcoal : AppColors.panel,
-      child: SizedBox(
-        height: innerHeight,
-        width: width == null ? null : width! - _border * 2,
+      child: GoldGradientBorder(
+        radius: 999,
+        width: 1.2,
+        borderColor: AppColors.charcoal,
+        innerColor: low ? AppColors.charcoal : AppColors.panel,
         child: Padding(
-          padding: EdgeInsetsDirectional.only(start: hPad, end: endPad),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(
-            mainAxisSize: width == null ? MainAxisSize.min : MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: children,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.access_time_rounded, size: 13, color: fg),
+              const SizedBox(width: 4),
+              Text(text, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600)),
+            ],
           ),
         ),
       ),
@@ -489,55 +370,48 @@ class _Pill extends StatelessWidget {
 
 /// شارة المستخدم: شارة توثيق (تظهر فقط لو الاشتراك ساري وغير ملغى التوثيق
 /// يدويًا من الأدمن) + اسم المستخدم + قلم تعديل بمساحة لمس مريحة. كله فحمي.
-/// القلم بيختفي نهائيًا بعد ما العميل يستهلك تغييرَي الاسم المسموحين
-/// (canEdit = false)، وبيضل الاسم + شارة التوثيق (إن وجدت) بس.
 class _UserBadge extends StatelessWidget {
   final String name;
   final bool verified;
-  final bool canEdit;
-  final VoidCallback onEdit;
-  final double? width;
-  const _UserBadge({
-    required this.name,
-    required this.verified,
-    required this.canEdit,
-    required this.onEdit,
-    this.width,
-  });
+  const _UserBadge({required this.name, required this.verified});
 
   @override
   Widget build(BuildContext context) {
-    return _Pill(
-      width: width,
-      endPad: canEdit ? _Pill.editEndPad : _Pill.hPad,
-      children: [
-        if (verified) ...[
-          const Tooltip(
-            message: 'الاشتراك مفعّل',
-            child: Icon(Icons.verified_rounded, size: _Pill.iconSize, color: AppColors.charcoal),
-          ),
-          const SizedBox(width: _Pill.gap),
-        ],
-        // الاسم الطويل (من قبل حد الأحرف) بيتقطّع بـ "…" بدل ما يخرّب الترتيب.
-        Flexible(
-          child: Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _Pill.textStyle(AppColors.charcoal),
-          ),
-        ),
-        if (canEdit)
-          InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onEdit,
-            child: const SizedBox(
-              width: _Pill.editWidth,
-              height: _Pill.innerHeight,
-              child: Center(child: EditIcon(size: 13, color: AppColors.charcoal)),
+    return GoldGradientBorder(
+      radius: 999,
+      width: 1.2,
+      borderColor: AppColors.charcoal,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 12, end: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (verified) ...[
+              Tooltip(
+                message: 'الاشتراك مفعّل',
+                child: Transform.translate(
+ offset: const Offset(0, kBadgeLift),
+                  child: const Icon(Icons.verified_rounded, size: 15, color: AppColors.charcoal),
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
+            Text(name,
+                style: const TextStyle(color: AppColors.charcoal, fontSize: 12.5, fontWeight: FontWeight.w700)),
+            InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const NameScreen(editMode: true)),
+              ),
+              child: const SizedBox(
+                width: 36,
+                height: 36,
+                child: Center(child: EditIcon(size: 14, color: AppColors.charcoal)),
+              ),
             ),
-          ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 }
