@@ -184,9 +184,25 @@ class StoreDirectoryService {
       // التبديل — فأي فشل صامت (نت ضعيف)، أو تغيّر الرقم الفريد، أو صف
       // ممسوح بالدليل = الهوية ما بتوصل لتطبيق الزبون للأبد. هلا منعيد
       // رفعها مع كل مزامنة (الـWorker بيعمل upsert فآمن).
+      // ⚠️ الهوية ما بتنرفع مع كل مزامنة (كانت بتنرفع كل فتحة رئيسية، فأي حالة
+      // محلية فاضية — مثل بعد تبديل حساب أو تصفير — كانت تمسح هوية المتجر من
+      // الدليل). هلق بتنرفع فقط لما: (1) التاجر عدّلها/غيّر ظهورها ولسا ما
+      // وصلت، أو (2) الإدارة اتخذت قرار جديد (تغيّر الرقم الفريد أو التوثيق).
+      // غير هيك بتضل آخر حالة محفوظة بالدليل بدون أي لمس.
       var identityOk = true;
       if (requestStatus == 'granted') {
-        identityOk = await _resyncIdentity(code);
+        final store = LocalStoreService.instance;
+        final signature = '$requestStatus|$verified';
+        final lastSig = await store.getString(StorageKeys.identitySyncState);
+        final dirty = await store.getBool(StorageKeys.identityDirty);
+        final built = await store.getBool(StorageKeys.identityBuilt);
+        // أول مرة (ما في توقيع سابق): منسجّل الحالة بدون رفع.
+        final adminChanged = lastSig != null && lastSig != signature && built;
+        if (dirty || adminChanged) {
+          identityOk = await _resyncIdentity(code);
+          if (identityOk) await store.setBool(StorageKeys.identityDirty, false);
+        }
+        if (identityOk) await store.setString(StorageKeys.identitySyncState, signature);
       }
       return pushed && identityOk;
     } catch (_) {
@@ -231,7 +247,11 @@ class StoreDirectoryService {
       final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
       if (requestStatus != 'granted') return false;
       final code = await getOrCreateStoreCode();
-      return await _resyncIdentity(code);
+      final ok = await _resyncIdentity(code);
+      if (ok) {
+        await LocalStoreService.instance.setBool(StorageKeys.identityDirty, false);
+      }
+      return ok;
     } catch (_) {
       return false;
     }
@@ -298,15 +318,21 @@ class StoreDirectoryService {
     required String instagram,
   }) async {
     try {
+      // تعديل التاجر: منعلّمها "غير مُرسَلة" أول شي، وبتنشال العلامة فقط لما
+      // الرفع ينجح (لو فشل أو لسا مش granted، بتنرفع تلقائيًا بأول مزامنة لاحقة).
+      await LocalStoreService.instance.setBool(StorageKeys.identityDirty, true);
       final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
       if (requestStatus != 'granted') return;
       final code = await getOrCreateStoreCode();
-      await _post('/store/identity', {
+      final ok = await _post('/store/identity', {
         'code': code,
         'email': email,
         'whatsapp': whatsapp,
         'instagram': instagram,
       });
+      if (ok) {
+        await LocalStoreService.instance.setBool(StorageKeys.identityDirty, false);
+      }
     } catch (_) {
       // نفس فلسفة باقي دوال المزامنة: فشل الرفع ما بيعطّل استخدام صاحب
       // المحل للتطبيق.
