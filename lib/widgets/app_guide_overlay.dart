@@ -313,6 +313,11 @@ class _SettingsTabState extends State<_SettingsTab> {
     });
     final oldUid = AuthService.instance.uid;
     try {
+      // نسجّل الحساب الحالي كنشط قبل التبديل (لو ما كان مسجّل) — بدونه أول
+      // تبديل كان يخلّي الحساب الجديد يرث بيانات القديم ثم تنمسح كلها.
+      if (oldUid != null) {
+        await LocalStoreService.instance.ensureActiveAccountRecorded(oldUid);
+      }
       final user = await AuthService.instance.switchAccount();
       if (user == null) {
         // المستخدم ضغط رجوع من نافذة اختيار الحساب — ما تغيّر شي، جلسته
