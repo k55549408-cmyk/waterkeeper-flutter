@@ -15,6 +15,7 @@ class AdminUniqueCodeRequestsScreen extends StatefulWidget {
 class _AdminUniqueCodeRequestsScreenState
     extends State<AdminUniqueCodeRequestsScreen> {
   bool _loading = true;
+  String? _error;
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _docs = [];
 
   @override
@@ -24,15 +25,25 @@ class _AdminUniqueCodeRequestsScreenState
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final docs = await FirestoreService.instance.fetchPendingUniqueCodeRequests();
+      if (!mounted) return;
       setState(() {
         _docs = docs;
         _loading = false;
       });
-    } catch (_) {
-      setState(() => _loading = false);
+    } catch (e) {
+      // ⚠️ سابقًا الخطأ كان ينبلع ويظهر "لا توجد طلبات" — فما كان في طريقة
+      // تفرّق بين "ما في طلبات" و"فشل الجلب" (رفض قواعد/نت).
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
     }
   }
 
@@ -77,7 +88,16 @@ class _AdminUniqueCodeRequestsScreenState
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _docs.isEmpty
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('تعذّر جلب الطلبات:\n$_error',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.danger)),
+                  ),
+                )
+              : _docs.isEmpty
               ? const Center(
                   child: Text('لا توجد طلبات بانتظار قرار حاليًا',
                       style: TextStyle(color: AppColors.sage)))
