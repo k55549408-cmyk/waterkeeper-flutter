@@ -11,6 +11,7 @@ import '../services/subscription_service.dart';
 import '../services/store_directory_service.dart';
 import '../services/local_store_service.dart';
 import '../services/sound_service.dart';
+import 'app_toast.dart';
 import 'change_pin_dialog.dart';
 import '../screens/digital_identity_screen.dart';
 import '../theme.dart';
@@ -643,11 +644,21 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
       return;
     }
     final attempts = await SubscriptionService.instance.getUniqueCodeRequestAttempts();
+    final unsent = await SubscriptionService.instance.hasUnsentUniqueCodeRequest();
     if (mounted) setState(() {
       _status = 'pending';
       _attempts = attempts;
       _requesting = false;
     });
+    // الطلب انحفظ محليًا بس ما وصل للإدارة (رفض قواعد/بلا نت) — منعلم الزبون
+    // بدل ما نخليه يظن إنه وصل، وبيُعاد الإرسال تلقائيًا بالمزامنة الجاية.
+    if (unsent && mounted) {
+      final err = SubscriptionService.instance.lastUniqueCodeRequestError;
+      AppToast.show(
+          context,
+          'لم يصل طلبك للإدارة بعد، سنعيد المحاولة تلقائيًا'
+          '${err == null ? '' : ' ($err)'}');
+    }
   }
 
   @override
