@@ -21,6 +21,9 @@ class StorageKeys {
   static const nameChangeCount = 'waterkeeper_name_change_count_v1';
   static const uniqueCodeRequest = 'waterkeeper_unique_code_request_v1';
   static const uniqueCodeRequestAttempts = 'waterkeeper_unique_code_request_attempts_v1';
+  // true = طلب الرقم الفريد انحفظ محليًا (pending) لكنه لسا ما وصل فايرستور
+  // فعليًا (فشل/رُفض/بلا نت) — بيُعاد إرساله تلقائيًا بكل مزامنة لحد ما ينجح.
+  static const uniqueCodeRequestUnsent = 'waterkeeper_unique_code_request_unsent_v1';
   static const identityEmail = 'waterkeeper_identity_email_v1';
   static const identityWhatsapp = 'waterkeeper_identity_whatsapp_v1';
   static const identityInstagram = 'waterkeeper_identity_instagram_v1';
@@ -236,6 +239,7 @@ class LocalStoreService {
     StorageKeys.nameChangeCount,
     StorageKeys.uniqueCodeRequest,
     StorageKeys.uniqueCodeRequestAttempts,
+    StorageKeys.uniqueCodeRequestUnsent,
     StorageKeys.identityEmail,
     StorageKeys.identityWhatsapp,
     StorageKeys.identityInstagram,
