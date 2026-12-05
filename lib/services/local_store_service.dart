@@ -208,7 +208,13 @@ class LocalStoreService {
   Future<void> resetKeepingDeviceIdentity() async {
     final prefs = await _prefs;
     final deviceId = prefs.getString(StorageKeys.deviceId);
-    await prefs.clear();
+    // ⚠️ بدل prefs.clear() (كانت تمسح كل شي بالتخزين، بما فيه سجل الموديل
+    // المنزّل لمكتبة المساعد الذكي flutter_gemma فيضطر التاجر ينزّل 1.6 جيجا
+    // من جديد بعد الحذف النهائي): منمسح بس مفاتيح التطبيق نفسه، وأي مفاتيح
+    // تانية (سجل الموديل أو غيره من المكتبات) بتضل زي ما هي.
+    for (final key in prefs.getKeys().toList()) {
+      if (_isAppKey(key)) await prefs.remove(key);
+    }
     if (deviceId != null) await prefs.setString(StorageKeys.deviceId, deviceId);
     // ⚠️ علامة "مسجّل" بتنمسح عمدًا (كانت بتنحفظ سابقًا): بعد الحذف النهائي
     // لازم العميل يقدر يسجّل من جديد بنفس الحساب كصفحة بيضا (اسم جديد،
@@ -218,6 +224,10 @@ class LocalStoreService {
     // deviceId) فوق الحساب الجديد النظيف.
     await prefs.setBool(StorageKeys.migratedToAccountKey, true);
   }
+
+  /// مفاتيح التطبيق كلها بتبدأ بـ waterkeeper_ (ما عدا رقم الدليل الفريد).
+  static bool _isAppKey(String key) =>
+      key.startsWith('waterkeeper_') || key == StorageKeys.storeDirectoryCode;
 
   // ---------- بيانات كل حساب جوجل منفصلة عن الباقي على نفس الجهاز ----------
 
