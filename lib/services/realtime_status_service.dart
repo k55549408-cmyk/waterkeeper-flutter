@@ -95,8 +95,15 @@ class RealtimeStatusService {
     // نفس آلية verified/blocked: نحدّث حالة الرقم الفريد فورًا (granted/
     // revoked/denied/pending) حتى تبويب "الرقم الفريد" وشاشة الهوية عند
     // صاحب المتجر ينعكس عليهم القفل أو الاستعادة بدون إعادة فتح التطبيق.
-    if (status.uniqueCodeRequest != null) {
+    // طلب لسا ما وصل السيرفر: ما منكتب فوقه بقيمة السيرفر القديمة، وبنعيد
+    // إرساله (لو السيرفر مؤكّد، مش كاش).
+    final unsentReq =
+        await SubscriptionService.instance.hasUnsentUniqueCodeRequest();
+    if (status.uniqueCodeRequest != null && !unsentReq) {
       await _local.setString(StorageKeys.uniqueCodeRequest, status.uniqueCodeRequest!);
+    }
+    if (unsentReq && !fromCache) {
+      SubscriptionService.instance.flushUnsentUniqueCodeRequest();
     }
 
     // رد من الكاش أو أول رد بعد فتح التطبيق: نحدّث القيم بصمت فقط، بدون أي
