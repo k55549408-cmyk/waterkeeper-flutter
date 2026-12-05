@@ -293,6 +293,21 @@ class LocalStoreService {
     }
   }
 
+  /// ⚠️ تصليح "أول تبديل حساب بيمسح الـ PIN والهوية": لو ما كان في حساب نشط
+  /// مسجّل (activeAccountUid فاضي) لحظة التبديل، switchToAccount كان يعتبر
+  /// الحساب الجديد هو صاحب البيانات الحالية (فرع previousUid == null) — فيرث
+  /// الحساب الجديد كل بيانات القديم بما فيها deviceRegistered=true، ولأنه
+  /// مستنده مش موجود بفايرستور، المزامنة كانت تفسّر هالشي "حذف نهائي من
+  /// الأدمن" وبتصفّر كل شي (PIN + هوية + بيانات). هلق قبل ما نبدّل بنسجّل
+  /// الحساب الحالي كنشط (بدون مسح أي شي) حتى ينحفظ له snapshot صح.
+  Future<void> ensureActiveAccountRecorded(String uid) async {
+    final prefs = await _prefs;
+    final current = prefs.getString(StorageKeys.activeAccountUid);
+    if (current == null || current.isEmpty) {
+      await prefs.setString(StorageKeys.activeAccountUid, uid);
+    }
+  }
+
   /// ينده عند كل تسجيل دخول بجوجل (أول مرة أو بعد تبديل حساب). لو الحساب
   /// نفسه المسجّل دخول من قبل على هذا الجهاز ما تغيّر، ما بيعمل شي. لو
   /// تغيّر: يحفظ نسخة من بيانات الحساب القديم (حتى ترجع سليمة لو رجع)،
