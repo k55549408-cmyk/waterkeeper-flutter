@@ -153,13 +153,15 @@ class StoreDirectoryService {
     }
   }
 
-  Future<void> pushToDirectory() async {
+  /// يرجّع true إذا انطبقت المزامنة بالكامل (أو ما كان في داعي لها لأن
+  /// المتجر مش بالدليل أصلًا)، و false إذا فشل أي جزء منها.
+  Future<bool> pushToDirectory() async {
     try {
       final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
       // 'revoked' مستثناة عمدًا من الشرط: لازم نوصل هون حتى نبعت hidden:true
       // ونخفي المتجر فعليًا من تطبيق الزبون، مش بس نوقف الرفع ونخلي بياناته
       // القديمة ضاهرة بالدليل كأنه ما زال مرئي.
-      if (requestStatus != 'granted' && requestStatus != 'revoked') return;
+      if (requestStatus != 'granted' && requestStatus != 'revoked') return true;
       final code = await getOrCreateStoreCode();
       final name =
           await LocalStoreService.instance.getString(StorageKeys.username) ?? '';
@@ -168,8 +170,8 @@ class StoreDirectoryService {
       // كحالة "اشتراك منتهي" وليس "توثيق موقوف"، حتى لو verified صارت
       // false تلقائيًا بنفس اللحظة (verified = !expired && rawVerified).
       final subscriptionActive = !await SubscriptionService.instance.isExpired();
-      if (name.isEmpty) return;
-      await _post('/store/push', {
+      if (name.isEmpty) return true;
+      final pushed = await _post('/store/push', {
         'code': code,
         'name': name,
         'verified': verified,
@@ -182,12 +184,15 @@ class StoreDirectoryService {
       // التبديل — فأي فشل صامت (نت ضعيف)، أو تغيّر الرقم الفريد، أو صف
       // ممسوح بالدليل = الهوية ما بتوصل لتطبيق الزبون للأبد. هلا منعيد
       // رفعها مع كل مزامنة (الـWorker بيعمل upsert فآمن).
+      var identityOk = true;
       if (requestStatus == 'granted') {
-        await _resyncIdentity(code);
+        identityOk = await _resyncIdentity(code);
       }
+      return pushed && identityOk;
     } catch (_) {
       // نفس فلسفة sync الحالية بالتطبيق: فشل التزامن هون ما لازم يوقف أو
       // يعطّل استخدام صاحب المحل للتطبيق — الدليل هيتحدّث بالمحاولة الجاية.
+      return false;
     }
   }
 
