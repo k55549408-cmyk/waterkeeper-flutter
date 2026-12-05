@@ -10,13 +10,6 @@ class NameScreen extends StatefulWidget {
   final VoidCallback? onSaved;
   const NameScreen({super.key, this.editMode = false, this.onSaved});
 
-  /// عدد مرات تعديل الاسم المسموحة. بعدها القلم بيختفي من الرئيسية
-  /// وشاشة التعديل ما عاد تفتح.
-  static const maxChanges = 2;
-
-  /// أقصى عدد أحرف للاسم (مع المسافات) لحتى يضل متناسق بكبسولة الرئيسية.
-  static const maxNameLength = 20;
-
   @override
   State<NameScreen> createState() => _NameScreenState();
 }
@@ -25,7 +18,7 @@ class _NameScreenState extends State<NameScreen> {
   final _controller = TextEditingController();
   String? _error;
   int _changeCount = 0;
-  static const _maxChanges = NameScreen.maxChanges;
+  static const _maxChanges = 2;
 
   bool get _limitReached => widget.editMode && _changeCount >= _maxChanges;
 
@@ -42,14 +35,7 @@ class _NameScreenState extends State<NameScreen> {
     final raw = await LocalStoreService.instance
         .getString(StorageKeys.nameChangeCount);
     final count = int.tryParse(raw ?? '0') ?? 0;
-    if (!mounted) return;
-    // حماية إضافية: لو انفتحت الشاشة بأي طريقة بعد استهلاك التغييرات،
-    // بتسكّر حالها فورًا بدل ما تبين.
-    if (count >= _maxChanges) {
-      Navigator.of(context).maybePop();
-      return;
-    }
-    setState(() => _changeCount = count);
+    if (mounted) setState(() => _changeCount = count);
   }
 
   Future<void> _save() async {
@@ -57,10 +43,6 @@ class _NameScreenState extends State<NameScreen> {
     final val = _controller.text.trim();
     if (val.isEmpty) {
       setState(() => _error = 'الرجاء إدخال اسم');
-      return;
-    }
-    if (val.characters.length > NameScreen.maxNameLength) {
-      setState(() => _error = 'الاسم لازم ما يزيد عن ${NameScreen.maxNameLength} حرف');
       return;
     }
     await LocalStoreService.instance.setString(StorageKeys.username, val);
@@ -125,10 +107,6 @@ class _NameScreenState extends State<NameScreen> {
                   enabled: !_limitReached,
                   textAlign: TextAlign.center,
                   autofocus: true,
-                  maxLength: NameScreen.maxNameLength,
-                  onChanged: (_) {
-                    if (_error != null) setState(() => _error = null);
-                  },
                   style: const TextStyle(color: AppColors.ivory),
                   onSubmitted: (_) => _save(),
                   decoration: InputDecoration(
@@ -136,7 +114,6 @@ class _NameScreenState extends State<NameScreen> {
                     fillColor: AppColors.panel,
                     hintText: 'اسمك',
                     hintStyle: const TextStyle(color: Colors.black38),
-                    counterStyle: const TextStyle(color: AppColors.sage, fontSize: 11),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(999),
                       borderSide: BorderSide.none,
