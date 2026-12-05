@@ -172,7 +172,9 @@ class GlassCircle extends StatelessWidget {
 class LuxuryDivider extends StatelessWidget {
   final double width;
   final double height;
-  const LuxuryDivider({super.key, this.width = 220, this.height = 2.4});
+  final Color color;
+  const LuxuryDivider(
+      {super.key, this.width = 220, this.height = 2.4, this.color = AppColors.teal});
 
   @override
   Widget build(BuildContext context) {
@@ -181,7 +183,7 @@ class LuxuryDivider extends StatelessWidget {
       width: width,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(height),
-        color: AppColors.teal.withOpacity(.55),
+        color: color.withOpacity(.55),
       ),
     );
   }
