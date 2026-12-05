@@ -1,7 +1,7 @@
 name: waterkeeper_flutter
 description: تطبيق المتجر الافتراضي - Waterkeeper
 publish_to: 'none'
-version: 1.0.9+19
+version: 1.0.9+20
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -29,6 +29,9 @@ dependencies:
   share_plus: ^10.1.2
   url_launcher: ^6.3.1
   audioplayers: ^6.1.0
+  # المساعد الذكي المحلي (موديل Qwen على جهاز التاجر)
+  flutter_gemma: ^1.11.3
+  flutter_gemma_mediapipe: any
 
 dev_dependencies:
   flutter_test:
