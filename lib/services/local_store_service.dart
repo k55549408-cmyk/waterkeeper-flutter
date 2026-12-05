@@ -24,6 +24,12 @@ class StorageKeys {
   // true = طلب الرقم الفريد انحفظ محليًا (pending) لكنه لسا ما وصل فايرستور
   // فعليًا (فشل/رُفض/بلا نت) — بيُعاد إرساله تلقائيًا بكل مزامنة لحد ما ينجح.
   static const uniqueCodeRequestUnsent = 'waterkeeper_unique_code_request_unsent_v1';
+  // true = تعديل التاجر على هويته الرقمية (أو ظهورها) لسا ما وصل الدليل — بيُرسل
+  // من جديد لحد ما ينجح. بغيره الهوية ما بتنرفع تلقائيًا (تضل آخر حالة محفوظة).
+  static const identityDirty = 'waterkeeper_identity_dirty_v1';
+  // آخر "حالة إدارية" (حالة الرقم الفريد + التوثيق) انرفعت الهوية بعدها — لنعرف
+  // لما الإدارة تتخذ قرار جديد (سحب/توثيق) ونعيد رفعها مرة وحدة.
+  static const identitySyncState = 'waterkeeper_identity_sync_state_v1';
   static const identityEmail = 'waterkeeper_identity_email_v1';
   static const identityWhatsapp = 'waterkeeper_identity_whatsapp_v1';
   static const identityInstagram = 'waterkeeper_identity_instagram_v1';
@@ -240,6 +246,8 @@ class LocalStoreService {
     StorageKeys.uniqueCodeRequest,
     StorageKeys.uniqueCodeRequestAttempts,
     StorageKeys.uniqueCodeRequestUnsent,
+    StorageKeys.identityDirty,
+    StorageKeys.identitySyncState,
     StorageKeys.identityEmail,
     StorageKeys.identityWhatsapp,
     StorageKeys.identityInstagram,
