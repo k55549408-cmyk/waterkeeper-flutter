@@ -10,6 +10,12 @@ class NameScreen extends StatefulWidget {
   final VoidCallback? onSaved;
   const NameScreen({super.key, this.editMode = false, this.onSaved});
 
+  /// عدد مرات تعديل الاسم المسموحة (بعدها يختفي القلم من الرئيسية).
+  static const maxChanges = 2;
+
+  /// أقصى عدد أحرف للاسم (مع المسافات).
+  static const maxNameLength = 15;
+
   @override
   State<NameScreen> createState() => _NameScreenState();
 }
@@ -18,7 +24,9 @@ class _NameScreenState extends State<NameScreen> {
   final _controller = TextEditingController();
   String? _error;
   int _changeCount = 0;
-  static const _maxChanges = 2;
+  bool _saving = false;
+  String _oldName = '';
+  static const _maxChanges = NameScreen.maxChanges;
 
   bool get _limitReached => widget.editMode && _changeCount >= _maxChanges;
 
@@ -31,35 +39,46 @@ class _NameScreenState extends State<NameScreen> {
   Future<void> _loadExisting() async {
     final name = await LocalStoreService.instance
         .getString(StorageKeys.username);
-    if (name != null) _controller.text = name;
     final raw = await LocalStoreService.instance
         .getString(StorageKeys.nameChangeCount);
     final count = int.tryParse(raw ?? '0') ?? 0;
-    if (mounted) setState(() => _changeCount = count);
+    if (!mounted) return;
+    // حماية: لو التغييرات خلصت ما بتظهر الشاشة أبدًا.
+    if (count >= _maxChanges) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    if (name != null) {
+      _oldName = name.trim();
+      // الاسم القديم الأطول من الحد بيتقصّ بالحقل عشان يقدر يعدّله.
+      _controller.text = name.characters.take(NameScreen.maxNameLength).toString();
+    }
+    setState(() => _changeCount = count);
   }
 
   Future<void> _save() async {
-    if (_limitReached) return;
+    if (_limitReached || _saving) return;
     final val = _controller.text.trim();
     if (val.isEmpty) {
       setState(() => _error = 'الرجاء إدخال اسم');
       return;
     }
+    if (val.characters.length > NameScreen.maxNameLength) {
+      setState(() => _error =
+          'الاسم لازم ما يزيد عن ${NameScreen.maxNameLength} حرف');
+      return;
+    }
+    if (widget.editMode) {
+      await _saveEdit(val);
+    } else {
+      await _saveFirst(val);
+    }
+  }
+
+  /// أول إدخال للاسم (مش تعديل): نفس السلوك الأصلي.
+  Future<void> _saveFirst(String val) async {
     await LocalStoreService.instance.setString(StorageKeys.username, val);
     StoreDirectoryService.instance.pushToDirectory();
-    if (widget.editMode) {
-      final newCount = _changeCount + 1;
-      await LocalStoreService.instance
-          .setString(StorageKeys.nameChangeCount, newCount.toString());
-    }
-    // ⚠️ تصليح مهم: سابقًا هاد الجزء كان محصور بـ widget.editMode بس —
-    // يعني أول إدخال لاسم (مش تعديل لاحق) ما كان يوصل لفايرستور إطلاقًا
-    // هون. بالعادة هاد مش مشكلة لأن أول تسجيل بينعكس اسمه عبر إنشاء
-    // المستند بمسار التفعيل. بس لو المستند أصلًا موجود من قبل (حساب
-    // اتحذف واتاستعاد مثلًا)، باقي مسارات المزامنة ما بترفع الاسم إلا
-    // وقت إنشاء مستند جديد من الصفر — فكان بضل الاسم القديم ظاهر بلوحة
-    // الأدمن للأبد رغم إدخال اسم جديد كليًا. هلق بننعكس دايمًا، أول مرة
-    // أو تعديل لاحق، بلا فرق.
     try {
       final deviceId = await SubscriptionService.instance.getAccountKey();
       await FirestoreService.instance.updateDeviceName(deviceId, val);
@@ -68,11 +87,67 @@ class _NameScreenState extends State<NameScreen> {
       // بأول مزامنة تفعيل/تشغيل لاحقة تلقائيًا.
     }
     if (!mounted) return;
-    if (widget.editMode) {
+    widget.onSaved?.call();
+  }
+
+  /// تعديل الاسم: فوري وبدون إعادة تشغيل، لكن ما بينحفظ ولا بينحسب من
+  /// التغييرات المسموحة إلا بعد ما يوصل لكل مكان: السيرفر (لوحة المطوّر)،
+  /// ودليل المتاجر (تطبيق الزبون والهوية الرقمية). لو فشل أي جزء بنرجّع
+  /// الاسم القديم كما كان ولا بنخسّر العميل أي محاولة.
+  Future<void> _saveEdit(String val) async {
+    if (val == _oldName) {
       Navigator.of(context).pop();
-    } else {
-      widget.onSaved?.call();
+      return;
     }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final local = LocalStoreService.instance;
+    String? deviceId;
+    var serverTouched = false;
+    var localTouched = false;
+    var ok = false;
+    try {
+      deviceId = await SubscriptionService.instance.getAccountKey();
+      // 1) السيرفر (لوحة المطوّر).
+      final written = await FirestoreService.instance
+          .updateDeviceName(deviceId, val)
+          .timeout(const Duration(seconds: 12));
+      serverTouched = true;
+      if (written) {
+        // 2) محليًا (لازم قبل الدليل لأنه بيقرأ الاسم من التخزين المحلي).
+        await local.setString(StorageKeys.username, val);
+        localTouched = true;
+        // 3) دليل المتاجر → تطبيق الزبون + الهوية الرقمية.
+        ok = await StoreDirectoryService.instance.pushToDirectory();
+      }
+    } catch (_) {
+      ok = false;
+    }
+    if (ok) {
+      await local.setString(
+          StorageKeys.nameChangeCount, (_changeCount + 1).toString());
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      return;
+    }
+    // فشل: رجوع كامل للاسم القديم بكل مكان انلمس.
+    if (localTouched) {
+      await local.setString(StorageKeys.username, _oldName);
+    }
+    if (serverTouched && deviceId != null && _oldName.isNotEmpty) {
+      try {
+        await FirestoreService.instance
+            .updateDeviceName(deviceId, _oldName)
+            .timeout(const Duration(seconds: 8));
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _error = 'تعذّر تحديث الاسم. تأكد من الإنترنت وحاول مرة أخرى';
+    });
   }
 
   @override
@@ -104,9 +179,13 @@ class _NameScreenState extends State<NameScreen> {
                 const SizedBox(height: 22),
                 TextField(
                   controller: _controller,
-                  enabled: !_limitReached,
+                  enabled: !_limitReached && !_saving,
                   textAlign: TextAlign.center,
                   autofocus: true,
+                  maxLength: NameScreen.maxNameLength,
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
                   style: const TextStyle(color: AppColors.ivory),
                   onSubmitted: (_) => _save(),
                   decoration: InputDecoration(
@@ -114,6 +193,8 @@ class _NameScreenState extends State<NameScreen> {
                     fillColor: AppColors.panel,
                     hintText: 'اسمك',
                     hintStyle: const TextStyle(color: Colors.black38),
+                    counterStyle:
+                        const TextStyle(color: AppColors.sage, fontSize: 11),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(999),
                       borderSide: BorderSide.none,
@@ -136,9 +217,10 @@ class _NameScreenState extends State<NameScreen> {
                 ],
                 const SizedBox(height: 10),
                 SizedBox(
-                  height: 20,
+                  height: 36,
                   child: Text(
                     _error ?? '',
+                    textAlign: TextAlign.center,
                     style: const TextStyle(color: AppColors.danger, fontSize: 13),
                   ),
                 ),
@@ -146,13 +228,14 @@ class _NameScreenState extends State<NameScreen> {
                   width: double.infinity,
                   child: AppButton(
                     onPressed: _limitReached ? null : _save,
+                    loading: _saving,
                     child: const Text('حفظ'),
                   ),
                 ),
                 if (widget.editMode) ...[
                   const SizedBox(height: 10),
                   TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _saving ? null : () => Navigator.of(context).pop(),
                     child: const Text('إلغاء',
                         style: TextStyle(color: AppColors.sage)),
                   ),
