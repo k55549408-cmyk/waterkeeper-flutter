@@ -83,7 +83,8 @@ class FirestoreService {
 
   /// يحدّث اسم الجهاز فقط (بدون لمس active_until/verified/blocked) — يُستخدم
   /// لما العميل نفسه يعدّل اسمه من داخل التطبيق، عشان ينعكس فورًا بلوحة الأدمن.
-  Future<void> updateDeviceName(String deviceId, String name) =>
+  /// يرجّع true إذا انكتب الاسم فعلًا على السيرفر.
+  Future<bool> updateDeviceName(String deviceId, String name) =>
       _updateIfExists(deviceId, {'name': name});
 
   /// ⚠️ مكتوبة لحالها (مش مع active_until أو name بنفس الكتابة) لأن قاعدة
