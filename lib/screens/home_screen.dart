@@ -7,7 +7,6 @@ import '../widgets/app_icons.dart';
 import '../widgets/app_guide_overlay.dart';
 import '../services/issues_watcher_service.dart';
 import 'my_issues_screen.dart';
-import 'assistant_screen.dart';
 import '../services/subscription_service.dart';
 import '../services/realtime_status_service.dart';
 import 'admin_password_screen.dart';
@@ -149,42 +148,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Expanded على الجانبين حتى يضل الشعار بالنص تمامًا رغم إنو
-                      // الجانب الأول صار فيه أيقونتين (الدردشة + المساعد).
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              ValueListenableBuilder<bool>(
-                                valueListenable: IssuesWatcher.instance.hasUnread,
-                                builder: (context, unread, _) => _TopIconButton(
-                                  iconBuilder: (c) => ChatIcon(color: c),
-                                  tooltip: unread
-                                      ? 'لديك رد جديد من المطوّر'
-                                      : 'محادثة مع المطوّر',
-                                  badge: unread,
-                                  // يفتح المحادثة مع المطوّر مباشرة.
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                        builder: (_) => const MyIssuesScreen()),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              _TopIconButton(
-                                iconBuilder: (c) => Icon(
-                                    Icons.auto_awesome_outlined,
-                                    color: c,
-                                    size: 22),
-                                tooltip: 'مساعد المتجر',
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) => const AssistantScreen()),
-                                ),
-                              ),
-                            ],
+                      ValueListenableBuilder<bool>(
+                        valueListenable: IssuesWatcher.instance.hasUnread,
+                        builder: (context, unread, _) => _TopIconButton(
+                          iconBuilder: (c) => ChatIcon(color: c),
+                          tooltip: unread
+                              ? 'لديك رد جديد من المطوّر'
+                              : 'محادثة مع المطوّر',
+                          badge: unread,
+                          // يفتح المحادثة مع المطوّر مباشرة.
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const MyIssuesScreen()),
                           ),
                         ),
                       ),
@@ -192,17 +167,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         size: 64,
                         child: CrestIcon.gold(size: 52, showRing: false),
                       ),
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: _TopIconButton(
-                            iconBuilder: (c) => HelpIcon(color: c),
-                            tooltip: 'دليل استخدام التطبيق',
-                            onTap: () => showDialog(
-                              context: context,
-                              builder: (_) => const AppGuideOverlay(),
-                            ),
-                          ),
+                      _TopIconButton(
+                        iconBuilder: (c) => HelpIcon(color: c),
+                        tooltip: 'دليل استخدام التطبيق',
+                        onTap: () => showDialog(
+                          context: context,
+                          builder: (_) => const AppGuideOverlay(),
                         ),
                       ),
                     ],
