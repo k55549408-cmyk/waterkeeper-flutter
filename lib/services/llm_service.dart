@@ -10,8 +10,32 @@ import 'assistant_tools.dart';
 /// السيرفر ما دعم طلبات Range (فنرجع للتنزيل العادي).
 class _RangeUnsupported implements Exception {}
 
-/// المستخدم طلع من الشاشة أثناء التنزيل (الجزء المنزّل بيضل محفوظ).
-class _InstallCancelled implements Exception {}
+/// المستخدم طلع من الشاشة أثناء التنزيل (الجزء المنزّل بيضل محفوظ)، أو بدأ
+/// تنزيل جديد فأوقفنا القديم.
+class LlmInstallCancelled implements Exception {
+  const LlmInstallCancelled();
+}
+
+/// أي مرحلة فشلت.
+enum LlmInstallStage { download, verify, register }
+
+/// خطأ تنزيل/تجهيز المساعد، مع المرحلة اللي فشلت وتفاصيل الخطأ الحقيقية (قبل
+/// كان الخطأ بيتبلع وبتطلع رسالة عامة). [fileKept] = الملف المنزّل ما انحذف،
+/// فالمحاولة الجاية ما رح تنزّل من جديد.
+class LlmInstallException implements Exception {
+  final LlmInstallStage stage;
+  final String detail;
+  final bool fileKept;
+  const LlmInstallException(this.stage, this.detail, {this.fileKept = false});
+  @override
+  String toString() => 'LlmInstallException($stage): $detail';
+}
+
+/// الملف المنزّل فعلًا تالف (حجم أو بصمة غلط) — الحالة الوحيدة اللي بنحذفه فيها.
+class _VerifyMismatch implements Exception {
+  final String why;
+  const _VerifyMismatch(this.why);
+}
 
 /// الموديل اللغوي المحلي (Qwen2.5 1.5B) — مجاني، بيشتغل على جهاز التاجر
 /// بدون إنترنت وبدون حد للأسئلة. بيتنزّل مرة وحدة بس لما التاجر يفعّله.
@@ -66,6 +90,7 @@ class LlmService {
 
   bool _cancel = false;
   String? _expectedSha;
+  Future<void>? _active;
 
   /// يوقف التنزيل الحالي (الجزء المنزّل بيضل محفوظ ويكمّل منه لاحقًا).
   void cancelInstall() => _cancel = true;
@@ -142,8 +167,33 @@ class LlmService {
     void Function(int percent)? onVerify,
   }) async {
     await _init();
+    // ⚠️ تنزيل واحد بس بنفس الوقت. لو في تنزيل قديم لسا شغّال (الشاشة انعاد
+    // بناؤها، أو التاجر طلع ورجع)، لازم ننتظره يوقف تمامًا قبل ما نبدأ. قبل
+    // هيك كان `_cancel = false` بيلغي طلب الإيقاف فبيضل التنزيلين (القديم
+    // والجديد) شغّالين ويكتبوا بنفس ملف .part → ملف تالف → فشل الفحص بعد
+    // 100% → حذف 1.6 جيجا → بداية من الصفر.
+    while (true) {
+      final prev = _active;
+      if (prev == null) break;
+      _cancel = true;
+      try {
+        await prev;
+      } catch (_) {}
+    }
     _cancel = false;
     _expectedSha = null;
+    final run = _runInstall(onProgress, onVerify);
+    _active = run;
+    try {
+      await run;
+    } finally {
+      if (identical(_active, run)) _active = null;
+    }
+  }
+
+  Future<void> _runInstall(
+      void Function(int done, int total, int stage) onProgress,
+      void Function(int percent)? onVerify) async {
     try {
       await _installStaged(onProgress, onVerify);
     } on _RangeUnsupported {
@@ -157,32 +207,72 @@ class LlmService {
     }
   }
 
-  /// تجميع وفحص كامل للملف المنزّل (بالترتيب):
+  /// فحص كامل للملف المنزّل (بالترتيب):
   /// 1) الحجم مطابق للحجم الكلي، 2) بصمة SHA-256 مطابقة لبصمة السيرفر (إذا
-  /// السيرفر أعطاها). عند الفشل بيرجّع false.
-  Future<bool> _verifyFile(File f, int total, void Function(int percent)? onVerify) async {
-    try {
-      if (await f.length() != total) return false;
-      final want = _expectedSha;
-      if (want == null) {
-        onVerify?.call(100);
-        return true;
-      }
-      var read = 0;
-      var last = -1;
-      final digest = await sha256.bind(f.openRead().map((chunk) {
-        read += chunk.length;
-        final pct = read * 100 ~/ total;
-        if (pct != last) {
-          last = pct;
-          onVerify?.call(pct);
-        }
-        return chunk;
-      })).first;
-      return digest.toString() == want;
-    } catch (_) {
-      return false;
+  /// السيرفر أعطاها).
+  /// بيرجع عادي إذا الملف سليم، وبيرمي [_VerifyMismatch] فقط لو الملف فعلًا
+  /// تالف. أي خطأ تاني (قراءة/نظام) بيطلع كما هو — وما بنحذف الملف بسببه
+  /// (قبل كان أي استثناء بيعتبر "تالف" وبينحذف الملف كله).
+  Future<void> _verifyFile(File f, int total, void Function(int percent)? onVerify) async {
+    final size = await f.length();
+    if (size != total) throw _VerifyMismatch('الحجم $size بدل $total');
+    final want = _expectedSha;
+    if (want == null) {
+      onVerify?.call(100);
+      return;
     }
+    var read = 0;
+    var last = -1;
+    final digest = await sha256.bind(f.openRead().map((chunk) {
+      read += chunk.length;
+      final pct = read * 100 ~/ total;
+      if (pct != last) {
+        last = pct;
+        onVerify?.call(pct);
+      }
+      return chunk;
+    })).first;
+    if (digest.toString() != want) throw const _VerifyMismatch('البصمة غير مطابقة');
+  }
+
+  /// يفحص الملف؛ بيحذفه فقط إذا طلع تالف فعلًا.
+  Future<void> _verifyOrDelete(
+      File f, int total, void Function(int percent)? onVerify) async {
+    try {
+      await _verifyFile(f, total, onVerify);
+    } on _VerifyMismatch catch (e) {
+      try {
+        await f.delete();
+      } catch (_) {}
+      throw LlmInstallException(LlmInstallStage.verify,
+          'الملف المنزّل تالف (${e.why}) وانحذف، لازم يتنزّل من جديد');
+    } catch (e) {
+      throw LlmInstallException(LlmInstallStage.verify, 'تعذّر فحص الملف: $e',
+          fileKept: true);
+    }
+  }
+
+  /// تسجيل الموديل بالمكتبة. إذا فشل، الملف المنزّل بيضل محفوظ.
+  Future<void> _registerChecked(String path) async {
+    try {
+      await _register(path);
+    } catch (e) {
+      throw LlmInstallException(LlmInstallStage.register, 'تعذّر تجهيز الموديل: $e',
+          fileKept: true);
+    }
+  }
+
+  /// علامة بتعني "الملف النهائي انفحص وطلع سليم" — حتى ما نعيد فحص 1.6 جيجا
+  /// (ولا نعيد التنزيل) لو فشل التسجيل بعدها وجرّب التاجر مرة تانية.
+  Future<File> _okMarker() async => File('${await _finalPath()}.ok');
+
+  /// انتظار قابل للإلغاء (قبل كان الانتظار بين المحاولات بيتجاهل طلب الإيقاف).
+  Future<void> _sleep(int seconds) async {
+    for (var i = 0; i < seconds; i++) {
+      if (_cancel) throw const LlmInstallCancelled();
+      await Future.delayed(const Duration(seconds: 1));
+    }
+    if (_cancel) throw const LlmInstallCancelled();
   }
 
   Future<void> _installStaged(
@@ -194,16 +284,19 @@ class LlmService {
       if (total == null || total <= 0) throw _RangeUnsupported();
 
       final done = File(await _finalPath());
+      final marker = await _okMarker();
       if (await done.exists() && await done.length() == total) {
-        if (!await _verifyFile(done, total, onVerify)) {
-          await done.delete();
-          throw const HttpException('الملف تالف، لازم يتنزّل من جديد');
-        }
-        await _register(done.path);
+        // الملف كامل من قبل: ما منحتاج ننزّل شي، وما منعيد الفحص إذا انفحص.
         onProgress(total, total, stages);
+        if (!await marker.exists()) {
+          await _verifyOrDelete(done, total, onVerify);
+          await marker.writeAsString('$total');
+        }
+        await _registerChecked(done.path);
         return;
       }
       if (await done.exists()) await done.delete(); // ملف ناقص/تالف
+      if (await marker.exists()) await marker.delete();
 
       final part = File(await _partPath());
       var have = await part.exists() ? await part.length() : 0;
@@ -224,7 +317,7 @@ class LlmService {
       emit(have, force: true);
       var attempts = 0;
       while (have < total) {
-        if (_cancel) throw _InstallCancelled();
+        if (_cancel) throw const LlmInstallCancelled();
         final stage = have ~/ stageSize;
         final end = (stage + 1) * stageSize < total ? (stage + 1) * stageSize - 1 : total - 1;
         try {
@@ -235,12 +328,23 @@ class LlmService {
             } catch (_) {}
             throw HttpException('status ${res.statusCode}');
           }
+          // لازم الرد يبدأ بالضبط من البايت اللي طلبناه، وإلا منكتب بيانات
+          // بمكان غلط ويطلع الملف تالف بالنهاية.
+          final cr = RegExp(r'bytes (\d+)-(\d+)/')
+              .firstMatch(res.headers['content-range'] ?? '');
+          if (cr == null || int.parse(cr.group(1)!) != have) {
+            try {
+              await res.stream.drain<void>();
+            } catch (_) {}
+            throw HttpException(
+                'Content-Range غير متوقع: ${res.headers['content-range']} (المطلوب من $have)');
+          }
           final sink = part.openWrite(mode: FileMode.append);
           var cur = have;
           try {
             await for (final chunk
                 in res.stream.timeout(const Duration(seconds: 30))) {
-              if (_cancel) throw _InstallCancelled();
+              if (_cancel) throw const LlmInstallCancelled();
               sink.add(chunk);
               cur += chunk.length;
               emit(cur);
@@ -250,30 +354,31 @@ class LlmService {
             await sink.close();
           }
           attempts = 0; // المرحلة (أو جزء منها) نجحت
-        } on _InstallCancelled {
+        } on LlmInstallCancelled {
           rethrow;
-        } catch (_) {
+        } catch (e) {
           attempts++;
-          if (attempts > _retriesPerStage) rethrow;
+          if (attempts > _retriesPerStage) {
+            throw LlmInstallException(LlmInstallStage.download, '$e', fileKept: true);
+          }
           final wait = 2 << attempts; // 4، 8، 16، 32...
-          await Future.delayed(Duration(seconds: wait > 30 ? 30 : wait));
+          await _sleep(wait > 30 ? 30 : wait);
         }
         // نعتمد على الحجم الفعلي للملف (مش على العدّاد) عشان الاستئناف.
         have = await part.length();
         emit(have, force: true);
       }
 
-      if (have != total) throw const HttpException('حجم الملف غير مطابق');
-      // تجميع + فحص كامل قبل ما نعتمد الملف.
-      if (!await _verifyFile(part, total, onVerify)) {
-        await part.delete();
-        throw const HttpException('فشل فحص الملف، لازم يتنزّل من جديد');
+      if (have != total) {
+        throw LlmInstallException(
+            LlmInstallStage.download, 'حجم الملف غير مطابق ($have من $total)',
+            fileKept: true);
       }
+      // تجميع + فحص كامل قبل ما نعتمد الملف (بيحذفه فقط لو تالف فعلًا).
+      await _verifyOrDelete(part, total, onVerify);
       await part.rename(done.path);
-      await _register(done.path);
-      if (!await FlutterGemma.isModelInstalled(modelFile)) {
-        throw const HttpException('تعذّر تسجيل الموديل');
-      }
+      await marker.writeAsString('$total');
+      await _registerChecked(done.path);
       onProgress(total, total, stages);
     } finally {
       client.close();
