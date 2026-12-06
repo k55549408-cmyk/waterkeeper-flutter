@@ -209,14 +209,29 @@ class AssistantPanelState extends State<AssistantPanel>
             ..add(_welcome());
         });
       }
-    } catch (_) {
+    } on LlmInstallCancelled {
+      // التنزيل انوقف عمدًا (طلع التاجر أو بدأ تنزيل جديد): ما في شي نعرضه.
+    } on LlmInstallException catch (e) {
       if (mounted) {
-        final failedVerify = _llm == _LlmState.verifying;
+        final String msg;
+        if (!e.fileKept) {
+          msg = 'الملف المنزّل طلع تالف وانحذف. اضغط الزر لإعادة التنزيل.';
+        } else if (e.stage == LlmInstallStage.download) {
+          msg = 'توقف التنزيل. اضغط الزر وبيكمّل من وين وقف (المرحلة $_stage من ${LlmService.stages}).';
+        } else {
+          msg = 'الملف منزّل بالكامل ومحفوظ — اضغط الزر وبيكمّل بدون ما ينزّل من جديد.';
+        }
         setState(() {
           _llm = _LlmState.notInstalled;
-          _llmError = failedVerify
-              ? 'فشل فحص الملف. اضغط الزر لإعادة التنزيل.'
-              : 'توقف التنزيل. اضغط الزر وبيكمّل من وين وقف (المرحلة $_stage من ${LlmService.stages}).';
+          _llmError = msg;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _llm = _LlmState.notInstalled;
+          _llmError =
+              'توقف التنزيل. اضغط الزر وبيكمّل من وين وقف (المرحلة $_stage من ${LlmService.stages}).';
         });
       }
     }
