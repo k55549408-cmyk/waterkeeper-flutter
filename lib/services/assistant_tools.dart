@@ -34,6 +34,15 @@ class ToolPlan {
   static Future<String> _none() async => '';
 }
 
+/// معلومة ناقصة بطلب تغيير بيانات: بدل ما نخمّن قيمة (سعر/كمية/مبلغ)، بنسأل
+/// التاجر عنها. [field] اسم الحقل بمعطيات الأداة.
+class NeedInfo {
+  final String question;
+  final String field;
+  final bool allowAll; // الجواب "الكل" مقبول (تسديد كامل الدين)
+  const NeedInfo(this.question, this.field, {this.allowAll = false});
+}
+
 /// أدوات المساعد: كل شي بيتنفّذ بالكود (دقيق) على بيانات المتجر المحلية.
 /// الموديل بس بيختار الأداة والمعطيات من كلام التاجر.
 class AssistantTools {
@@ -837,6 +846,7 @@ class AssistantTools {
       'To look up or do something, reply with ONLY one JSON object, no other text:\n'
       '{"tool":"NAME","args":{...}}\n'
       'If the request is about the store, the app or the account, ALWAYS use a tool; never answer it from your own knowledge.\n'
+      'Use ONLY values the user actually wrote (names, prices, quantities, amounts). If a value is missing, leave it out of args. Never guess or copy numbers from the examples.\n'
       'If no tool fits, reply exactly {"tool":"none","args":{}}. Never write any other text. Never invent numbers.\n'
       'Tools:\n';
 
@@ -911,6 +921,90 @@ class AssistantTools {
     if (has(['شهر'])) return 'month';
     if (has(['اليوم', 'هلق'])) return 'today';
     return fallback;
+  }
+
+  // ---------- التأكد من القيم قبل التنفيذ (بدون تأليف) ----------
+  // الموديل الصغير ممكن يألّف سعر أو كمية ما قالها التاجر (أو ينسخها من
+  // الأمثلة). فبالعمليات اللي بتغيّر بيانات، أي رقم لازم يكون التاجر كاتبه
+  // فعلًا بكلامه؛ وإلا منسأله عنه بدل ما ننفّذ بقيمة مخمَّنة.
+  static List<double> _numbersIn(String text) => RegExp(r'\d+(?:\.\d+)?')
+      .allMatches(_digits(text))
+      .map((m) => double.parse(m.group(0)!))
+      .toList();
+
+  NeedInfo? needInfo(String tool, Map<String, dynamic> a, String userText) {
+    final nums = _numbersIn(userText);
+    bool said(dynamic v) {
+      final n = _num(v);
+      return n != null && nums.any((x) => (x - n).abs() < 1e-9);
+    }
+
+    final q = _norm(userText);
+    final name = _str(a['name']);
+    final label = name.isEmpty ? 'المنتج' : '"$name"';
+    switch (tool) {
+      case 'add_product':
+        if (name.isEmpty || !q.contains(_norm(name))) {
+          return const NeedInfo('شو اسم المنتج اللي بدك تضيفه؟', 'name');
+        }
+        if (!said(a['price'])) return NeedInfo('شو سعر $label؟', 'price');
+        if (!said(a['stock'])) return NeedInfo('كم الكمية المتوفرة من $label؟', 'stock');
+        return null;
+      case 'set_price':
+        if (!said(a['price'])) return NeedInfo('شو السعر الجديد لـ $label؟', 'price');
+        return null;
+      case 'add_stock':
+        if (!said(a['qty'])) return NeedInfo('كم قطعة بدك تضيف على مخزون $label؟', 'qty');
+        return null;
+      case 'set_stock':
+        if (!said(a['stock'])) return NeedInfo('كم الكمية الجديدة لـ $label؟', 'stock');
+        return null;
+      case 'edit_debt_amount':
+        if (!said(a['amount'])) {
+          return NeedInfo('شو المبلغ الجديد لدين ${_str(a['customer'])}؟', 'amount');
+        }
+        return null;
+      case 'pay_debt':
+        // بدون مبلغ = تسديد كامل الدين (مقصود). لكن مبلغ مش مكتوب = مخمَّن.
+        if (a['amount'] != null && !said(a['amount'])) {
+          return NeedInfo('كم المبلغ اللي سدّده ${_str(a['customer'])}؟ (أو اكتب: الكل)', 'amount',
+              allowAll: true);
+        }
+        return null;
+    }
+    return null;
+  }
+
+  /// يطبّق جواب التاجر على المعلومة الناقصة. بيرجّع null إذا الجواب مو
+  /// صالح (فبنعتبره طلب جديد).
+  Map<String, dynamic>? applyAnswer(
+      NeedInfo need, Map<String, dynamic> args, String answer) {
+    final out = Map<String, dynamic>.from(args);
+    if (need.field == 'name') {
+      final t = answer.trim();
+      if (t.isEmpty || t.length > 40 || _numbersIn(t).isNotEmpty) return null;
+      out['name'] = t;
+      return out;
+    }
+    if (need.allowAll && _norm(answer).replaceAll(RegExp(r'[؟?!.،,]'), '') == 'الكل') {
+      out.remove('amount');
+      return out;
+    }
+    final n = _numbersIn(answer);
+    if (n.isEmpty) return null;
+    out[need.field] = n.first;
+    return out;
+  }
+
+  /// "الغي/لا/بلاش": التاجر ألغى العملية اللي كنا عم نسأله عن تفاصيلها.
+  static bool isCancel(String answer) {
+    final t = _norm(answer)
+        .replaceAll(RegExp(r'[؟?!.،,]'), ' ')
+        .split(' ')
+        .where((e) => e.isNotEmpty)
+        .toList();
+    const words = {'الغاء', 'الغي', 'الغيها', 'لا', 'بلاش', 'cancel'};
+    return t.isNotEmpty && t.length <= 3 && t.any(words.contains);
   }
 
   // ---------- ردود جاهزة للمجاملات (بدون الموديل) ----------

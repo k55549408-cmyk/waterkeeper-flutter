@@ -94,6 +94,7 @@ class AssistantPanelState extends State<AssistantPanel>
       ),
     );
     if (ok != true || !mounted) return;
+    LlmService.instance.clearPending();
     setState(() {
       _msgs
         ..clear()
@@ -483,19 +484,27 @@ class _Bubble extends StatelessWidget {
               children: [
                 // سمة "المساعد الذكي" + شارة التوثيق: داخل الكبسولة، أعلى الرسالة،
                 // بخط ذهبي مختلف عن لون الجواب.
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Text('المساعد الذكي',
-                        style: TextStyle(
-                            color: _labelColor,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700)),
-                    SizedBox(width: 4),
-                    Icon(Icons.verified_rounded, size: 15, color: _labelColor),
-                  ],
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: _labelColor.withOpacity(.12),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: _labelColor, width: 1.1),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('المساعد الذكي',
+                          style: TextStyle(
+                              color: _labelColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700)),
+                      SizedBox(width: 4),
+                      Icon(Icons.verified_rounded, size: 15, color: _labelColor),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 7),
                 Text(msg.text, style: _style),
               ],
             ),

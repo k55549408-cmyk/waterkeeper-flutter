@@ -40,6 +40,15 @@ class _VerifyMismatch implements Exception {
 /// الموديل اللغوي المحلي (Qwen2.5 1.5B) — مجاني، بيشتغل على جهاز التاجر
 /// بدون إنترنت وبدون حد للأسئلة. بيتنزّل مرة وحدة بس لما التاجر يفعّله.
 /// بيانات المتجر ما بتطلع من الجهاز أبدًا.
+/// عملية بانتظار جواب التاجر على سؤال (معلومة ناقصة).
+class _Pending {
+  final String tool;
+  final Map<String, dynamic> args;
+  final String text; // كلام التاجر المتراكم (الطلب الأصلي + أجوبته)
+  final NeedInfo need;
+  _Pending(this.tool, this.args, this.text, this.need);
+}
+
 class LlmService {
   LlmService._();
   static final instance = LlmService._();
@@ -52,6 +61,11 @@ class LlmService {
 
   /// نافذة السياق للموديل (ekv1280): تشمل التعليمات + الطلب + الجواب.
   static const contextTokens = 1280;
+
+  _Pending? _pending;
+
+  /// بينسي أي سؤال معلّق (عند مسح المحادثة أو الخروج).
+  void clearPending() => _pending = null;
 
   bool _inited = false;
   InferenceModel? _model;
@@ -466,10 +480,40 @@ class LlmService {
       onText(await plan.run());
     }
 
+    // قبل أي تنفيذ: القيم الحساسة (سعر/كمية/مبلغ) لازم يكون التاجر كاتبها
+    // فعلًا. إذا ناقصة منسأله بدل ما نخمّن، وبننتظر جوابه بالرسالة الجاية.
+    Future<void> run(Map<String, dynamic> call, String said) async {
+      final tool = call['tool'] as String;
+      final args = call['args'] as Map<String, dynamic>;
+      final need = AssistantTools.instance.needInfo(tool, args, said);
+      if (need != null) {
+        _pending = _Pending(tool, args, said, need);
+        onText(need.question);
+        return;
+      }
+      await execute(call);
+    }
+
+    // جواب على سؤال سألناه قبل شوي.
+    final pend = _pending;
+    if (pend != null) {
+      _pending = null;
+      if (AssistantTools.isCancel(question)) {
+        onText('تمام، لغيت العملية.');
+        return;
+      }
+      final args = AssistantTools.instance.applyAnswer(pend.need, pend.args, question);
+      if (args != null) {
+        await run({'tool': pend.tool, 'args': args}, '${pend.text} $question');
+        return;
+      }
+      // مو جواب على السؤال: بنعامله كطلب جديد.
+    }
+
     // الطلبات الواضحة بتنحل بقواعد ثابتة بدون الموديل (أدق وأسرع).
     final quick = AssistantTools.instance.quickRoute(question);
     if (quick != null) {
-      await execute(quick);
+      await run(quick, question);
       return;
     }
 
@@ -499,7 +543,7 @@ class LlmService {
         onText(AssistantTools.noToolReply);
         return;
       }
-      await execute(call);
+      await run(call, question);
     } finally {
       await chat.close();
     }
@@ -507,6 +551,7 @@ class LlmService {
 
   /// يحرّر ذاكرة الموديل (يُستدعى عند الخروج من شاشة المساعد).
   Future<void> release() async {
+    _pending = null;
     final m = _model;
     _model = null;
     if (m != null) {
