@@ -431,7 +431,7 @@ class _Bubble extends StatelessWidget {
 
   static const _userColor = Color(0xFF3A3D40); // رمادي فحمي
   static const _botColor = AppColors.teal; // تركوازي غامق
-  static const _labelColor = Color(0xFF5ED6C8); // تركوازي فاتح: سمة "المساعد الذكي"
+  static const _labelColor = Color(0xFFE3B94F); // ذهبي: سمة "المساعد الذكي"
   static const _style =
       TextStyle(color: Colors.white, fontSize: 14.5, height: 1.5);
 
@@ -445,7 +445,8 @@ class _Bubble extends StatelessWidget {
       text: TextSpan(text: msg.text, style: _style),
       textDirection: Directionality.of(context),
     )..layout(maxWidth: maxWidth - 40);
-    final lines = tp.computeLineMetrics().length;
+    // رد المساعد فيه سطر إضافي (سمة "المساعد الذكي") فوق النص.
+    final lines = tp.computeLineMetrics().length + (user ? 0 : 1);
     tp.dispose();
 
     final EdgeInsets padding;
@@ -474,39 +475,37 @@ class _Bubble extends StatelessWidget {
         color: user ? _userColor : _botColor,
         borderRadius: radius,
       ),
-      child: Text(msg.text, style: _style),
+      child: user
+          ? Text(msg.text, style: _style)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // سمة "المساعد الذكي" + شارة التوثيق: داخل الكبسولة، أعلى الرسالة،
+                // بخط ذهبي مختلف عن لون الجواب.
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Text('المساعد الذكي',
+                        style: TextStyle(
+                            color: _labelColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700)),
+                    SizedBox(width: 4),
+                    Icon(Icons.verified_rounded, size: 15, color: _labelColor),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(msg.text, style: _style),
+              ],
+            ),
     );
 
     return Align(
       alignment: user ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: user
-            ? bubble
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                // جهة المتكلّم: السمة فوق الرسالة ومحاذية لها.
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  // سمة "المساعد الذكي" + شارة التوثيق، بلون مختلف عن خط الجواب.
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4, left: 6, right: 6),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Text('المساعد الذكي',
-                            style: TextStyle(
-                                color: _labelColor,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700)),
-                        SizedBox(width: 4),
-                        Icon(Icons.verified_rounded, size: 15, color: _labelColor),
-                      ],
-                    ),
-                  ),
-                  bubble,
-                ],
-              ),
+        child: bubble,
       ),
     );
   }
