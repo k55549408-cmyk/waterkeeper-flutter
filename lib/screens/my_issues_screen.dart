@@ -138,8 +138,13 @@ class _MyIssuesScreenState extends State<MyIssuesScreen>
                 color: AppColors.teal,
                 border: Border.all(color: Colors.white.withOpacity(.25), width: 1.2),
               ),
-              child: const Icon(Icons.support_agent_rounded,
-                  color: Colors.white, size: 21),
+              // تبويب المساعد الذكي: أيقونة روبوت بدل سماعة الدعم.
+              child: Icon(
+                  _tabs.index == 1
+                      ? Icons.smart_toy_rounded
+                      : Icons.support_agent_rounded,
+                  color: Colors.white,
+                  size: 21),
             ),
             const SizedBox(width: 10),
             Column(

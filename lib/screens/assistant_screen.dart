@@ -26,16 +26,7 @@ class AssistantPanelState extends State<AssistantPanel>
     with AutomaticKeepAliveClientMixin {
   final _scroll = ScrollController();
   final _input = TextEditingController();
-  static _Msg _welcome() => _Msg(
-      'أهلًا! أنا مساعد متجرك. اكتب طلبك بحرية، مثلًا:\n'
-      '• كم بعت اليوم؟\n'
-      '• ضيف منتج كولا بسعر 500 وعدد 20\n'
-      '• سجل لأحمد 3 كولا\n'
-      '• سجل دين على سعيد 2 شيبس\n'
-      '• سعيد سدد 1000\n'
-      '• شو حالة اشتراكي؟\n'
-      'أي عملية بتغيّر بياناتك بسألك أأكّد قبل ما أنفّذها.',
-      false);
+  static _Msg _welcome() => _Msg('كيف يمكنني مساعدتك؟', false);
 
   final List<_Msg> _msgs = [_welcome()];
   bool _busy = false;
@@ -440,6 +431,7 @@ class _Bubble extends StatelessWidget {
 
   static const _userColor = Color(0xFF3A3D40); // رمادي فحمي
   static const _botColor = AppColors.teal; // تركوازي غامق
+  static const _labelColor = Color(0xFF5ED6C8); // تركوازي فاتح: سمة "المساعد الذكي"
   static const _style =
       TextStyle(color: Colors.white, fontSize: 14.5, height: 1.5);
 
@@ -475,17 +467,46 @@ class _Bubble extends StatelessWidget {
       );
     }
 
+    final bubble = Container(
+      padding: padding,
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      decoration: BoxDecoration(
+        color: user ? _userColor : _botColor,
+        borderRadius: radius,
+      ),
+      child: Text(msg.text, style: _style),
+    );
+
     return Align(
       alignment: user ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: padding,
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        decoration: BoxDecoration(
-          color: user ? _userColor : _botColor,
-          borderRadius: radius,
-        ),
-        child: Text(msg.text, style: _style),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: user
+            ? bubble
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                // جهة المتكلّم: السمة فوق الرسالة ومحاذية لها.
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  // سمة "المساعد الذكي" + شارة التوثيق، بلون مختلف عن خط الجواب.
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4, left: 6, right: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Text('المساعد الذكي',
+                            style: TextStyle(
+                                color: _labelColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700)),
+                        SizedBox(width: 4),
+                        Icon(Icons.verified_rounded, size: 15, color: _labelColor),
+                      ],
+                    ),
+                  ),
+                  bubble,
+                ],
+              ),
       ),
     );
   }
