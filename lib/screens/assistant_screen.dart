@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../services/llm_service.dart';
 import '../theme.dart';
 
@@ -9,36 +8,46 @@ class _Msg {
   _Msg(this.text, this.fromUser);
 }
 
-enum _LlmState { checking, notInstalled, downloading, ready }
+enum _LlmState { checking, notInstalled, downloading, verifying, ready }
 
 /// مساعد المتجر: كتابة حرة. موديل محلي مجاني بيفهم الطلب، والكود بينفّذه
 /// (استعلامات، إضافة منتجات، فواتير، ديون، حالة الحساب).
-class AssistantScreen extends StatefulWidget {
-  const AssistantScreen({super.key});
+///
+/// هاد "لوحة" بدون Scaffold/AppBar — بتنعرض كتبويب ثاني داخل شاشة المحادثة مع
+/// المطوّر (MyIssuesScreen). خلفيتها شفافة حتى تظهر خلفية المحادثة تحتها.
+class AssistantPanel extends StatefulWidget {
+  const AssistantPanel({super.key});
 
   @override
-  State<AssistantScreen> createState() => _AssistantScreenState();
+  State<AssistantPanel> createState() => AssistantPanelState();
 }
 
-class _AssistantScreenState extends State<AssistantScreen> {
+class AssistantPanelState extends State<AssistantPanel>
+    with AutomaticKeepAliveClientMixin {
   final _scroll = ScrollController();
   final _input = TextEditingController();
-  final List<_Msg> _msgs = [
-    _Msg(
-        'أهلًا! أنا مساعد متجرك. اكتب طلبك بحرية، مثلًا:\n'
-        '• كم بعت اليوم؟\n'
-        '• ضيف منتج كولا بسعر 500 وعدد 20\n'
-        '• سجل لأحمد 3 كولا\n'
-        '• سجل دين على سعيد 2 شيبس\n'
-        '• سعيد سدد 1000\n'
-        '• شو حالة اشتراكي؟\n'
-        'أي عملية بتغيّر بياناتك بسألك أأكّد قبل ما أنفّذها.',
-        false),
-  ];
+  static _Msg _welcome() => _Msg(
+      'أهلًا! أنا مساعد متجرك. اكتب طلبك بحرية، مثلًا:\n'
+      '• كم بعت اليوم؟\n'
+      '• ضيف منتج كولا بسعر 500 وعدد 20\n'
+      '• سجل لأحمد 3 كولا\n'
+      '• سجل دين على سعيد 2 شيبس\n'
+      '• سعيد سدد 1000\n'
+      '• شو حالة اشتراكي؟\n'
+      'أي عملية بتغيّر بياناتك بسألك أأكّد قبل ما أنفّذها.',
+      false);
+
+  final List<_Msg> _msgs = [_welcome()];
   bool _busy = false;
   _LlmState _llm = _LlmState.checking;
   int _progress = 0;
+  int _stage = 1;
+  int _verifyPct = 0;
   String? _llmError;
+
+  // بيضل حيّ لما التاجر يبدّل بين التبويبين (حتى ما تضيع الرسائل).
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -50,10 +59,45 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   @override
   void dispose() {
+    // لو طلع التاجر أثناء التنزيل: منوقفه والجزء المنزّل بيضل محفوظ ويكمّل منه.
+    LlmService.instance.cancelInstall();
     LlmService.instance.release();
     _scroll.dispose();
     _input.dispose();
     super.dispose();
+  }
+
+  /// مسح محادثة المساعد (بيرجّع رسالة الترحيب بس). بيطلب تأكيد، وما بيمس
+  /// الموديل ولا بيانات المتجر.
+  Future<void> clearChat() async {
+    if (_busy) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('استنى المساعد يخلّص جوابه وبعدين امسح')),
+      );
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.panel2,
+        title: const Text('مسح المحادثة', style: TextStyle(color: AppColors.ivory)),
+        content: const Text('رح تنمسح محادثتك مع المساعد من الشاشة. بيانات متجرك ما بتتأثر.',
+            style: TextStyle(color: AppColors.sage, height: 1.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('مسح', style: TextStyle(color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _msgs
+        ..clear()
+        ..add(_welcome());
+    });
   }
 
   void _toEnd() {
@@ -118,9 +162,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
         backgroundColor: AppColors.panel2,
         title: const Text('تفعيل المساعد الذكي', style: TextStyle(color: AppColors.ivory)),
         content: Text(
-          'رح ينزّل ملف الموديل (${LlmService.modelSizeLabel}) مرة وحدة، ويفضّل تكون على واي فاي '
-          'وتخلّي التطبيق مفتوح. بعدها بيشتغل على جهازك بدون إنترنت وبدون حد للأسئلة، '
-          'وبيانات متجرك ما بتطلع من جهازك.',
+          'رح ينزّل ملف الموديل (${LlmService.modelSizeLabel}) مرة وحدة على ${LlmService.stages} مراحل، '
+          'ويفضّل تكون على واي فاي وتخلّي التطبيق مفتوح. لو انقطع النت أو طلعت من الشاشة '
+          'بيكمّل من وين وقف بدل ما يبدأ من الصفر. بعدها بيشتغل على جهازك بدون إنترنت '
+          'وبدون حد للأسئلة، وبيانات متجرك ما بتطلع من جهازك.',
           style: const TextStyle(color: AppColors.sage, height: 1.5),
         ),
         actions: [
@@ -133,96 +178,198 @@ class _AssistantScreenState extends State<AssistantScreen> {
     setState(() {
       _llm = _LlmState.downloading;
       _progress = 0;
+      _stage = 1;
+      _verifyPct = 0;
       _llmError = null;
     });
     try {
-      await LlmService.instance.install(onProgress: (p) {
-        if (mounted) setState(() => _progress = p);
-      });
-      if (mounted) setState(() => _llm = _LlmState.ready);
-    } catch (_) {
+      await LlmService.instance.install(
+        onProgress: (done, total, stage) {
+          if (!mounted) return;
+          setState(() {
+            _progress = total <= 0 ? 0 : (done * 100 ~/ total).clamp(0, 100).toInt();
+            _stage = stage;
+          });
+        },
+        onVerify: (pct) {
+          if (!mounted) return;
+          setState(() {
+            _llm = _LlmState.verifying;
+            _verifyPct = pct;
+          });
+        },
+      );
+      // خلص التنزيل والفحص: منخفي شريط المراحل ومنبدأ كأنها أول محادثة.
       if (mounted) {
         setState(() {
+          _llm = _LlmState.ready;
+          _llmError = null;
+          _msgs
+            ..clear()
+            ..add(_welcome());
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        final failedVerify = _llm == _LlmState.verifying;
+        setState(() {
           _llm = _LlmState.notInstalled;
-          _llmError = 'فشل التنزيل. تأكد من الإنترنت والمساحة وحاول مرة ثانية.';
+          _llmError = failedVerify
+              ? 'فشل فحص الملف. اضغط الزر لإعادة التنزيل.'
+              : 'توقف التنزيل. اضغط الزر وبيكمّل من وين وقف (المرحلة $_stage من ${LlmService.stages}).';
         });
       }
     }
   }
 
+  /// شريط الكتابة بنفس شكل شريط المحادثة مع المطوّر (فحمي + حقل داكن + زر
+  /// إرسال تركوازي دائري).
   Widget _llmBar() {
     switch (_llm) {
       case _LlmState.checking:
-        return const SizedBox.shrink();
+        return const SizedBox(height: 46);
       case _LlmState.notInstalled:
         return Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_llmError != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text(_llmError!,
-                    style: const TextStyle(color: AppColors.danger, fontSize: 12)),
+                    style: const TextStyle(color: Colors.white, fontSize: 12)),
               ),
-            AppButton(
-              onPressed: _enable,
-              height: 44,
-              child: const Text('تفعيل المساعد الذكي (مجاني)'),
+            SizedBox(
+              height: 46,
+              child: FilledButton(
+                onPressed: _enable,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.teal,
+                  foregroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                ),
+                child: const Text('تفعيل المساعد الذكي (مجاني)',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
             ),
           ],
         );
       case _LlmState.downloading:
         return Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            LinearProgressIndicator(
-              value: _progress <= 0 ? null : _progress / 100,
-              color: AppColors.teal,
-              backgroundColor: AppColors.line,
-              minHeight: 6,
+            // 8 شرائح: كل شريحة = مرحلة، بتتعبّى لما تخلص.
+            Row(
+              children: List.generate(LlmService.stages, (i) {
+                final v = (_progress / 100 * LlmService.stages - i)
+                    .clamp(0.0, 1.0)
+                    .toDouble();
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: v,
+                        color: AppColors.teal,
+                        backgroundColor: Colors.white.withOpacity(.18),
+                        minHeight: 6,
+                      ),
+                    ),
+                  ),
+                );
+              }),
             ),
-            const SizedBox(height: 6),
-            Text('جاري التنزيل... $_progress% (خلّي التطبيق مفتوح)',
+            const SizedBox(height: 8),
+            Text(
+                'المرحلة $_stage من ${LlmService.stages} — $_progress%\n'
+                'خلّي التطبيق مفتوح. لو انقطع النت بيكمّل من وين وقف.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.sage, fontSize: 12)),
+                style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.5)),
+          ],
+        );
+      case _LlmState.verifying:
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: _verifyPct <= 0 ? null : _verifyPct / 100,
+                color: AppColors.teal,
+                backgroundColor: Colors.white.withOpacity(.18),
+                minHeight: 6,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+                'اكتمل التنزيل — جاري تجميع الملفات وفحصها'
+                '${_verifyPct > 0 ? ' $_verifyPct%' : ''}\n'
+                'لحظات وبيصير المساعد جاهز.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.5)),
           ],
         );
       case _LlmState.ready:
         return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
-              child: TextField(
-                controller: _input,
-                enabled: !_busy,
-                minLines: 1,
-                maxLines: 3,
-                maxLength: 200,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _askFree(),
-                style: const TextStyle(color: AppColors.ivory),
-                decoration: InputDecoration(
-                  counterText: '',
-                  hintText: 'اكتب سؤالك عن متجرك...',
-                  hintStyle: const TextStyle(color: Colors.black38),
-                  filled: true,
-                  fillColor: AppColors.panel2,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide.none,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 46),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: AppColors.chatBg,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: TextField(
+                  controller: _input,
+                  enabled: !_busy,
+                  cursorColor: Colors.white,
+                  minLines: 1,
+                  maxLines: 4,
+                  maxLength: 200,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _askFree(),
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 14.5, height: 1.4),
+                  decoration: InputDecoration(
+                    filled: false,
+                    fillColor: Colors.transparent,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    isDense: true,
+                    counterText: '',
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    hintText: 'اكتب سؤالك عن متجرك...',
+                    hintStyle: TextStyle(
+                        color: Colors.white.withOpacity(.5), fontSize: 14),
                   ),
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            GlassCircle(
-              size: 46,
-              color: AppColors.teal,
-              borderWidth: 0,
-              child: IconButton(
-                onPressed: _busy ? null : _askFree,
-                icon: const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+            GestureDetector(
+              onTap: _busy ? null : _askFree,
+              child: Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _busy ? AppColors.goldDeep : AppColors.teal,
+                ),
+                child: _busy
+                    ? const Padding(
+                        padding: EdgeInsets.all(13),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.send_rounded, color: Colors.white, size: 21),
               ),
             ),
           ],
@@ -232,74 +379,88 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return LuxuryBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          elevation: 0,
-          backgroundColor: AppColors.charcoal,
-          foregroundColor: Colors.white,
-          systemOverlayStyle: SystemUiOverlayStyle.light,
-          title: const Text('مساعد المتجر',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+    super.build(context); // مطلوب لـ AutomaticKeepAliveClientMixin
+    return Column(
+      children: [
+        Expanded(
+          child: ListView.builder(
+            controller: _scroll,
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+            itemCount: _msgs.length,
+            itemBuilder: (_, i) => _Bubble(msg: _msgs[i]),
+          ),
         ),
-        body: Column(
-          children: [
-            Expanded(
-              child: ListView.builder(
-                controller: _scroll,
-                padding: const EdgeInsets.all(16),
-                itemCount: _msgs.length,
-                itemBuilder: (_, i) => _Bubble(msg: _msgs[i]),
-              ),
-            ),
-            SafeArea(
-              top: false,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                decoration: const BoxDecoration(
-                  color: AppColors.panel,
-                  border: Border(top: BorderSide(color: AppColors.line)),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _llmBar(),
-                  ],
-                ),
-              ),
-            ),
-          ],
+        SafeArea(
+          top: false,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            color: AppColors.charcoal,
+            child: _llmBar(),
+          ),
         ),
-      ),
+      ],
     );
   }
 }
 
+/// كبسولة رسالة. الشكل والحجم بيتغيّروا حسب طول النص:
+///  - سطر واحد: كبسولة كاملة (طرفين نصف دائريين) بحجم النص بالضبط.
+///  - 2–3 أسطر: مستطيل دائري الزوايا بقوة (شكل حبّة).
+///  - جواب طويل (4+ أسطر): كبسولة أكبر بحشوة أوسع وزاوية صغيرة جهة المتكلّم.
+/// رد المساعد تركوازي غامق بخط أبيض، ورسائل التاجر فحمي رمادي بخط أبيض.
 class _Bubble extends StatelessWidget {
   final _Msg msg;
   const _Bubble({required this.msg});
 
+  static const _userColor = Color(0xFF3A3D40); // رمادي فحمي
+  static const _botColor = AppColors.teal; // تركوازي غامق
+  static const _style =
+      TextStyle(color: Colors.white, fontSize: 14.5, height: 1.5);
+
   @override
   Widget build(BuildContext context) {
     final user = msg.fromUser;
+    final maxWidth = MediaQuery.of(context).size.width * .78;
+
+    // نقيس النص لنعرف عدد الأسطر (بعد خصم الحشوة الأفقية الأقصى).
+    final tp = TextPainter(
+      text: TextSpan(text: msg.text, style: _style),
+      textDirection: Directionality.of(context),
+    )..layout(maxWidth: maxWidth - 40);
+    final lines = tp.computeLineMetrics().length;
+    tp.dispose();
+
+    final EdgeInsets padding;
+    final BorderRadiusGeometry radius;
+    if (lines <= 1) {
+      padding = const EdgeInsets.symmetric(horizontal: 18, vertical: 10);
+      radius = BorderRadius.circular(999);
+    } else if (lines <= 3) {
+      padding = const EdgeInsets.symmetric(horizontal: 18, vertical: 12);
+      radius = BorderRadius.circular(26);
+    } else {
+      padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 15);
+      // الزاوية السفلية من جهة المتكلّم أصغر (ذيل خفيف).
+      radius = BorderRadiusDirectional.only(
+        topStart: const Radius.circular(24),
+        topEnd: const Radius.circular(24),
+        bottomStart: Radius.circular(user ? 6 : 24),
+        bottomEnd: Radius.circular(user ? 24 : 6),
+      );
+    }
+
     return Align(
       alignment: user ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .8),
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: padding,
+        constraints: BoxConstraints(maxWidth: maxWidth),
         decoration: BoxDecoration(
-          color: user ? AppColors.teal : AppColors.panel2,
-          borderRadius: BorderRadius.circular(16),
+          color: user ? _userColor : _botColor,
+          borderRadius: radius,
         ),
-        child: Text(
-          msg.text,
-          style: TextStyle(
-              color: user ? Colors.white : AppColors.ivory, fontSize: 14, height: 1.5),
-        ),
+        child: Text(msg.text, style: _style),
       ),
     );
   }
