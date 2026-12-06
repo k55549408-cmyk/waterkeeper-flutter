@@ -387,11 +387,24 @@ class LlmService {
 
   Future<InferenceModel> _load() async {
     await _init();
-    return _model ??= await FlutterGemma.getActiveModel(
-      maxTokens: contextTokens,
-      preferredBackend: PreferredBackend.cpu,
-    );
+    final cached = _model;
+    if (cached != null) return cached;
+    try {
+      return _model = await _openModel();
+    } catch (_) {
+      // ممكن الموديل يكون مسجّل بالمكتبة بس مو "فعّال" (مثلًا بعد تصفير
+      // بياناتها). الملف كامل عندنا: منعيد تسجيله منه ونجرّب مرة تانية.
+      final f = File(await _finalPath());
+      if (!await f.exists()) rethrow;
+      await _register(f.path);
+      return _model = await _openModel();
+    }
   }
+
+  Future<InferenceModel> _openModel() => FlutterGemma.getActiveModel(
+        maxTokens: contextTokens,
+        preferredBackend: PreferredBackend.cpu,
+      );
 
   static Map<String, dynamic>? _parseCall(String text) {
     final a = text.indexOf('{');
