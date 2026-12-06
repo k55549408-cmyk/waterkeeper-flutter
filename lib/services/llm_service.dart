@@ -473,6 +473,13 @@ class LlmService {
       return;
     }
 
+    // المجاملات (مرحبا/شكرًا...) بنردّ عليها بجمل جاهزة بدون الموديل.
+    final talk = AssistantTools.instance.smallTalk(question);
+    if (talk != null) {
+      onText(talk);
+      return;
+    }
+
     final model = await _load();
     final chat = await model.createChat(
       modelType: ModelType.qwen,
@@ -483,18 +490,13 @@ class LlmService {
       await chat.addQueryChunk(Message.text(text: question, isUser: true));
       final buf = StringBuffer();
       await for (final r in chat.generateChatResponseAsync()) {
-        if (r is TextResponse) {
-          buf.write(r.token);
-          final t = buf.toString().trimLeft();
-          if (!t.startsWith('{') && !t.startsWith('`')) onText(t);
-        }
+        if (r is TextResponse) buf.write(r.token);
       }
-      final out = buf.toString().trim();
-      final call = _parseCall(out);
+      // الموديل بيختار الأداة بس: أي نص حرّ بيكتبه (عربي ضعيف أو مألّف) ما
+      // بنعرضه للتاجر أبدًا.
+      final call = _parseCall(buf.toString().trim());
       if (call == null) {
-        if (out.isEmpty || out.startsWith('{') || out.startsWith('`')) {
-          onText('ما فهمت طلبك. جرّب صياغة تانية.');
-        }
+        onText(AssistantTools.noToolReply);
         return;
       }
       await execute(call);

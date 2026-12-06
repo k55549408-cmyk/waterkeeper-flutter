@@ -138,7 +138,7 @@ class AssistantTools {
     } catch (_) {
       return ToolPlan.error('صار خطأ بتنفيذ الطلب.');
     }
-    return ToolPlan.error('ما فهمت الطلب.');
+    return ToolPlan.error(noToolReply);
   }
 
   // ---------- قراءة ----------
@@ -837,7 +837,7 @@ class AssistantTools {
       'To look up or do something, reply with ONLY one JSON object, no other text:\n'
       '{"tool":"NAME","args":{...}}\n'
       'If the request is about the store, the app or the account, ALWAYS use a tool; never answer it from your own knowledge.\n'
-      'Only if no tool fits (greeting, thanks, small talk), answer in Arabic in one short sentence. Never invent numbers.\n'
+      'If no tool fits, reply exactly {"tool":"none","args":{}}. Never write any other text. Never invent numbers.\n'
       'Tools:\n';
 
   static const _groups = <String, ({List<String> keys, String tools, String examples})>{
@@ -911,6 +911,36 @@ class AssistantTools {
     if (has(['شهر'])) return 'month';
     if (has(['اليوم', 'هلق'])) return 'today';
     return fallback;
+  }
+
+  // ---------- ردود جاهزة للمجاملات (بدون الموديل) ----------
+  // الموديل الصغير بيغلط كتير بالعربي، فالمجاملات بنردّ عليها بجمل مكتوبة
+  // مسبقًا بدل ما نخليه يألّف رد.
+  static const _helloWords = {
+    'مرحبا', 'اهلا', 'اهلين', 'هلا', 'هلو', 'سلام', 'السلام', 'صباح', 'مساء', 'hello', 'hi', 'hey',
+  };
+  static const _thanksWords = {
+    'شكرا', 'يسلمو', 'تسلم', 'تسلمو', 'مشكور', 'يعطيك', 'thanks', 'thx',
+  };
+  static const _howAreYou = ['كيفك', 'كيف حالك', 'شلونك', 'اخبارك', 'كيف الحال'];
+
+  static const noToolReply =
+      'ما فهمت طلبك. جرّب تكتبه بشكل أوضح، مثلًا:\n'
+      '• كم بعت اليوم؟\n• كم دين أحمد؟\n• شو خلص من البضاعة؟';
+
+  /// رد جاهز على المجاملات (ترحيب، شكر، سؤال عن الحال)، أو null.
+  String? smallTalk(String question) {
+    final q = _norm(question);
+    final tokens = q
+        .replaceAll(RegExp(r'[؟?!.،,]'), ' ')
+        .split(' ')
+        .where((t) => t.isNotEmpty)
+        .toList();
+    if (tokens.isEmpty || tokens.length > 4) return null;
+    if (tokens.any(_thanksWords.contains)) return 'العفو، بالخدمة.';
+    if (_howAreYou.any(q.contains)) return 'الحمد لله تمام، أنت كيفك؟ شو بتحب أساعدك فيه؟';
+    if (tokens.any(_helloWords.contains)) return 'أهلًا فيك! شو بتحب أساعدك فيه بمتجرك؟';
+    return null;
   }
 
   /// الطلبات الواضحة والشائعة بتنحل هون بقواعد ثابتة: أدق وأسرع من الموديل

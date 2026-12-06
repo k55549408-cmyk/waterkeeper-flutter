@@ -5,8 +5,8 @@
 /// ⚠️ لازم تزيد هالرقم يدويًا بكل نسخة جديدة تنزلها، بالتوازي تمامًا مع رقم
 /// البناء بعد الـ "+" بملف pubspec.yaml (مثلاً version: 1.0.2+3 هون لازم
 /// تصير kAppBuildNumber = 3).
-const int kAppBuildNumber = 23;
+const int kAppBuildNumber = 24;
 
 /// رقم النسخة المعروض للمستخدم (يطابق version: بملف pubspec.yaml قبل الـ "+").
 /// حدّثه يدويًا مع كل نسخة جديدة بالتوازي مع kAppBuildNumber وpubspec.yaml.
-const String kAppVersionName = '1.0.11';
+const String kAppVersionName = '1.0.12';
