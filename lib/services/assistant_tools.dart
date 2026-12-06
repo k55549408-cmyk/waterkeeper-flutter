@@ -1,12 +1,15 @@
 import 'package:uuid/uuid.dart';
 import '../models/debt.dart';
 import '../models/product.dart';
+import '../main.dart' show restartWaterkeeperApp;
 import '../models/sale.dart';
 import '../theme.dart';
+import 'auth_service.dart';
 import 'backup_service.dart';
 import 'firestore_service.dart';
 import 'issue_service.dart';
 import 'local_store_service.dart';
+import 'realtime_status_service.dart';
 import 'store_directory_service.dart';
 import 'subscription_service.dart';
 
@@ -105,6 +108,8 @@ class AssistantTools {
           return _restore();
         case 'send_to_developer':
           return _sendToDeveloper(a);
+        case 'switch_google_account':
+          return _switchGoogleAccount();
         case 'delete_sale':
           return _deleteSale(a);
         case 'delete_debt':
@@ -782,6 +787,32 @@ class AssistantTools {
     );
   }
 
+  /// تبديل حساب جوجل المرتبط بالتطبيق (نفس منطق زر "التبديل لحساب جوجل آخر"
+  /// بالإعدادات). عملية حساسة فبتنعرض للتأكيد. بعد نجاح التبديل التطبيق
+  /// بيعيد التشغيل على الحساب الجديد.
+  ToolPlan _switchGoogleAccount() {
+    return ToolPlan.write(
+      'تبديل حساب جوجل المرتبط بالتطبيق؟\n'
+      'رح تظهر قائمة الحسابات لتختار منها، وبعد الاختيار التطبيق بيعيد التشغيل '
+      'على الحساب الجديد (بيانات كل حساب بتنحفظ لحالها).',
+      () async {
+        final oldUid = AuthService.instance.uid;
+        if (oldUid != null) {
+          await _store.ensureActiveAccountRecorded(oldUid);
+        }
+        final user = await AuthService.instance.switchAccount();
+        if (user == null) return 'ما تغيّر شي، لغيت اختيار الحساب.';
+        if (user.uid == oldUid) {
+          return 'هذا نفس الحساب المسجّل حاليًا. أضف الحساب التاني على الجهاز '
+              'من إعدادات الأندرويد (الحسابات) وجرّب مرة تانية.';
+        }
+        RealtimeStatusService.instance.stop();
+        restartWaterkeeperApp();
+        return 'تم تبديل الحساب، عم يعيد التشغيل...';
+      },
+    );
+  }
+
   Future<String> _developerReplies() async {
     final id = await SubscriptionService.instance.getAccountKey();
     final issues = await FirestoreService.instance
@@ -852,9 +883,11 @@ class AssistantTools {
           'User: في رد من المطور\n{"tool":"developer_replies","args":{}}\n',
     ),
     'account': (
-      keys: ['اشتراك', 'حسابي', 'توثيق', 'موثق', 'موقوف', 'فريد', 'ينتهي', 'تجديد', 'متجري', 'اسمي', 'وضع'],
-      tools: 'account_status {}   (subscription, verification, account state)\nstore_name {}\n',
-      examples: 'User: شو وضع اشتراكي\n{"tool":"account_status","args":{}}\n',
+      keys: ['اشتراك', 'حسابي', 'توثيق', 'موثق', 'موقوف', 'فريد', 'ينتهي', 'تجديد', 'متجري', 'اسمي', 'وضع', 'حساب', 'جوجل', 'غوغل', 'قوقل', 'google', 'بدل', 'حول', 'انتقل'],
+      tools: 'account_status {}   (subscription, verification, account state)\nstore_name {}\n'
+          'switch_google_account {}   (change the linked Google account)\n',
+      examples: 'User: شو وضع اشتراكي\n{"tool":"account_status","args":{}}\n'
+          'User: بدل حساب غوغل\n{"tool":"switch_google_account","args":{}}\n',
     ),
   };
 
