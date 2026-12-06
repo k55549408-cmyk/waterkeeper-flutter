@@ -8,8 +8,10 @@ import '../widgets/chat_thread.dart';
 import '../services/issue_service.dart';
 import '../services/sound_service.dart';
 import '../services/issues_watcher_service.dart';
+import 'assistant_screen.dart';
 
 /// يطابق myIssuesScreen بالأصل: بلاغات هذا الجهاز مع ردود المتجر.
+/// فيها تبويبين فوق: "المطوّر" (المحادثة) و"المساعد" (مساعد المتجر الذكي).
 class MyIssuesScreen extends StatefulWidget {
   const MyIssuesScreen({super.key});
 
@@ -17,7 +19,10 @@ class MyIssuesScreen extends StatefulWidget {
   State<MyIssuesScreen> createState() => _MyIssuesScreenState();
 }
 
-class _MyIssuesScreenState extends State<MyIssuesScreen> {
+class _MyIssuesScreenState extends State<MyIssuesScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
+  final _assistantKey = GlobalKey<AssistantPanelState>();
   List<Issue>? _issues;
   final _ctrl = TextEditingController();
   bool _sending = false;
@@ -27,6 +32,11 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
   @override
   void initState() {
     super.initState();
+    _tabs = TabController(length: 2, vsync: this)
+      ..addListener(() {
+        // لتحديث العنوان الفرعي وزر الحذف عند تبديل التبويب.
+        if (mounted) setState(() {});
+      });
     // القائمة من المراقب الفوري المشترك: بتفتح فورًا من آخر قيمة (بدون قراءة
     // جديدة) وبتتحدّث لحالها لما يرد المطوّر أو تنرسل رسالة جديدة.
     final watcher = IssuesWatcher.instance;
@@ -47,6 +57,7 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
   void dispose() {
     IssuesWatcher.instance.issues.removeListener(_onIssues);
     IssuesWatcher.instance.setViewing(false);
+    _tabs.dispose();
     _ctrl.dispose();
     super.dispose();
   }
@@ -135,9 +146,9 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('بلاغاتي',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                Text('محادثتك مع المطوّر',
+                Text(_tabs.index == 0 ? 'بلاغاتي' : 'مساعد المتجر',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                Text(_tabs.index == 0 ? 'محادثتك مع المطوّر' : 'مساعدك الذكي',
                     style: TextStyle(
                         fontSize: 11, color: AppColors.line)),
               ],
@@ -145,38 +156,95 @@ class _MyIssuesScreenState extends State<MyIssuesScreen> {
           ],
         ),
         // الأزرار (actions) بتظهر على يسار الشريط بالاتجاه العربي (RTL).
+        // زر حذف المحادثات خاص بتبويب المطوّر فقط.
         actions: [
-          IconButton(
-            tooltip: 'حذف كل المحادثات',
-            onPressed: (_issues == null || _issues!.isEmpty) ? null : _confirmDeleteAll,
-            icon: Icon(
-              Icons.delete_outline_rounded,
-              color: (_issues == null || _issues!.isEmpty)
-                  ? Colors.white.withOpacity(.35)
-                  : Colors.white,
+          if (_tabs.index == 1)
+            IconButton(
+              tooltip: 'مسح المحادثة',
+              onPressed: () => _assistantKey.currentState?.clearChat(),
+              icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
             ),
-          ),
+          if (_tabs.index == 0)
+            IconButton(
+              tooltip: 'حذف كل المحادثات',
+              onPressed: (_issues == null || _issues!.isEmpty) ? null : _confirmDeleteAll,
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                color: (_issues == null || _issues!.isEmpty)
+                    ? Colors.white.withOpacity(.35)
+                    : Colors.white,
+              ),
+            ),
         ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: Stack(
-              children: [
-                const Positioned.fill(child: _ChatWallpaper()),
-                Positioned.fill(
-                  child: _issues == null
-                      ? const Center(child: CircularProgressIndicator(color: Colors.white))
-                      : _issues!.isEmpty
-                          ? const Center(
-                              child: Text('لا توجد بلاغات مرسلة بعد',
-                                  style: TextStyle(color: AppColors.line)))
-                          : _thread(),
-                ),
-              ],
+        // نافذتين فوق: المطوّر | المساعد.
+        bottom: TabBar(
+          controller: _tabs,
+          indicatorColor: Colors.white,
+          indicatorWeight: 3,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white.withOpacity(.55),
+          labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          unselectedLabelStyle:
+              const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          dividerColor: Colors.transparent,
+          tabs: const [
+            Tab(
+              height: 44,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.support_agent_rounded, size: 19),
+                  SizedBox(width: 6),
+                  Text('المطوّر'),
+                ],
+              ),
             ),
+            Tab(
+              height: 44,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.auto_awesome_outlined, size: 19),
+                  SizedBox(width: 6),
+                  Text('المساعد'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabs,
+        children: [
+          // التبويب 1: المحادثة مع المطوّر (متل ما كانت).
+          Column(
+            children: [
+              Expanded(
+                child: Stack(
+                  children: [
+                    const Positioned.fill(child: _ChatWallpaper()),
+                    Positioned.fill(
+                      child: _issues == null
+                          ? const Center(child: CircularProgressIndicator(color: Colors.white))
+                          : _issues!.isEmpty
+                              ? const Center(
+                                  child: Text('لا توجد بلاغات مرسلة بعد',
+                                      style: TextStyle(color: AppColors.line)))
+                              : _thread(),
+                    ),
+                  ],
+                ),
+              ),
+              _composer(),
+            ],
           ),
-          _composer(),
+          // التبويب 2: مساعد المتجر (على نفس خلفية المحادثة).
+          Stack(
+            children: [
+              const Positioned.fill(child: _ChatWallpaper()),
+              Positioned.fill(child: AssistantPanel(key: _assistantKey)),
+            ],
+          ),
         ],
       ),
     ),
