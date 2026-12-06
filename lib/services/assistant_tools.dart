@@ -836,7 +836,8 @@ class AssistantTools {
       'You are the assistant inside a small-store accounting app. The user writes Arabic.\n'
       'To look up or do something, reply with ONLY one JSON object, no other text:\n'
       '{"tool":"NAME","args":{...}}\n'
-      'If no tool fits (greeting, general question), answer in Arabic in one or two short sentences. Never invent numbers.\n'
+      'If the request is about the store, the app or the account, ALWAYS use a tool; never answer it from your own knowledge.\n'
+      'Only if no tool fits (greeting, thanks, small talk), answer in Arabic in one short sentence. Never invent numbers.\n'
       'Tools:\n';
 
   static const _groups = <String, ({List<String> keys, String tools, String examples})>{
@@ -890,6 +891,87 @@ class AssistantTools {
           'User: بدل حساب غوغل\n{"tool":"switch_google_account","args":{}}\n',
     ),
   };
+
+  // ---------- توجيه سريع بقواعد ثابتة (بدون الموديل) ----------
+  static const _salesWords = {
+    'كم', 'قديش', 'شو', 'ايش', 'اجمالي', 'مجموع', 'ملخص', 'بعت', 'بعنا', 'مبيعات',
+    'مبيعاتي', 'المبيعات', 'مبيع', 'بيع', 'ايراد', 'ايرادات', 'دخل', 'ربح', 'اليوم',
+    'امس', 'مبارح', 'البارح', 'هلق', 'الاسبوع', 'اسبوع', 'هالاسبوع', 'الشهر', 'هالشهر',
+    'الماضي', 'الفايت', 'اللي', 'فات', 'هاد', 'هذا', 'هاي', 'هيدا', 'لي', 'الي', 'عندي',
+    'في', 'يعني', 'خلال', 'ال', 'اخر', 'فات',
+  };
+
+  static String _periodOf(String q, {String fallback = ''}) {
+    bool has(List<String> w) => w.any(q.contains);
+    if (has(['الشهر الماضي', 'الشهر الفايت', 'الشهر اللي فات', 'شهر فات'])) return 'last_month';
+    if (has(['امس', 'مبارح', 'البارح'])) return 'yesterday';
+    if (has(['اسبوع'])) return 'week';
+    if (has(['شهر'])) return 'month';
+    if (has(['اليوم', 'هلق'])) return 'today';
+    return fallback;
+  }
+
+  /// الطلبات الواضحة والشائعة بتنحل هون بقواعد ثابتة: أدق وأسرع من الموديل
+  /// الصغير (اللي أحيانًا بيجاوب من راسه بدل ما يستعمل الأداة). بيرجّع null
+  /// إذا مو متأكد، فبيروح الطلب للموديل.
+  Map<String, dynamic>? quickRoute(String question) {
+    final q = _norm(question);
+    if (q.isEmpty) return null;
+    bool has(List<String> w) => w.any(q.contains);
+    Map<String, dynamic> call(String tool, [Map<String, dynamic> args = const {}]) =>
+        {'tool': tool, 'args': Map<String, dynamic>.from(args)};
+    final editVerbs = has(['سجل', 'سدد', 'ضيف', 'اضف', 'احذف', 'امسح', 'عدل']);
+
+    if (has(['غوغل', 'جوجل', 'قوقل', 'google']) &&
+        has(['بدل', 'غير', 'حول', 'انتقل', 'تبديل'])) {
+      return call('switch_google_account');
+    }
+    if (has(['نسخه احتياط', 'نسخ احتياط', 'باك اب', 'باكاب', 'backup'])) {
+      return has(['استعاد', 'استرجع', 'استرجاع', 'رجع', 'ارجع'])
+          ? call('restore_backup')
+          : call('backup');
+    }
+    if (has(['اشتراك', 'توثيق', 'موثق']) && !editVerbs) return call('account_status');
+    if (has(['اسم متجر', 'اسم محل']) && !has(['غير', 'بدل', 'عدل'])) return call('store_name');
+    if (has(['مطور']) &&
+        has(['رد', 'ردود', 'رسائل', 'رسايل']) &&
+        !has(['ابعت', 'ارسل', 'قول'])) {
+      return call('developer_replies');
+    }
+    if (has(['ديون']) && !editVerbs) return call('list_debts');
+    if (has(['خلص', 'نفد', 'ناقص']) &&
+        has(['شو', 'ايش', 'منتج', 'بضاع', 'مخزون', 'صنف', 'اصناف']) &&
+        !editVerbs) {
+      return call('low_stock');
+    }
+    if ((has(['جرد']) ||
+            (has(['مخزون']) && has(['كم', 'شو', 'اعرض', 'وريني', 'عرض', 'ملخص']))) &&
+        !editVerbs &&
+        !has(['غير'])) {
+      return call('inventory_overview');
+    }
+    if (has(['زبون', 'زبائن', 'عميل', 'عملاء']) && has(['اكتر', 'اكثر', 'افضل', 'اهم', 'اعلى'])) {
+      return call('top_customers', {'period': _periodOf(q)});
+    }
+    if (has(['منتج', 'منتجات', 'صنف', 'اصناف', 'بضاع']) &&
+        has(['اكتر', 'اكثر', 'افضل', 'اعلى']) &&
+        has(['مبيع', 'بيع', 'انباع', 'بنباع', 'مطلوب'])) {
+      return call('top_products', {'period': _periodOf(q)});
+    }
+    if (has(['اخر']) && has(['مبيعات', 'فواتير', 'فاتوره', 'عمليات'])) return call('last_sales');
+    // ملخص المبيعات: فقط لو كل كلمات الجملة معروفة (حتى ما نغلط بطلب فيه اسم
+    // زبون أو منتج).
+    final tokens = q
+        .replaceAll(RegExp(r'[؟?!.،,]'), ' ')
+        .split(' ')
+        .where((t) => t.isNotEmpty)
+        .toList();
+    if (has(['بعت', 'بعنا', 'مبيع', 'ايراد', 'دخل', 'ربح']) &&
+        tokens.every(_salesWords.contains)) {
+      return call('sales_summary', {'period': _periodOf(q, fallback: 'today')});
+    }
+    return null;
+  }
 
   /// يركّب تعليمات الموديل حسب موضوع الطلب: بيقلّل التوكنات وبيزيد الدقة
   /// لأن الموديل الصغير بيتلخبط لما تكون الأدوات كتير. إذا ما انطبقت أي

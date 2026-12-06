@@ -431,6 +431,30 @@ class LlmService {
     required void Function(String text) onText,
     required Future<bool> Function(String summary) confirm,
   }) async {
+    Future<void> execute(Map<String, dynamic> call) async {
+      final plan = await AssistantTools.instance
+          .plan(call['tool'] as String, call['args'] as Map<String, dynamic>);
+      if (plan.error != null) {
+        onText(plan.error!);
+        return;
+      }
+      if (plan.isWrite) {
+        onText('بانتظار تأكيدك...');
+        if (!await confirm(plan.summary)) {
+          onText('تمام، ما نفّذت شي.');
+          return;
+        }
+      }
+      onText(await plan.run());
+    }
+
+    // الطلبات الواضحة بتنحل بقواعد ثابتة بدون الموديل (أدق وأسرع).
+    final quick = AssistantTools.instance.quickRoute(question);
+    if (quick != null) {
+      await execute(quick);
+      return;
+    }
+
     final model = await _load();
     final chat = await model.createChat(
       modelType: ModelType.qwen,
@@ -455,20 +479,7 @@ class LlmService {
         }
         return;
       }
-      final plan = await AssistantTools.instance
-          .plan(call['tool'] as String, call['args'] as Map<String, dynamic>);
-      if (plan.error != null) {
-        onText(plan.error!);
-        return;
-      }
-      if (plan.isWrite) {
-        onText('بانتظار تأكيدك...');
-        if (!await confirm(plan.summary)) {
-          onText('تمام، ما نفّذت شي.');
-          return;
-        }
-      }
-      onText(await plan.run());
+      await execute(call);
     } finally {
       await chat.close();
     }
