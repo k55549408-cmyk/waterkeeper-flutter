@@ -901,6 +901,8 @@ class AssistantTools {
     'في', 'يعني', 'خلال', 'ال', 'اخر', 'فات',
   };
 
+  static const _notNames = {'كل', 'الكل', 'زبون', 'زبائن', 'الزبائن', 'المتجر', 'المنتج', 'منتج'};
+
   static String _periodOf(String q, {String fallback = ''}) {
     bool has(List<String> w) => w.any(q.contains);
     if (has(['الشهر الماضي', 'الشهر الفايت', 'الشهر اللي فات', 'شهر فات'])) return 'last_month';
@@ -938,6 +940,31 @@ class AssistantTools {
         !has(['ابعت', 'ارسل', 'قول'])) {
       return call('developer_replies');
     }
+    // طلبات فيها اسم زبون أو منتج (كلمة وحدة): بنستخرج الاسم بقاعدة ثابتة.
+    final c = q.replaceAll(RegExp(r'[؟?!.،,]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    String? name(String pattern) {
+      final v = RegExp(pattern).firstMatch(c)?.group(1);
+      return (v == null || _notNames.contains(v) || _salesWords.contains(v)) ? null : v;
+    }
+
+    if (!editVerbs) {
+      final debtOf = name(r'^(?:كم|شو|ايش)\s+(?:دين|ديون)\s+(\S+)$') ??
+          name(r'^كم\s+(?:على|علي)\s+(\S+)$');
+      if (debtOf != null) return call('customer_debts', {'customer': debtOf});
+      final boughtBy = name(r'^(?:شو|ايش)\s+(?:اشتري|شري|اخد|اخذ)\s+(\S+)$') ??
+          name(r'^مشتريات\s+(\S+)$');
+      if (boughtBy != null) return call('customer_history', {'customer': boughtBy});
+      final stockOf = name(r'^(?:كم\s+)?(?:باقي|بقي|متبقي)\s+(?:من\s+)?(\S+)$') ??
+          name(r'^(?:شو\s+|كم\s+)?سعر\s+(\S+)$');
+      if (stockOf != null) return call('find_product', {'query': stockOf});
+      final soldOf = name(
+          r'^كم\s+(?:بعت|بعنا|انباع)\s+(?:من\s+)?(\S+)(?:\s+(?:اليوم|امس|مبارح|البارح|هلق|هالشهر|الشهر|هالاسبوع|الاسبوع))?$');
+      // "لاحمد" غالبًا اسم زبون (مو منتج): منتركه للموديل.
+      if (soldOf != null && !soldOf.startsWith('لا')) {
+        return call('product_sales', {'name': soldOf, 'period': _periodOf(c)});
+      }
+    }
+
     if (has(['ديون']) && !editVerbs) return call('list_debts');
     if (has(['خلص', 'نفد', 'ناقص']) &&
         has(['شو', 'ايش', 'منتج', 'بضاع', 'مخزون', 'صنف', 'اصناف']) &&
@@ -961,11 +988,7 @@ class AssistantTools {
     if (has(['اخر']) && has(['مبيعات', 'فواتير', 'فاتوره', 'عمليات'])) return call('last_sales');
     // ملخص المبيعات: فقط لو كل كلمات الجملة معروفة (حتى ما نغلط بطلب فيه اسم
     // زبون أو منتج).
-    final tokens = q
-        .replaceAll(RegExp(r'[؟?!.،,]'), ' ')
-        .split(' ')
-        .where((t) => t.isNotEmpty)
-        .toList();
+    final tokens = c.split(' ').where((t) => t.isNotEmpty).toList();
     if (has(['بعت', 'بعنا', 'مبيع', 'ايراد', 'دخل', 'ربح']) &&
         tokens.every(_salesWords.contains)) {
       return call('sales_summary', {'period': _periodOf(q, fallback: 'today')});

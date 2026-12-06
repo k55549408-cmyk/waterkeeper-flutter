@@ -385,7 +385,25 @@ class LlmService {
     }
   }
 
-  Future<InferenceModel> _load() async {
+  Future<InferenceModel>? _loading;
+
+  /// تحميل الموديل بالذاكرة مسبقًا (بيتنادى أول ما التاجر يبدأ يكتب) حتى ما
+  /// يستنى تحميله بعد ما يبعت السؤال. أي فشل هون بينتجاهل؛ التحميل الفعلي
+  /// بيعيد المحاولة عند الإرسال.
+  Future<void> warmUp() async {
+    try {
+      await _load();
+    } catch (_) {}
+  }
+
+  /// طلب تحميل واحد بنفس الوقت (التسخين المسبق والسؤال بيشاركوا نفس التحميل).
+  Future<InferenceModel> _load() {
+    final m = _model;
+    if (m != null) return Future.value(m);
+    return _loading ??= _loadSlow().whenComplete(() => _loading = null);
+  }
+
+  Future<InferenceModel> _loadSlow() async {
     await _init();
     final cached = _model;
     if (cached != null) return cached;

@@ -52,9 +52,19 @@ class AssistantPanelState extends State<AssistantPanel>
   @override
   void initState() {
     super.initState();
+    _input.addListener(_warmOnType);
     LlmService.instance.isInstalled().then((ok) {
       if (mounted) setState(() => _llm = ok ? _LlmState.ready : _LlmState.notInstalled);
     });
+  }
+
+  bool _warmed = false;
+
+  /// أول ما التاجر يبدأ يكتب: منحمّل الموديل بالخلفية (أسرع جواب أول).
+  void _warmOnType() {
+    if (_warmed || _llm != _LlmState.ready || _input.text.isEmpty) return;
+    _warmed = true;
+    LlmService.instance.warmUp();
   }
 
   @override
