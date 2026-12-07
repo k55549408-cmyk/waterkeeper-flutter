@@ -532,7 +532,8 @@ class LlmService {
     final model = await _load();
     final chat = await model.createChat(
       modelType: ModelType.qwen,
-      systemInstruction: AssistantTools.instance.systemFor(question),
+      systemInstruction: AssistantTools.instance.systemFor(question) +
+          await AssistantTools.instance.contextHints(question),
       temperature: 0.1,
     );
     try {

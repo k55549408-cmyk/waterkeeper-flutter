@@ -1043,6 +1043,42 @@ class AssistantTools {
     return t.isNotEmpty && t.length <= 3 && t.any(words.contains);
   }
 
+  /// أسماء حقيقية من بيانات المتجر بتطابق كلمات الطلب (منتجات وزبائن): بتنحط
+  /// بتعليمات الموديل حتى يختار الاسم الصح من الموجود بدل ما يخمّن.
+  Future<String> contextHints(String question) async {
+    try {
+      final words = _norm(question)
+          .replaceAll(RegExp(r'[؟?!.،,]'), ' ')
+          .split(' ')
+          .map((w) => w.replaceFirst(RegExp(r'^ال'), ''))
+          .where((w) => w.length >= 3 && !_salesWords.contains(w))
+          .toSet();
+      if (words.isEmpty) return '';
+      bool match(String name) {
+        final n = _norm(name);
+        return words.any((w) => n.contains(w));
+      }
+
+      final products = (await _store.loadProducts())
+          .where((p) => match(p.name))
+          .map((p) => p.name)
+          .take(5)
+          .toList();
+      final people = (await _store.loadDebts())
+          .where((d) => match(d.name))
+          .map((d) => d.name)
+          .toSet()
+          .take(5)
+          .toList();
+      final b = <String>[];
+      if (products.isNotEmpty) b.add('Products in this store: ${products.join(', ')}');
+      if (people.isNotEmpty) b.add('Customers in this store: ${people.join(', ')}');
+      return b.isEmpty ? '' : '\n${b.join('\n')}\nUse these exact names when the user means them.\n';
+    } catch (_) {
+      return '';
+    }
+  }
+
   // ---------- ردود جاهزة للمجاملات (بدون الموديل) ----------
   // الموديل الصغير بيغلط كتير بالعربي، فالمجاملات بنردّ عليها بجمل مكتوبة
   // مسبقًا بدل ما نخليه يألّف رد.
