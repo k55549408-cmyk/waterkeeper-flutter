@@ -5,6 +5,7 @@ import 'package:flutter_gemma/flutter_gemma.dart';
 import 'package:flutter_gemma_mediapipe/flutter_gemma_mediapipe.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'abuse_guard.dart';
 import 'assistant_tools.dart';
 
 /// السيرفر ما دعم طلبات Range (فنرجع للتنزيل العادي).
@@ -496,6 +497,20 @@ class LlmService {
         return;
       }
       await execute(call);
+    }
+
+    // المساعد موقوف مؤقتًا بسبب إساءة سابقة.
+    final locked = await AbuseGuard.instance.lockedMessage();
+    if (locked != null) {
+      onText(locked);
+      return;
+    }
+    // إساءة: الكشف بالكود (مو بالموديل). الطلبات اللي إلها قاعدة واضحة منتجاوزها.
+    if (AbuseGuard.instance.isAbusive(question) &&
+        AssistantTools.instance.quickRoute(question) == null) {
+      _pending = null;
+      onText(await AbuseGuard.instance.strike());
+      return;
     }
 
     // جواب على سؤال سألناه قبل شوي.
