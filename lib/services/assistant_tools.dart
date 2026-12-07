@@ -40,7 +40,8 @@ class NeedInfo {
   final String question;
   final String field;
   final bool allowAll; // الجواب "الكل" مقبول (تسديد كامل الدين)
-  const NeedInfo(this.question, this.field, {this.allowAll = false});
+  final bool bail; // الطلب مألَّف من الموديل: ما منسأل، بنقول "ما فهمت" ونوقف
+  const NeedInfo(this.question, this.field, {this.allowAll = false, this.bail = false});
 }
 
 /// أدوات المساعد: كل شي بيتنفّذ بالكود (دقيق) على بيانات المتجر المحلية.
@@ -143,6 +144,9 @@ class AssistantTools {
           return _record(a, debt: true);
         case 'pay_debt':
           return _payDebt(a);
+        case 'unsupported':
+          return ToolPlan.read(() async =>
+              'ما فيني أعمل فواتير أو أبعتها على واتساب من هون. فيني أسجّل بيع أو دين، وأجاوب عن المبيعات والمخزون والزبائن.');
       }
     } catch (_) {
       return ToolPlan.error('صار خطأ بتنفيذ الطلب.');
@@ -944,7 +948,31 @@ class AssistantTools {
     final q = _norm(userText);
     final name = _str(a['name']);
     final label = name.isEmpty ? 'المنتج' : '"$name"';
+    // اسم (زبون/منتج) لازم يكون التاجر كاتبه فعلًا (أو كلمة منه).
+    bool inText(String v) {
+      for (final t in _norm(v).replaceFirst(RegExp(r'^ال'), '').split(' ')) {
+        final w = t.replaceFirst(RegExp(r'^ال'), '');
+        if (w.length >= 2 && q.contains(w)) return true;
+      }
+      return false;
+    }
+
     switch (tool) {
+      case 'record_sale':
+      case 'add_debt':
+        // الموديل الصغير ممكن ينسخ اسم زبون أو منتج من الأمثلة (مثل "كولا")
+        // وهو مو مذكور بكلام التاجر: بنوقف بدل ما ننفّذ أو نسأل عن شي وهمي.
+        final c = _str(a['customer']);
+        if (c.isNotEmpty && !inText(c)) return const NeedInfo(noToolReply, '', bail: true);
+        final raw = a['items'];
+        if (raw is List) {
+          for (final it in raw) {
+            if (it is Map && !inText(_str(it['name']))) {
+              return const NeedInfo(noToolReply, '', bail: true);
+            }
+          }
+        }
+        return null;
       case 'add_product':
         if (name.isEmpty || !q.contains(_norm(name))) {
           return const NeedInfo('شو اسم المنتج اللي بدك تضيفه؟', 'name');
@@ -1053,6 +1081,13 @@ class AssistantTools {
     if (has(['غوغل', 'جوجل', 'قوقل', 'google']) &&
         has(['بدل', 'غير', 'حول', 'انتقل', 'تبديل'])) {
       return call('switch_google_account');
+    }
+    // طلبات ما في أداة إلها (فواتير/واتساب): جواب واضح بدل ما الموديل يخمّن.
+    if (!has(['مطور']) &&
+        (has(['واتس', 'whatsapp']) ||
+            (has(['فاتوره', 'فواتير']) &&
+                has(['اعمل', 'سوي', 'انشئ', 'اطبع', 'ابعت', 'ارسل', 'صدر'])))) {
+      return call('unsupported');
     }
     if (has(['نسخه احتياط', 'نسخ احتياط', 'باك اب', 'باكاب', 'backup'])) {
       return has(['استعاد', 'استرجع', 'استرجاع', 'رجع', 'ارجع'])

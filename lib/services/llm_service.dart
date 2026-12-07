@@ -486,6 +486,10 @@ class LlmService {
       final tool = call['tool'] as String;
       final args = call['args'] as Map<String, dynamic>;
       final need = AssistantTools.instance.needInfo(tool, args, said);
+      if (need != null && need.bail) {
+        onText(need.question);
+        return;
+      }
       if (need != null) {
         _pending = _Pending(tool, args, said, need);
         onText(need.question);
