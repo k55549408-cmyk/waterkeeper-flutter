@@ -848,11 +848,17 @@ class AssistantTools {
   static const _base =
       'You are the assistant inside a small-store accounting app. The user writes Arabic.\n'
       'To look up or do something, reply with ONLY one JSON object, no other text:\n'
-      '{"tool":"NAME","args":{...}}\n'
+      '{"think":"...","tool":"NAME","args":{...}}\n'
+      'THINK FIRST: in "think" write ONE short English sentence: what the user wants, which values they actually wrote, and which are missing. Then choose the tool from that.\n'
       'If the request is about the store, the app or the account, ALWAYS use a tool; never answer it from your own knowledge.\n'
       'Use ONLY values the user actually wrote (names, prices, quantities, amounts). If a value is missing, leave it out of args. Never guess or copy numbers from the examples.\n'
-      'If no tool fits, reply exactly {"tool":"none","args":{}}. Never write any other text. Never invent numbers.\n'
+      'If no tool fits, reply {"think":"...","tool":"none","args":{}}. Never write any other text. Never invent numbers.\n'
       'Tools:\n';
+
+  // أمثلة سلبية: قيمة ناقصة (منتركها)، وطلب ما في أداة إله.
+  static const _generalExamples =
+      'User: ضيف منتج كولا\n{"think":"wants to add a product; only the name is written, price and stock are missing so leave them out","tool":"add_product","args":{"name":"كولا"}}\n'
+      'User: اعمل فاتورة وابعتها لحسام على واتساب\n{"think":"wants to create and send an invoice on WhatsApp; no tool can do this","tool":"none","args":{}}\n';
 
   static const _groups = <String, ({List<String> keys, String tools, String examples})>{
     'sales': (
@@ -863,9 +869,9 @@ class AssistantTools {
           'product_sales {name, period}\n'
           'record_sale {customer?, items:[{name, qty, variant?}]}\n'
           'delete_sale {customer?}   (deletes the latest invoice)\n',
-      examples: 'User: كم بعت اليوم\n{"tool":"sales_summary","args":{"period":"today"}}\n'
-          'User: سجل لأحمد 3 كولا\n{"tool":"record_sale","args":{"customer":"أحمد","items":[{"name":"كولا","qty":3}]}}\n'
-          'User: شو اشترى أحمد\n{"tool":"customer_history","args":{"customer":"أحمد"}}\n',
+      examples: 'User: كم بعت اليوم\n{"think":"asks for total sales of a period; the period is written","tool":"sales_summary","args":{"period":"today"}}\n'
+          'User: سجل لأحمد 3 كولا\n{"think":"wants to record a sale; customer, item and quantity are all written","tool":"record_sale","args":{"customer":"أحمد","items":[{"name":"كولا","qty":3}]}}\n'
+          'User: شو اشترى أحمد\n{"think":"asks what a customer bought; the customer name is written","tool":"customer_history","args":{"customer":"أحمد"}}\n',
     ),
     'debts': (
       keys: ['دين', 'ديون', 'سدد', 'تسديد', 'مدين', 'دفع', 'دفعه', 'عليه', 'علي'],
@@ -873,8 +879,8 @@ class AssistantTools {
           'add_debt {customer, items:[{name, qty, variant?}]} or {customer, amount}\n'
           'pay_debt {customer, amount?}   (no amount = pay all)\n'
           'edit_debt_amount {customer, amount}\ndelete_debt {customer}\n',
-      examples: 'User: سجل دين على سعيد 2 شيبس\n{"tool":"add_debt","args":{"customer":"سعيد","items":[{"name":"شيبس","qty":2}]}}\n'
-          'User: سعيد سدد 1000\n{"tool":"pay_debt","args":{"customer":"سعيد","amount":1000}}\n',
+      examples: 'User: سجل دين على سعيد 2 شيبس\n{"think":"wants to record a debt; customer, item and quantity are all written","tool":"add_debt","args":{"customer":"سعيد","items":[{"name":"شيبس","qty":2}]}}\n'
+          'User: سعيد سدد 1000\n{"think":"a customer paid part of a debt; the amount is written","tool":"pay_debt","args":{"customer":"سعيد","amount":1000}}\n',
     ),
     'products': (
       keys: ['منتج', 'منتجات', 'مخزون', 'كميه', 'كمية', 'سعر', 'بضاعه', 'بضاعة', 'ضيف', 'اضافه', 'اضف', 'صنف', 'خلص', 'نفد', 'وصل', 'غير', 'اسم'],
@@ -882,27 +888,27 @@ class AssistantTools {
           'add_product {name, price, stock}\nset_stock {name, stock, variant?}\n'
           'add_stock {name, qty, variant?}   (increase stock)\n'
           'set_price {name, price, variant?}\nrename_product {name, new_name}\ndelete_product {name}\n',
-      examples: 'User: ضيف منتج كولا بسعر 500 وعدد 20\n{"tool":"add_product","args":{"name":"كولا","price":500,"stock":20}}\n'
-          'User: وصلني 30 كولا\n{"tool":"add_stock","args":{"name":"كولا","qty":30}}\n'
-          'User: غير سعر الكولا لـ 600\n{"tool":"set_price","args":{"name":"كولا","price":600}}\n',
+      examples: 'User: ضيف منتج كولا بسعر 500 وعدد 20\n{"think":"wants to add a product; name, price and stock are all written","tool":"add_product","args":{"name":"كولا","price":500,"stock":20}}\n'
+          'User: وصلني 30 كولا\n{"think":"new stock arrived; product and quantity are written","tool":"add_stock","args":{"name":"كولا","qty":30}}\n'
+          'User: غير سعر الكولا لـ 600\n{"think":"wants to change a price; product and new price are written","tool":"set_price","args":{"name":"كولا","price":600}}\n',
     ),
     'backup': (
       keys: ['نسخ', 'احتياط', 'استعاد', 'استرجاع', 'باك'],
       tools: 'backup {}   (create and share a backup file)\nrestore_backup {}   (restore from a file, replaces all data)\n',
-      examples: 'User: اعمل نسخة احتياطية\n{"tool":"backup","args":{}}\n',
+      examples: 'User: اعمل نسخة احتياطية\n{"think":"wants a backup file; nothing else is needed","tool":"backup","args":{}}\n',
     ),
     'developer': (
       keys: ['مطور', 'شكو', 'ابلاغ', 'مشكل', 'رسال', 'رد', 'تواصل', 'بلغ'],
       tools: 'send_to_developer {text}\ndeveloper_replies {}   (latest messages and replies)\n',
-      examples: 'User: ابعت للمطور اني مو قادر ازيد منتج\n{"tool":"send_to_developer","args":{"text":"ما قدرت أضيف منتج"}}\n'
-          'User: في رد من المطور\n{"tool":"developer_replies","args":{}}\n',
+      examples: 'User: ابعت للمطور اني مو قادر ازيد منتج\n{"think":"wants to send a message to the developer; the message is written","tool":"send_to_developer","args":{"text":"ما قدرت أضيف منتج"}}\n'
+          'User: في رد من المطور\n{"think":"asks if the developer replied; nothing else is needed","tool":"developer_replies","args":{}}\n',
     ),
     'account': (
       keys: ['اشتراك', 'حسابي', 'توثيق', 'موثق', 'موقوف', 'فريد', 'ينتهي', 'تجديد', 'متجري', 'اسمي', 'وضع', 'حساب', 'جوجل', 'غوغل', 'قوقل', 'google', 'بدل', 'حول', 'انتقل'],
       tools: 'account_status {}   (subscription, verification, account state)\nstore_name {}\n'
           'switch_google_account {}   (change the linked Google account)\n',
-      examples: 'User: شو وضع اشتراكي\n{"tool":"account_status","args":{}}\n'
-          'User: بدل حساب غوغل\n{"tool":"switch_google_account","args":{}}\n',
+      examples: 'User: شو وضع اشتراكي\n{"think":"asks about the subscription or account state","tool":"account_status","args":{}}\n'
+          'User: بدل حساب غوغل\n{"think":"wants to change the linked Google account","tool":"switch_google_account","args":{}}\n',
     ),
   };
 
@@ -1167,7 +1173,17 @@ class AssistantTools {
         .toList();
     if (picked.isEmpty) picked = _groups.entries.toList();
     final tools = picked.map((e) => e.value.tools).join();
-    final ex = picked.map((e) => e.value.examples).join();
-    return '$_base$tools\nExamples:\n$ex';
+    String build(bool short) => picked
+        .map((e) => short
+            ? '${e.value.examples.split('\n').take(2).join('\n')}\n'
+            : e.value.examples)
+        .join();
+    var prompt = '$_base$tools\nExamples:\n${build(false)}$_generalExamples';
+    // نافذة السياق 1280 توكن (تعليمات + طلب + جواب مع خطوة التفكير): إذا طلع
+    // الـ prompt طويل (طلب بيطابق مواضيع كتيرة) منقصّر الأمثلة لمثال لكل مجموعة.
+    if (prompt.length > 2900) {
+      prompt = '$_base$tools\nExamples:\n${build(true)}$_generalExamples';
+    }
+    return prompt;
   }
 }

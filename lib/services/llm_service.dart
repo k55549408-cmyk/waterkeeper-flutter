@@ -528,6 +528,7 @@ class LlmService {
       return;
     }
 
+    onText('أفكر بطلبك...');
     final model = await _load();
     final chat = await model.createChat(
       modelType: ModelType.qwen,
