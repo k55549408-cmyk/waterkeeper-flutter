@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -372,7 +373,8 @@ class _HomeTile {
 
 /// شارة أيام الاشتراك المتبقية — ضغط مطوّل فقط (ثانيتين) يفتح لوحة تحكم
 /// المطوّر المخفية. لا يوجد أي إجراء للضغطة العادية.
-/// عادية: أبيض + نص فحمي. قاربت على الانتهاء (≤3 أيام): فحمي ممتلئ + نص أبيض.
+/// أبيض + نص فحمي دائمًا. قاربت على الانتهاء (≤3 أيام): نفس الشكل، لكن الساعة
+/// الفحمية عقاربها تدور بسرعة (تنبيه خفيف بدون تغيير اللون أو المقاسات).
 class _CountdownBadge extends StatelessWidget {
   final int daysLeft;
   final String text;
@@ -382,22 +384,91 @@ class _CountdownBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final low = daysLeft <= 3;
-    final fg = low ? Colors.white : AppColors.charcoal;
+    const fg = AppColors.charcoal;
     return GestureDetector(
       onLongPress: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const AdminPasswordScreen()),
       ),
       child: _Pill(
-        filled: low,
         width: width,
         children: [
-          Icon(Icons.access_time_rounded, size: _Pill.iconSize, color: fg),
+          if (low)
+            const _SpinningClock(size: _Pill.iconSize, color: fg)
+          else
+            const Icon(Icons.access_time_rounded, size: _Pill.iconSize, color: fg),
           const SizedBox(width: _Pill.gap),
           Text(text, maxLines: 1, style: _Pill.textStyle(fg)),
         ],
       ),
     );
   }
+}
+
+/// ساعة صغيرة بنفس حجم أيقونة الكبسولة، عقربها الطويل يدور بسرعة والقصير أبطأ.
+/// معزولة بـ RepaintBoundary: الرسم يتحدّث لهالمربع الصغير فقط ولا يلمس باقي الشاشة.
+class _SpinningClock extends StatefulWidget {
+  final double size;
+  final Color color;
+  const _SpinningClock({required this.size, required this.color});
+
+  @override
+  State<_SpinningClock> createState() => _SpinningClockState();
+}
+
+class _SpinningClockState extends State<_SpinningClock> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, __) => CustomPaint(painter: _ClockPainter(_c.value, widget.color)),
+        ),
+      ),
+    );
+  }
+}
+
+class _ClockPainter extends CustomPainter {
+  final double t; // 0..1 دورة كاملة للعقرب الطويل
+  final Color color;
+  _ClockPainter(this.t, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.width / 2 - 0.9;
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(c, r, p);
+    Offset tip(double turns, double len) {
+      final a = turns * 2 * 3.141592653589793 - 3.141592653589793 / 2;
+      return c + Offset(len * _cos(a), len * _sin(a));
+    }
+
+    canvas.drawLine(c, tip(t, r * 0.78), p); // الطويل: دورة كل 1.5 ثانية
+    canvas.drawLine(c, tip(t / 12, r * 0.5), p); // القصير: أبطأ 12 مرة
+  }
+
+  static double _cos(double a) => math.cos(a);
+  static double _sin(double a) => math.sin(a);
+
+  @override
+  bool shouldRepaint(_ClockPainter old) => old.t != t || old.color != color;
 }
 
 /// كبسولة موحّدة لشارتَي الرئيسية (عداد الاشتراك + الاسم): نفس الارتفاع،
