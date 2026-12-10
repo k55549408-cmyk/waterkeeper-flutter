@@ -356,9 +356,12 @@ class LocalStoreService {
     final prefs = await _prefs;
     final previousUid = prefs.getString(StorageKeys.activeAccountUid);
     final pending = prefs.getString(_pendingSnapshotKey);
-    await prefs.remove(_pendingSnapshotKey);
-    if (previousUid == uid) return;
+    if (previousUid == uid) {
+      await prefs.remove(_pendingSnapshotKey);
+      return;
+    }
     if (previousUid == null) {
+      await prefs.remove(_pendingSnapshotKey);
       // أول تشغيل لهذا المنطق على هذا الجهاز إطلاقًا — ما عندنا أي "حساب
       // سابق" مسجّل نرجع نحفظ نسخة منه. لو ضل هذا السطر يمسح المفاتيح
       // الحالية بافتراض إنه "حساب جديد كليًا"، وكان صاحب المتجر عنده
@@ -373,7 +376,9 @@ class LocalStoreService {
     // لو النسخة انحفظت أصلًا قبل التبديل (saveSnapshotBeforeSwitch) منحافظ
     // عليها ولا منكتب فوقها: بين تسجيل الدخول بالحساب الجديد وإعادة التشغيل
     // ممكن أي كود شغال يلمس المفاتيح المحلية، ونسخة الإقلاع ما بتضمن سلامتها.
-    if (pending == previousUid) {
+    // (علامة pending بتتحط من uid الحساب الفعلي لحظة الضغط، فهي أصدق من
+    // activeAccountUid لو كان هذا الأخير قديم أو غلط.)
+    if (pending != null && pending.isNotEmpty) {
       logDiag('حساب: استعملنا النسخة المحفوظة قبل التبديل');
     } else {
       await _snapshotAccountData(previousUid);
@@ -386,5 +391,9 @@ class LocalStoreService {
       }
     }
     await prefs.setString(StorageKeys.activeAccountUid, uid);
+    // نشيل علامة "النسخة قبل التبديل" بس بعد ما خلصت الاستعادة بالكامل: لو
+    // انقطعت العملية بنص الطريق (مهلة الإقلاع 5 ثواني) بتضل النسخة محمية
+    // وبتنعاد الاستعادة بالفتحة الجاية بدل ما تنكتب فوقها نسخة ناقصة.
+    await prefs.remove(_pendingSnapshotKey);
   }
 }
