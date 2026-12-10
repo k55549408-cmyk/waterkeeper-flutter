@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:http/http.dart' as http;
 import 'local_store_service.dart';
+import 'renewal_code.dart';
 import 'firestore_service.dart';
 import 'auth_service.dart';
 import '../models/device.dart';
@@ -14,7 +15,6 @@ class SubscriptionService {
   SubscriptionService._();
   static final SubscriptionService instance = SubscriptionService._();
 
-  static const _defaultRenewalCode = 'المتجر-الافتراضي-2026';
   static const _defaultExpiry = '2000-01-01'; // تاريخ ماضٍ ثابت يجبر التفعيل الفعلي
 
   // رابط إعدادات التجديد (رابط gist) مموّه بـ XOR بدل ما يكون نص صريح
@@ -323,10 +323,6 @@ class SubscriptionService {
   }
 
   // ---------- رمز التجديد ----------
-  Future<String> getRenewalCode() async {
-    return await _local.getString(StorageKeys.renewalCode) ?? _defaultRenewalCode;
-  }
-
   Future<void> syncRenewalCodeFromRemote() async {
     try {
       final res = await http
@@ -335,10 +331,6 @@ class SubscriptionService {
       if (res.statusCode != 200) return;
       final data = jsonDecode(res.body);
       if (data is! Map) return;
-      final code = data['renewal_code'];
-      if (code is String && code.trim().isNotEmpty) {
-        await _local.setString(StorageKeys.renewalCode, code.trim());
-      }
       // ---------- فرض التحديث ----------
       // نفس رابط الإعدادات البعيدة (gist) يحمل كمان "أقل رقم بناء مسموح"
       // ورابط تحميل النسخة الجديدة — بدون أي قراءة إضافية من Firestore.
@@ -401,8 +393,11 @@ class SubscriptionService {
           ((until - DateTime.now().millisecondsSinceEpoch) / 1000).ceil();
       return RenewalResult(success: false, lockoutSeconds: remaining);
     }
-    final code = await getRenewalCode();
-    if (input.trim() == code) {
+    // الرمز مرتبط بحساب هالعميل وبتاريخ انتهائه الحالي (انظر renewal_code.dart)،
+    // فالتحقق محلي بالكامل وما بيلزم أي مزامنة أو قراءة من السيرفر.
+    final accountKey = await getAccountKey();
+    final expiry = await _local.getString(StorageKeys.expiryDate);
+    if (RenewalCode.matches(input, accountKey, expiry)) {
       await setRenewalAttempts(0);
       await setRenewalLockoutRound(0);
       await extendExpiryOneMonth();

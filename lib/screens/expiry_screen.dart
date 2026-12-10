@@ -18,20 +18,14 @@ class _ExpiryScreenState extends State<ExpiryScreen> {
   final _controller = TextEditingController();
   String? _error;
   int? _lockoutSeconds;
-  bool _syncing = true;
+  // الرمز صار محلي (بدون مزامنة) فما في انتظار قبل الإدخال.
+  final bool _syncing = false;
   bool _submitting = false;
 
   @override
   void initState() {
     super.initState();
-    _syncRenewalCode();
     _checkLockout();
-  }
-
-  Future<void> _syncRenewalCode() async {
-    await SubscriptionService.instance.syncRenewalCodeFromRemote();
-    if (!mounted) return;
-    setState(() => _syncing = false);
   }
 
   Future<void> _checkLockout() async {
@@ -130,7 +124,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> {
                 Text(
                   locked
                       ? 'تم إدخال رمز خاطئ عدة مرات. بياناتك محفوظة بأمان'
-                      : 'أدخل كود التفعيل للمتابعة',
+                      : 'أدخل رمز التجديد (أحرف إنكليزية وأرقام)',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: AppColors.sage, fontSize: 13),
                 ),
@@ -139,11 +133,15 @@ class _ExpiryScreenState extends State<ExpiryScreen> {
                   controller: _controller,
                   enabled: !locked && !_syncing && !_submitting,
                   textAlign: TextAlign.center,
+                  textDirection: TextDirection.ltr,
+                  textCapitalization: TextCapitalization.characters,
+                  autocorrect: false,
+                  enableSuggestions: false,
                   style: const TextStyle(color: AppColors.ivory, letterSpacing: 2),
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: AppColors.panel,
-                    hintText: 'أدخل رمز التجديد',
+                    hintText: 'XXXX-XXXX-XXXX',
                     hintStyle: const TextStyle(color: Colors.black38),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(999),

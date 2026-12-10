@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/firestore_service.dart';
+import '../services/renewal_code.dart';
 import '../services/store_directory_service.dart';
 import '../theme.dart';
 
@@ -366,6 +368,15 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _actionBtn('رمز التجديد', AppColors.teal,
+                          () => _showRenewalCode(deviceId, data)),
+                    ),
+                  ],
+                ),
               ],
             ),
         ],
@@ -387,6 +398,55 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       child: Text(label,
           style: TextStyle(
               color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+    );
+  }
+
+  /// رمز التجديد الخاص بهالعميل (يتولّد محليًا من معرّفه وتاريخ انتهائه الحالي).
+  /// بيشتغل مرة وحدة وللعميل هذا فقط؛ بعد ما يجدّد بيتغيّر الرمز تلقائيًا.
+  void _showRenewalCode(String deviceId, Map<String, dynamic> data) {
+    final until = data['active_until'] as String?;
+    final code = RenewalCode.generate(deviceId, until);
+    final day = RenewalCode.dayOf(until);
+    final name = (data['name'] ?? 'بدون اسم').toString();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('رمز تجديد: $name'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: SelectableText(code,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                        fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: 2)),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'خاص بهالعميل وبيشتغل مرة وحدة، ويتغيّر تلقائيًا بعد التجديد.\n'
+                'مبني على تاريخ الانتهاء الحالي ($day). إذا غيّرت تاريخ الانتهاء '
+                'من اللوحة بيتغيّر الرمز كمان.',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: code));
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(const SnackBar(content: Text('تم نسخ الرمز')));
+              },
+              child: const Text('نسخ'),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+          ],
+        ),
+      ),
     );
   }
 
