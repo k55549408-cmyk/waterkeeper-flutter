@@ -812,10 +812,15 @@ class AssistantTools {
         final oldUid = AuthService.instance.uid;
         if (oldUid != null) {
           await _store.ensureActiveAccountRecorded(oldUid);
+          await _store.saveSnapshotBeforeSwitch(oldUid);
         }
         final user = await AuthService.instance.switchAccount();
-        if (user == null) return 'ما تغيّر شي، لغيت اختيار الحساب.';
+        if (user == null) {
+          await _store.cancelSnapshotBeforeSwitch();
+          return 'ما تغيّر شي، لغيت اختيار الحساب.';
+        }
         if (user.uid == oldUid) {
+          await _store.cancelSnapshotBeforeSwitch();
           return 'هذا نفس الحساب المسجّل حاليًا. أضف الحساب التاني على الجهاز '
               'من إعدادات الأندرويد (الحسابات) وجرّب مرة تانية.';
         }

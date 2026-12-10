@@ -1,3 +1,4 @@
+import '../debug_log.dart';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/product.dart';
@@ -270,6 +271,24 @@ class LocalStoreService {
     StorageKeys.storeDirectoryCode,
   ];
 
+  static const _pendingSnapshotKey = 'waterkeeper_pending_switch_snapshot_v1';
+
+  /// ينده لحظة ضغط "تبديل الحساب" وقبل فتح قائمة حسابات جوجل: يحفظ نسخة كاملة
+  /// من بيانات الحساب الحالي (هوية رقمية، منتجات، ديون...) ويعلّمها كنسخة
+  /// "قبل التبديل" حتى ما تنكتب فوقها نسخة لاحقة. إذا لغى المستخدم أو اختار
+  /// نفس الحساب لازم ننده [cancelSnapshotBeforeSwitch].
+  Future<void> saveSnapshotBeforeSwitch(String uid) async {
+    final prefs = await _prefs;
+    await _snapshotAccountData(uid);
+    await prefs.setString(_pendingSnapshotKey, uid);
+    logDiag('حساب: حفظنا نسخة الحساب الحالي قبل التبديل');
+  }
+
+  Future<void> cancelSnapshotBeforeSwitch() async {
+    final prefs = await _prefs;
+    await prefs.remove(_pendingSnapshotKey);
+  }
+
   String _accountSnapshotKey(String uid) =>
       'waterkeeper_account_snapshot_$uid';
 
@@ -336,6 +355,8 @@ class LocalStoreService {
   Future<void> switchToAccount(String uid) async {
     final prefs = await _prefs;
     final previousUid = prefs.getString(StorageKeys.activeAccountUid);
+    final pending = prefs.getString(_pendingSnapshotKey);
+    await prefs.remove(_pendingSnapshotKey);
     if (previousUid == uid) return;
     if (previousUid == null) {
       // أول تشغيل لهذا المنطق على هذا الجهاز إطلاقًا — ما عندنا أي "حساب
@@ -349,8 +370,16 @@ class LocalStoreService {
       await prefs.setString(StorageKeys.activeAccountUid, uid);
       return;
     }
-    await _snapshotAccountData(previousUid);
+    // لو النسخة انحفظت أصلًا قبل التبديل (saveSnapshotBeforeSwitch) منحافظ
+    // عليها ولا منكتب فوقها: بين تسجيل الدخول بالحساب الجديد وإعادة التشغيل
+    // ممكن أي كود شغال يلمس المفاتيح المحلية، ونسخة الإقلاع ما بتضمن سلامتها.
+    if (pending == previousUid) {
+      logDiag('حساب: استعملنا النسخة المحفوظة قبل التبديل');
+    } else {
+      await _snapshotAccountData(previousUid);
+    }
     final restored = await _restoreAccountData(uid);
+    logDiag('حساب: استعادة نسخة الحساب الجديد = $restored');
     if (!restored) {
       for (final key in _accountDataKeys) {
         await prefs.remove(key);

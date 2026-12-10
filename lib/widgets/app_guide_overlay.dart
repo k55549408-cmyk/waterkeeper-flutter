@@ -397,9 +397,13 @@ class _SettingsTabState extends State<_SettingsTab> {
       // تبديل كان يخلّي الحساب الجديد يرث بيانات القديم ثم تنمسح كلها.
       if (oldUid != null) {
         await LocalStoreService.instance.ensureActiveAccountRecorded(oldUid);
+        // نحفظ نسخة كاملة من بيانات الحساب (بما فيها الهوية الرقمية) قبل أي
+        // تبديل، وقبل ما يتغيّر أي شي بعد تسجيل الدخول بالحساب الجديد.
+        await LocalStoreService.instance.saveSnapshotBeforeSwitch(oldUid);
       }
       final user = await AuthService.instance.switchAccount();
       if (user == null) {
+        await LocalStoreService.instance.cancelSnapshotBeforeSwitch();
         // المستخدم ضغط رجوع من نافذة اختيار الحساب — ما تغيّر شي، جلسته
         // القديمة ضلت شغالة زي ما هي (switchAccount ما بيلمسها إلا بعد
         // نجاح فعلي). نرجّع الزر لحالته الطبيعية بدون أي رسالة خطأ.
@@ -407,6 +411,7 @@ class _SettingsTabState extends State<_SettingsTab> {
         return;
       }
       if (user.uid == oldUid) {
+        await LocalStoreService.instance.cancelSnapshotBeforeSwitch();
         // اختار نفس الحساب يلي كان مسجّل فيه أصلًا (مثلًا لأنه ما في إلا
         // حساب واحد على الجهاز) — إعادة تشغيل التطبيق هون ما بتغيّر شي،
         // فنكتفي برسالة توضيحية بدل إعادة تشغيل بلا داعي.
@@ -444,6 +449,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       if (mounted) Navigator.of(context).pop();
       restartWaterkeeperApp();
     } catch (_) {
+      await LocalStoreService.instance.cancelSnapshotBeforeSwitch();
       if (mounted) {
         setState(() {
           _switching = false;
