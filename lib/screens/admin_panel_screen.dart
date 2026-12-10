@@ -252,7 +252,12 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     final isActive = activeUntil != null && activeUntil.isAfter(DateTime.now());
     // الحظر بيطبّق حتى لو الاشتراك لسا ساري، فلازم يظهر زر فك الحظر بكل الحالات.
     final isBlocked = data['blocked'] == true;
-    final isVerified = data['verified'] != false;
+    // ⚠️ الحقل غير موجود = غير موثّق (العميل الجديد ما بينكتب له verified أصلًا
+    // لأن قواعد فايرستور بترفض كتابته بالإنشاء). قبل كان "!= false" فيعتبره
+    // موثّق وبيضطر المطوّر يلغي التوثيق ثم يرجّعه. نفس منطق التطبيق
+    // وشاشة طلبات الرقم الفريد (== true).
+    final isVerified = data['verified'] == true;
+    final everSetVerified = data.containsKey('verified');
     final isDeleted = data['deleted'] == true;
 
     return TweenAnimationBuilder<double>(
@@ -301,7 +306,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
             _statusChip(isBlocked ? 'محظور' : (isActive ? 'مفعّل حتى $activeUntilStr' : 'غير مفعّل'), isActive && !isBlocked),
-            _statusChip(isVerified ? 'موثّق ✓' : 'التوثيق ملغى', isVerified),
+            _statusChip(isVerified ? 'موثّق ✓' : (everSetVerified ? 'التوثيق ملغى' : 'غير موثّق'), isVerified),
           ]),
           const SizedBox(height: 10),
           if (isDeleted)
@@ -357,7 +362,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     ),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: _actionBtn(isVerified ? 'إلغاء التوثيق' : 'استعادة التوثيق', AppColors.sage,
+                      child: _actionBtn(isVerified ? 'إلغاء التوثيق' : (everSetVerified ? 'استعادة التوثيق' : 'توثيق'), AppColors.sage,
                           () => _act(() =>
                               FirestoreService.instance.adminSetVerified(deviceId, !isVerified))),
                     ),
