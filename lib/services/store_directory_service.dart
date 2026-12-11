@@ -89,10 +89,22 @@ class StoreDirectoryService {
     // الرقم الفريد" بلوحة المطوّر يضل عرض "—" للأبد حتى لو صاحب المحل
     // فاتح تطبيقه عادي كل يوم. الكتابة idempotent (merge) فما بيأثر
     // تكرارها.
+    // ⚠️ كتابة فايرستور بتبقى معلّقة للأبد بدون إنترنت (ما بتكتمل إلا بتأكيد
+    // السيرفر)، فبدون مهلة كانت هالدالة بتعلّق كل من ينتظرها. الكتابة بتضل
+    // بالطابور وبتوصل لحالها أول ما يرجع النت.
     try {
-      await FirestoreService.instance.reportUniqueCode(deviceId, code);
+      await FirestoreService.instance
+          .reportUniqueCode(deviceId, code)
+          .timeout(const Duration(seconds: 6));
     } catch (_) {}
     return code;
+  }
+
+  /// الرقم الفريد المحفوظ محليًا فقط (بدون أي اتصال) — للعرض الفوري بدون نت.
+  /// بيرجّع null لو ما انولد رقم لهالحساب بعد.
+  Future<String?> getStoredStoreCode() async {
+    final c = (await LocalStoreService.instance.getString(_storeCodeKey)) ?? '';
+    return c.isEmpty ? null : c;
   }
 
   /// يرجّع true فقط إذا رد الـWorker بنجاح (2xx). سابقًا كانت ما بتفحص الرد

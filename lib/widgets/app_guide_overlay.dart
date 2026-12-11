@@ -722,7 +722,16 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
     final attempts = await SubscriptionService.instance.getUniqueCodeRequestAttempts();
     String? code;
     if (status == 'granted') {
-      code = await StoreDirectoryService.instance.getOrCreateStoreCode();
+      // ⚠️ العرض لازم يكون من المحفوظ محليًا فورًا (الهوية على آخر حالة
+      // محفوظة). قبل كان بينتظر فايرستور فيعلّق للأبد بدون إنترنت.
+      code = await StoreDirectoryService.instance.getStoredStoreCode();
+      if (code == null) {
+        try {
+          code = await StoreDirectoryService.instance
+              .getOrCreateStoreCode()
+              .timeout(const Duration(seconds: 5));
+        } catch (_) {}
+      }
     }
     final verified = await SubscriptionService.instance.shouldShowVerifiedBadge();
     final rawVerified = await SubscriptionService.instance.isVerified();
