@@ -38,6 +38,8 @@ class StorageKeys {
   static const identityEditCount = 'waterkeeper_identity_edit_count_v1';
   // تشغيل/إيقاف أصوات الأزرار — خاص بالجهاز (مش بالحساب)، الافتراضي مفعّل.
   static const soundsEnabled = 'waterkeeper_sounds_enabled_v1';
+  // إخفاء أزرار التنقل السفلية لأندرويد — خاص بالجهاز، الافتراضي مخفية.
+  static const hideNavBar = 'waterkeeper_hide_nav_bar_v1';
   static const identityVisible = 'waterkeeper_identity_visible_v1';
   static const migratedToAccountKey = 'waterkeeper_migrated_to_account_v1';
   static const activeAccountUid = 'waterkeeper_active_account_uid_v1';

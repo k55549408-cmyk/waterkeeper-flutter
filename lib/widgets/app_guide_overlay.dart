@@ -11,6 +11,7 @@ import '../services/subscription_service.dart';
 import '../services/store_directory_service.dart';
 import '../services/local_store_service.dart';
 import '../services/sound_service.dart';
+import '../services/system_ui_service.dart';
 import 'app_toast.dart';
 import 'change_pin_dialog.dart';
 import '../screens/digital_identity_screen.dart';
@@ -166,7 +167,7 @@ class _GuideTab extends StatelessWidget {
       'خمس محاولات خاطئة تقفل التطبيق مؤقتًا: 30 ثانية، ثم دقيقة، ثم دقيقتين، ثم 5 و10 و15 دقيقة. يتصاعد القفل مع تكرار الخطأ، وتبقى بياناتك محفوظة.',
       'البصمة اختيارية من تبويب «الإعدادات». تشترط أن يكون على جهازك قفل شاشة وبصمة مسجّلة، وإلا يعتذر التطبيق عن تفعيلها. رمز PIN يبقى بديلًا دائمًا.',
       'تغيير الرمز من «الإعدادات»: أدخل الرمز الحالي، ثم الجديد (يجب أن يختلف عن الحالي)، ثم أكّده.',
-      'تبويب «الإعدادات» فيه أيضًا تفعيل وإيقاف أصوات الأزرار.',
+      'تبويب «الإعدادات» فيه أيضًا تفعيل وإيقاف أصوات الأزرار، وإخفاء أو إظهار أزرار التنقل السفلية للموبايل (مخفية افتراضيًا لعرض الشاشات كاملة، واسحب من أسفل الشاشة لإظهارها مؤقتًا).',
     ]),
     _GuideSection('الاشتراك وكود التجديد', Icons.vpn_key_outlined, [
       'الأيام المتبقية تظهر أعلى الشاشة الرئيسية. عند الانتهاء تظهر شاشة «تفعيل التطبيق» ولا تُفتح الشاشات الأخرى حتى تجدّد.',
@@ -312,6 +313,7 @@ class _SettingsTabState extends State<_SettingsTab> {
   bool _loading = true;
   bool _switching = false;
   bool _sounds = SoundService.instance.enabled;
+  bool _hideNav = SystemUiService.instance.hidden;
   String? _pinMsg;
   String? _error;
   final _localAuth = LocalAuthentication();
@@ -633,6 +635,42 @@ class _SettingsTabState extends State<_SettingsTab> {
                   ),
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          GoldGradientBorder(
+            radius: 14,
+            width: 1.1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Row(
+                children: [
+                  const Icon(Icons.fullscreen_rounded, size: 26, color: AppColors.goldBright),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _hideNav
+                          ? 'أزرار التنقل السفلية مخفية'
+                          : 'أزرار التنقل السفلية ظاهرة',
+                      style: AppFonts.tajawal(fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                  ),
+                  Switch(
+                    value: _hideNav,
+                    onChanged: (v) async {
+                      setState(() => _hideNav = v);
+                      await SystemUiService.instance.setHidden(v);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 6, right: 4),
+            child: Text(
+              'لما تكون مخفية، اسحب من أسفل الشاشة لإظهارها مؤقتًا.',
+              style: TextStyle(color: AppColors.sage, fontSize: 12),
             ),
           ),
           if (_error != null)
