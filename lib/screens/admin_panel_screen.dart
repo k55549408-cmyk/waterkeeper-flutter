@@ -260,6 +260,21 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     final everSetVerified = data.containsKey('verified');
     final isDeleted = data['deleted'] == true;
 
+    final rawName = (data['name'] ?? '').toString().trim();
+    final shownName = rawName.isEmpty ? 'جهاز بدون اسم' : rawName;
+    final initial = rawName.isEmpty ? '؟' : String.fromCharCode(rawName.runes.first).toUpperCase();
+    final email = ((data['email'] as String?) ?? '').trim();
+    final day = activeUntil == null ? null : RenewalCode.dayOf(activeUntilStr);
+    final stateOn = isActive && !isBlocked;
+    final stateTitle = isBlocked ? 'محظور' : (isActive ? 'مفعّل' : 'غير مفعّل');
+    final stateSub = isBlocked
+        ? 'الدخول موقوف'
+        : (isActive ? 'حتى $day' : (day != null ? 'انتهى في $day' : 'بانتظار التجديد'));
+    final verTitle = isVerified ? 'موثّق ✓' : (everSetVerified ? 'التوثيق ملغى' : 'غير موثّق');
+    final verSub = isVerified
+        ? 'التوثيق ساري'
+        : (everSetVerified ? 'أُلغي من الإدارة' : 'لم يُوثَّق بعد');
+
     return TweenAnimationBuilder<double>(
       key: ValueKey(deviceId),
       duration: const Duration(milliseconds: 380),
@@ -270,139 +285,297 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         child: Transform.translate(offset: Offset(0, (1 - value) * 12), child: child),
       ),
       child: Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GoldGradientBorder(
-        radius: 14,
-        width: isDeleted ? 1.4 : 1.1,
-        glass: false,
-        innerColor: AppColors.charcoal,
-        borderColor: AppColors.teal,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (isDeleted)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: const Text('⚠ كارت محذوف (قديم) — احذفه نهائيًا لتنظيفه',
-                  style: TextStyle(color: AppColors.charcoal, fontWeight: FontWeight.bold, fontSize: 11)),
-            ),
-          Text((data['name'] ?? 'جهاز بدون اسم').toString(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-          Text('المعرّف: $deviceId',
-              style: const TextStyle(color: AppColors.line, fontSize: 11)),
-          if ((data['email'] as String?)?.isNotEmpty == true)
-            Text('البريد: ${data['email']}',
-                style: const TextStyle(color: Colors.white, fontSize: 11))
-          else
-            Text('البريد: لم يُسجَّل بعد (يظهر بأول فتح للتطبيق المحدّث)',
-                style: TextStyle(color: AppColors.line, fontSize: 11)),
-          const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            _statusChip(isBlocked ? 'محظور' : (isActive ? 'مفعّل حتى $activeUntilStr' : 'غير مفعّل'), isActive && !isBlocked),
-            _statusChip(isVerified ? 'موثّق ✓' : (everSetVerified ? 'التوثيق ملغى' : 'غير موثّق'), isVerified),
-          ]),
-          const SizedBox(height: 10),
-          if (isDeleted)
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
+        padding: const EdgeInsets.only(bottom: 10),
+        child: GoldGradientBorder(
+          radius: 16,
+          width: isDeleted ? 1.4 : 1.1,
+          glass: false,
+          innerColor: AppColors.charcoal,
+          borderColor: AppColors.teal,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _actionBtn('حذف نهائي', AppColors.danger,
-                    () => _confirmPermanentDelete(deviceId, data)),
-              ],
-            )
-          else
-            // ⚠️ شبكة ثابتة (صفّين × 3 كبسات) بدل Wrap حر — قبل هيك كان زر
-            // "حذف" (سادس كبسة) ما بيلاقي مكان بالسطر الأول فينزل لحاله
-            // بسطر ثاني فاضي حواليه، فبيبين شكله مقطوع عن باقي الكبسات.
-            // هلق كل الكبسات دايمًا بنفس القياس وبنفس النسق مهما كان عرض
-            // الشاشة أو طول النص.
-            Column(
-              children: [
+                if (isDeleted)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text('⚠ كارت محذوف (قديم) — احذفه نهائيًا لتنظيفه',
+                        style: TextStyle(
+                            color: AppColors.charcoal, fontWeight: FontWeight.bold, fontSize: 12)),
+                  ),
+                // ── الرأس: دائرة + الاسم (وشارة التوثيق لاصقة فيه) + البريد + المعرّف
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Expanded(
-                      child: _actionBtn('تفعيل لشهر', AppColors.goldBright, () => _act(() =>
-                          FirestoreService.instance.adminSetActiveUntil(
-                              deviceId, DateTime.now().add(const Duration(days: 30))))),
+                    Container(
+                      width: 46,
+                      height: 46,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: email.isNotEmpty ? Colors.white : Colors.transparent,
+                        border: Border.all(
+                            color: email.isNotEmpty ? AppColors.teal : Colors.white.withOpacity(.45),
+                            width: 2),
+                      ),
+                      child: Text(initial,
+                          style: TextStyle(
+                              color: email.isNotEmpty ? AppColors.charcoal : AppColors.line,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 19)),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: _actionBtn('تفعيل دائم', AppColors.goldBright, () => _act(() {
-                            final now = DateTime.now();
-                            final in100Years =
-                                DateTime(now.year + 100, now.month, now.day);
-                            return FirestoreService.instance
-                                .adminSetActiveUntil(deviceId, in100Years);
-                          })),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: _actionBtn('إيقاف', AppColors.sage, () => _act(() =>
-                          FirestoreService.instance.adminSetActiveUntil(deviceId, null))),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // ⚠️ الشارة لازم تكون ملاصقة للاسم تمامًا: صف بحجم المحتوى
+                          // (مو Expanded) + نفس رفع الشارة المعتمد بباقي الشاشات (kBadgeLift)
+                          // حتى تتساوى عموديًا مع سطر الاسم.
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                child: Text(shownName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 16)),
+                              ),
+                              if (isVerified) ...[
+                                const SizedBox(width: 6),
+                                Transform.translate(
+                                  offset: const Offset(0, kBadgeLift),
+                                  child: const Icon(Icons.verified_rounded,
+                                      size: 18, color: Colors.white),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          _metaRow(
+                            Icons.mail_outline_rounded,
+                            email.isNotEmpty
+                                ? email
+                                : 'لم يُسجَّل بعد (يظهر بأول فتح للتطبيق المحدّث)',
+                            ltr: email.isNotEmpty,
+                            bright: email.isNotEmpty,
+                          ),
+                          const SizedBox(height: 3),
+                          _metaRow(Icons.badge_outlined, deviceId, ltr: true),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: isBlocked
-                          ? _actionBtn('فك الحظر', AppColors.sage,
-                              () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, false)))
-                          : _actionBtn('حظر', AppColors.danger,
-                              () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, true))),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: _actionBtn(isVerified ? 'إلغاء التوثيق' : (everSetVerified ? 'استعادة التوثيق' : 'توثيق'), AppColors.sage,
-                          () => _act(() =>
-                              FirestoreService.instance.adminSetVerified(deviceId, !isVerified))),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: _actionBtn('حذف نهائي', AppColors.danger,
-                          () => _confirmPermanentDelete(deviceId, data)),
-                    ),
-                  ],
+                const SizedBox(height: 12),
+                // ── صندوق الحالة: الاشتراك | التوثيق
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(.06),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: _stateCell(stateOn, stateTitle, stateSub)),
+                      Container(width: 1, height: 30, color: Colors.white.withOpacity(.14)),
+                      const SizedBox(width: 10),
+                      Expanded(child: _stateCell(isVerified, verTitle, verSub)),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _actionBtn('رمز التجديد', AppColors.teal,
-                          () => _showRenewalCode(deviceId, data)),
-                    ),
-                  ],
+                if (!isDeleted) ...[
+                  _group('الاشتراك', [
+                    _btn('تفعيل لشهر', Icons.calendar_today_outlined, _BtnStyle.primary,
+                        () => _act(() => FirestoreService.instance.adminSetActiveUntil(
+                            deviceId, DateTime.now().add(const Duration(days: 30))))),
+                    _btn('تفعيل دائم', Icons.all_inclusive_rounded, _BtnStyle.primary, () => _act(() {
+                      final now = DateTime.now();
+                      final in100Years = DateTime(now.year + 100, now.month, now.day);
+                      return FirestoreService.instance.adminSetActiveUntil(deviceId, in100Years);
+                    })),
+                    _btn('إيقاف', Icons.pause_rounded, _BtnStyle.plain,
+                        () => _act(() => FirestoreService.instance.adminSetActiveUntil(deviceId, null))),
+                  ]),
+                  _group('الحساب', [
+                    _btn('رمز التجديد', Icons.vpn_key_outlined, _BtnStyle.primary,
+                        () => _showRenewalCode(deviceId, data)),
+                    _btn(
+                        isVerified ? 'إلغاء التوثيق' : (everSetVerified ? 'استعادة التوثيق' : 'توثيق'),
+                        Icons.verified_user_outlined,
+                        _BtnStyle.soft,
+                        () => _act(() => FirestoreService.instance.adminSetVerified(deviceId, !isVerified))),
+                    isBlocked
+                        ? _btn('فك الحظر', Icons.check_circle_outline_rounded, _BtnStyle.plain,
+                            () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, false)))
+                        : _btn('حظر', Icons.block_rounded, _BtnStyle.dashed,
+                            () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, true))),
+                  ]),
+                ],
+                // ── منطقة الخطر: حذف نهائي لحاله ومفصول
+                Container(
+                  margin: const EdgeInsets.only(top: 14),
+                  padding: const EdgeInsets.only(top: 12),
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: Colors.white.withOpacity(.12))),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(isDeleted ? 'كارت قديم، التنظيف نهائي' : 'إجراء نهائي ما بيرجع',
+                            style: const TextStyle(color: AppColors.line, fontSize: 12)),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 150,
+                        child: _btn('حذف نهائي', Icons.delete_outline_rounded, _BtnStyle.dashed,
+                            () => _confirmPermanentDelete(deviceId, data)),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
-        ],
           ),
         ),
-      ),
       ),
     );
   }
 
-  Widget _statusChip(String label, bool active) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: active ? AppColors.teal : Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        border: active ? null : Border.all(color: Colors.white.withOpacity(.6)),
+  Widget _metaRow(IconData icon, String text, {bool ltr = false, bool bright = false}) {
+    return Row(
+      children: [
+        Icon(icon, size: 15, color: AppColors.line),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textDirection: ltr ? TextDirection.ltr : null,
+              style: TextStyle(color: bright ? Colors.white : AppColors.line, fontSize: 12)),
+        ),
+      ],
+    );
+  }
+
+  Widget _stateCell(bool on, String title, String sub) {
+    return Row(
+      children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: on ? Colors.white : Colors.transparent,
+            border: on ? null : Border.all(color: Colors.white.withOpacity(.6), width: 1.5),
+            boxShadow: on ? [BoxShadow(color: AppColors.teal, spreadRadius: 3)] : null,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+              Text(sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.line, fontSize: 11)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _group(String label, List<Widget> buttons) {
+    final row = <Widget>[];
+    for (var i = 0; i < buttons.length; i++) {
+      if (i > 0) row.add(const SizedBox(width: 6));
+      row.add(Expanded(child: buttons[i]));
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(label,
+                  style: const TextStyle(
+                      color: AppColors.line, fontSize: 12, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 8),
+              Expanded(child: Container(height: 1, color: Colors.white.withOpacity(.12))),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(children: row),
+        ],
       ),
-      child: Text(label,
-          style: TextStyle(
-              color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+    );
+  }
+
+  Widget _btn(String label, IconData icon, _BtnStyle style, VoidCallback onTap) {
+    final primary = style == _BtnStyle.primary;
+    final dashed = style == _BtnStyle.dashed;
+    final fill = primary
+        ? AppColors.teal
+        : (style == _BtnStyle.soft ? Colors.white.withOpacity(.10) : Colors.transparent);
+    final content = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(label,
+              maxLines: 1,
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+        ],
+      ),
+    );
+    return Material(
+      color: fill,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        splashColor: Colors.white.withOpacity(.25),
+        highlightColor: Colors.white.withOpacity(.10),
+        child: CustomPaint(
+          foregroundPainter: dashed
+              ? _DashedPillPainter(Colors.white.withOpacity(.55))
+              : null,
+          child: Container(
+            height: 44,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: dashed
+                ? null
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                        color: primary ? AppColors.teal : Colors.white.withOpacity(.5)),
+                  ),
+            child: content,
+          ),
+        ),
+      ),
     );
   }
 
@@ -455,27 +628,34 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     );
   }
 
-  Widget _actionBtn(String label, Color color, VoidCallback onTap) {
-    return Material(
-      color: color == AppColors.teal ? AppColors.teal : Colors.white.withOpacity(.10),
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        splashColor: Colors.white.withOpacity(.25),
-        highlightColor: Colors.white.withOpacity(.10),
-        child: Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: color == AppColors.teal ? AppColors.teal : Colors.white.withOpacity(.5)),
-          ),
-          child: Text(label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 11)),
-        ),
-      ),
-    );
+}
+
+enum _BtnStyle { primary, soft, plain, dashed }
+
+/// إطار كبسولة متقطّع (للإجراءات الخطرة: حظر / حذف نهائي) — بدل الأحمر.
+class _DashedPillPainter extends CustomPainter {
+  final Color color;
+  _DashedPillPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = size.height / 2;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          Rect.fromLTWH(.7, .7, size.width - 1.4, size.height - 1.4), Radius.circular(r)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    for (final m in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < m.length) {
+        canvas.drawPath(m.extractPath(d, d + 5), paint);
+        d += 9;
+      }
+    }
   }
+
+  @override
+  bool shouldRepaint(_DashedPillPainter old) => old.color != color;
 }
