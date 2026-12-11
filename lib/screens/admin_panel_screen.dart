@@ -270,7 +270,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     final stateSub = isBlocked
         ? 'الدخول موقوف'
         : (isActive ? 'حتى $day' : (day != null ? 'انتهى في $day' : 'بانتظار التجديد'));
-    final verTitle = isVerified ? 'موثّق ✓' : (everSetVerified ? 'التوثيق ملغى' : 'غير موثّق');
+    final verTitle = isVerified ? 'موثّق' : (everSetVerified ? 'التوثيق ملغى' : 'غير موثّق');
     final verSub = isVerified
         ? 'التوثيق ساري'
         : (everSetVerified ? 'أُلغي من الإدارة' : 'لم يُوثَّق بعد');
@@ -286,14 +286,72 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       ),
       child: Padding(
         padding: const EdgeInsets.only(bottom: 10),
-        child: GoldGradientBorder(
-          radius: 16,
-          width: isDeleted ? 1.4 : 1.1,
-          glass: false,
-          innerColor: AppColors.charcoal,
-          borderColor: AppColors.teal,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              begin: Alignment(-.3, -1),
+              end: Alignment(.3, 1),
+              colors: [_kCharHi, AppColors.charcoal, _kCharDeep],
+              stops: [0, .45, 1],
+            ),
+            border: Border.all(
+                color: Colors.white.withOpacity(isDeleted ? .22 : .08), width: isDeleted ? 1.4 : 1),
+            boxShadow: [
+              BoxShadow(
+                  color: AppColors.teal.withOpacity(.35),
+                  blurRadius: 30,
+                  spreadRadius: -14,
+                  offset: const Offset(0, 14)),
+              BoxShadow(
+                  color: Colors.black.withOpacity(.18), blurRadius: 14, offset: const Offset(0, 4)),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(23),
+            child: Stack(
+              children: [
+                // لمعة فيروزية خفيفة بالزاوية العلوية
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(1, -1),
+                        radius: 1.15,
+                        colors: [_kTealHi.withOpacity(.22), _kTealHi.withOpacity(0)],
+                      ),
+                    ),
+                  ),
+                ),
+                // خط علوي رفيع: فيروزي للمفعّل، رمادي فاتح لغيره
+                Positioned(
+                  top: 0,
+                  left: 22,
+                  right: 22,
+                  height: 2,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(4)),
+                      gradient: LinearGradient(
+                        colors: stateOn
+                            ? [
+                                Colors.transparent,
+                                _kTealHi,
+                                const Color(0xFF7FD0CD),
+                                _kTealHi,
+                                Colors.transparent
+                              ]
+                            : [
+                                Colors.transparent,
+                                Colors.white.withOpacity(.25),
+                                Colors.transparent
+                              ],
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -314,23 +372,35 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Container(
-                      width: 46,
-                      height: 46,
+                      width: 56,
+                      height: 56,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: email.isNotEmpty ? Colors.white : Colors.transparent,
-                        border: Border.all(
-                            color: email.isNotEmpty ? AppColors.teal : Colors.white.withOpacity(.45),
-                            width: 2),
+                        color: email.isNotEmpty ? AppColors.ink : Colors.transparent,
+                        border: email.isNotEmpty
+                            ? null
+                            : Border.all(color: Colors.white.withOpacity(.4), width: 1.5),
+                        // حلقة مزدوجة: فحمية ثم فيروزية + توهّج خفيف
+                        boxShadow: email.isNotEmpty
+                            ? [
+                                const BoxShadow(color: AppColors.charcoal, spreadRadius: 3),
+                                const BoxShadow(color: _kTealHi, spreadRadius: 5),
+                                BoxShadow(
+                                    color: _kTealHi.withOpacity(.45),
+                                    blurRadius: 16,
+                                    spreadRadius: 4,
+                                    offset: const Offset(0, 6)),
+                              ]
+                            : null,
                       ),
                       child: Text(initial,
                           style: TextStyle(
                               color: email.isNotEmpty ? AppColors.charcoal : AppColors.line,
                               fontWeight: FontWeight.w800,
-                              fontSize: 19)),
+                              fontSize: 23)),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 16),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -377,21 +447,35 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 // ── صندوق الحالة: الاشتراك | التوثيق
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(.06),
-                    borderRadius: BorderRadius.circular(12),
+                    color: Colors.black.withOpacity(.22),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.white.withOpacity(.09)),
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(child: _stateCell(stateOn, stateTitle, stateSub)),
-                      Container(width: 1, height: 30, color: Colors.white.withOpacity(.14)),
-                      const SizedBox(width: 10),
-                      Expanded(child: _stateCell(isVerified, verTitle, verSub)),
-                    ],
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                            child: _stateCell(
+                                stateOn,
+                                isBlocked
+                                    ? Icons.block_rounded
+                                    : (isActive ? Icons.check_rounded : Icons.access_time_rounded),
+                                stateTitle,
+                                stateSub)),
+                        Container(width: 1, color: Colors.white.withOpacity(.09)),
+                        Expanded(
+                            child: _stateCell(
+                                isVerified,
+                                isVerified ? Icons.verified_rounded : Icons.verified_user_outlined,
+                                verTitle,
+                                verSub)),
+                      ],
+                    ),
                   ),
                 ),
                 if (!isDeleted) ...[
@@ -424,7 +508,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                 ],
                 // ── منطقة الخطر: حذف نهائي لحاله ومفصول
                 Container(
-                  margin: const EdgeInsets.only(top: 14),
+                  margin: const EdgeInsets.only(top: 18),
                   padding: const EdgeInsets.only(top: 12),
                   decoration: BoxDecoration(
                     border: Border(top: BorderSide(color: Colors.white.withOpacity(.12))),
@@ -439,10 +523,14 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                       SizedBox(
                         width: 150,
                         child: _btn('حذف نهائي', Icons.delete_outline_rounded, _BtnStyle.dashed,
-                            () => _confirmPermanentDelete(deviceId, data)),
+                            () => _confirmPermanentDelete(deviceId, data),
+                            height: 42),
                       ),
                     ],
                   ),
+                ),
+              ],
+            ),
                 ),
               ],
             ),
@@ -468,111 +556,162 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     );
   }
 
-  Widget _stateCell(bool on, String title, String sub) {
-    return Row(
-      children: [
-        Container(
-          width: 9,
-          height: 9,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: on ? Colors.white : Colors.transparent,
-            border: on ? null : Border.all(color: Colors.white.withOpacity(.6), width: 1.5),
-            boxShadow: on ? [BoxShadow(color: AppColors.teal, spreadRadius: 3)] : null,
+  Widget _stateCell(bool on, IconData icon, String title, String sub) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(11),
+              color: on ? _kTealHi.withOpacity(.22) : Colors.white.withOpacity(.06),
+              border: Border.all(
+                  color: on ? _kMint.withOpacity(.35) : Colors.white.withOpacity(.09)),
+            ),
+            child: Icon(icon, size: 18, color: on ? _kMint : const Color(0xFFCFD3D1)),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
-              Text(sub,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.line, fontSize: 11)),
-            ],
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(title,
+                      maxLines: 1,
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(sub,
+                      maxLines: 1,
+                      style: const TextStyle(color: Color(0xFFA9AEB0), fontSize: 11.5)),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _group(String label, List<Widget> buttons) {
     final row = <Widget>[];
     for (var i = 0; i < buttons.length; i++) {
-      if (i > 0) row.add(const SizedBox(width: 6));
+      if (i > 0) row.add(const SizedBox(width: 9));
       row.add(Expanded(child: buttons[i]));
     }
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.only(top: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              Container(
+                  width: 18,
+                  height: 3,
+                  decoration: BoxDecoration(
+                      color: _kTealHi, borderRadius: BorderRadius.circular(2))),
+              const SizedBox(width: 10),
               Text(label,
                   style: const TextStyle(
-                      color: AppColors.line, fontSize: 12, fontWeight: FontWeight.w700)),
-              const SizedBox(width: 8),
-              Expanded(child: Container(height: 1, color: Colors.white.withOpacity(.12))),
+                      color: Color(0xFFC9CDCF), fontSize: 12.5, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Container(
+                  height: 1,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Colors.white.withOpacity(.09), Colors.white.withOpacity(0)],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           Row(children: row),
         ],
       ),
     );
   }
 
-  Widget _btn(String label, IconData icon, _BtnStyle style, VoidCallback onTap) {
+  Widget _btn(String label, IconData icon, _BtnStyle style, VoidCallback onTap,
+      {double height = 46}) {
     final primary = style == _BtnStyle.primary;
     final dashed = style == _BtnStyle.dashed;
-    final fill = primary
-        ? AppColors.teal
-        : (style == _BtnStyle.soft ? Colors.white.withOpacity(.10) : Colors.transparent);
+    final radius = BorderRadius.circular(999);
     final content = FittedBox(
       fit: BoxFit.scaleDown,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: Colors.white),
-          const SizedBox(width: 5),
+          Icon(icon, size: 17, color: Colors.white),
+          const SizedBox(width: 6),
           Text(label,
               maxLines: 1,
               style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                  color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
         ],
       ),
     );
-    return Material(
-      color: fill,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        splashColor: Colors.white.withOpacity(.25),
-        highlightColor: Colors.white.withOpacity(.10),
-        child: CustomPaint(
-          foregroundPainter: dashed
-              ? _DashedPillPainter(Colors.white.withOpacity(.55))
-              : null,
-          child: Container(
-            height: 44,
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: dashed
-                ? null
-                : BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                        color: primary ? AppColors.teal : Colors.white.withOpacity(.5)),
-                  ),
-            child: content,
+    final BoxDecoration? deco;
+    if (primary) {
+      deco = BoxDecoration(
+        borderRadius: radius,
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF0E6666), AppColors.teal, AppColors.tealDeep],
+          stops: [0, .55, 1],
+        ),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.teal.withOpacity(.9),
+              blurRadius: 14,
+              spreadRadius: -6,
+              offset: const Offset(0, 6)),
+        ],
+      );
+    } else if (style == _BtnStyle.soft) {
+      deco = BoxDecoration(
+        borderRadius: radius,
+        color: Colors.white.withOpacity(.07),
+        border: Border.all(color: Colors.white.withOpacity(.2)),
+      );
+    } else if (style == _BtnStyle.plain) {
+      deco = BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(color: Colors.white.withOpacity(.28)),
+      );
+    } else {
+      deco = null; // المتقطّع بيترسم بالـ painter
+    }
+    return DecoratedBox(
+      decoration: deco ?? const BoxDecoration(),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          splashColor: Colors.white.withOpacity(.25),
+          highlightColor: Colors.white.withOpacity(.10),
+          child: CustomPaint(
+            foregroundPainter:
+                dashed ? _DashedPillPainter(Colors.white.withOpacity(.4)) : null,
+            child: Container(
+              height: height,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: content,
+            ),
           ),
         ),
       ),
@@ -629,6 +768,12 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   }
 
 }
+
+// ألوان بطاقة العميل (درجات من الهوية: فيروزي/فحمي)
+const Color _kTealHi = Color(0xFF12807F);
+const Color _kMint = Color(0xFF9FE3DF);
+const Color _kCharHi = Color(0xFF34373A);
+const Color _kCharDeep = Color(0xFF1E2022);
 
 enum _BtnStyle { primary, soft, plain, dashed }
 
