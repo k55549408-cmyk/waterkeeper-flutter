@@ -180,29 +180,38 @@ class StoreDirectoryService {
         // ياخد تأثير فعلي بنتيجة بحث تطبيق الزبون — شوف الرسالة المرفقة.
         'hidden': requestStatus == 'revoked',
       });
-      // الهوية الرقمية وخيار الظهور كانوا يتبعتوا مرة وحدة بس لحظة الحفظ/
-      // التبديل — فأي فشل صامت (نت ضعيف)، أو تغيّر الرقم الفريد، أو صف
-      // ممسوح بالدليل = الهوية ما بتوصل لتطبيق الزبون للأبد. هلا منعيد
-      // رفعها مع كل مزامنة (الـWorker بيعمل upsert فآمن).
       // ⚠️ الهوية ما بتنرفع مع كل مزامنة (كانت بتنرفع كل فتحة رئيسية، فأي حالة
       // محلية فاضية — مثل بعد تبديل حساب أو تصفير — كانت تمسح هوية المتجر من
       // الدليل). هلق بتنرفع فقط لما: (1) التاجر عدّلها/غيّر ظهورها ولسا ما
       // وصلت، أو (2) الإدارة اتخذت قرار جديد (تغيّر الرقم الفريد أو التوثيق).
       // غير هيك بتضل آخر حالة محفوظة بالدليل بدون أي لمس.
       var identityOk = true;
-      if (requestStatus == 'granted') {
+      {
         final store = LocalStoreService.instance;
-        final signature = '$requestStatus|$verified';
+        // التوقيع بيتبع قرارات الإدارة فقط: حالة الرقم الفريد + التوثيق الخام
+        // (isVerified). عمدًا مو "verified" المحسوبة فوق (اللي بتصير false
+        // تلقائيًا لما الاشتراك ينتهي): انتهاء الاشتراك أو تجديده مو قرار
+        // إدارة وما لازم يلمس هوية المتجر بالدليل.
+        final rawVerified = await SubscriptionService.instance.isVerified();
+        final signature = 'v2|$requestStatus|$rawVerified';
         final lastSig = await store.getString(StorageKeys.identitySyncState);
         final dirty = await store.getBool(StorageKeys.identityDirty);
         final built = await store.getBool(StorageKeys.identityBuilt);
-        // أول مرة (ما في توقيع سابق): منسجّل الحالة بدون رفع.
-        final adminChanged = lastSig != null && lastSig != signature && built;
-        if (dirty || adminChanged) {
-          identityOk = await _resyncIdentity(code);
-          if (identityOk) await store.setBool(StorageKeys.identityDirty, false);
+        if (requestStatus == 'granted') {
+          // توقيع قديم (قبل v2) أو أول مرة: منسجّل الحالة الحالية بدون رفع،
+          // وبتضل الهوية على آخر حالة محفوظة بالدليل.
+          final firstTime = lastSig == null || !lastSig.startsWith('v2|');
+          final adminChanged = !firstTime && lastSig != signature && built;
+          if (dirty || adminChanged) {
+            identityOk = await _resyncIdentity(code);
+            if (identityOk) await store.setBool(StorageKeys.identityDirty, false);
+          }
+          if (identityOk) await store.setString(StorageKeys.identitySyncState, signature);
+        } else {
+          // سحب الرقم الفريد: منسجّل الحالة بس (بدون رفع هوية)، حتى لما
+          // يرجع الرقم (granted) يصير التوقيع مختلف وتنرفع آخر حالة محفوظة.
+          await store.setString(StorageKeys.identitySyncState, signature);
         }
-        if (identityOk) await store.setString(StorageKeys.identitySyncState, signature);
       }
       return pushed && identityOk;
     } catch (_) {
