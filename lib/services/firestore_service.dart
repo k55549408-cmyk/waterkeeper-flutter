@@ -126,7 +126,7 @@ class FirestoreService {
 
   /// العميل (صاحب المتجر) بيكتب رقمه المميز بمستنده فور توليده محليًا —
   /// حتى تقدر واجهة المطوّر تعرضه بدون ما تحتاج تتواصل مع الـ Worker/D1.
-  Future<void> reportUniqueCode(String deviceId, String code) =>
+  Future<bool> reportUniqueCode(String deviceId, String code) =>
       _updateIfExists(deviceId, {'unique_code': code});
 
   /// معرّفات كل مستندات الحسابات يلي رقمها الفريد = [code] (لفحص التكرار).

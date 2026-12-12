@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show HttpDate;
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart' show FirebaseException;
 import 'package:http/http.dart' as http;
@@ -116,8 +117,50 @@ class SubscriptionService {
   }
 
   Future<bool> isExpired() async {
+    // رجّع الساعة للخلف؟ نعتبر الاشتراك منتهي لحد ما تتصحّح الساعة.
+    if (await _clockRolledBack()) return true;
     final expiry = await getExpiryDate();
     return DateTime.now().isAfter(expiry);
+  }
+
+  // ---------- حماية ساعة الجهاز ----------
+  // بدون هالحماية: تعديل تاريخ الجهاز للخلف كان يطوّل الاشتراك بلا حدود.
+  // منحفظ آخر وقت شافه التطبيق، وإذا الساعة الحالية أقدم منه بأكتر من
+  // [_clockTolerance] (تغيير توقيت/تعديل بسيط ما بيحسب) منعتبره تلاعب.
+  static const _clockTolerance = Duration(hours: 24);
+  int? _lastSeenMs;
+
+  Future<bool> _clockRolledBack() async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _lastSeenMs ??=
+        int.tryParse(await _local.getString(StorageKeys.lastSeenTime) ?? '');
+    final last = _lastSeenMs;
+    if (last != null && now < last - _clockTolerance.inMilliseconds) {
+      return true;
+    }
+    // منحدّث بس لما يتقدّم الوقت فعليًا (كل 10 دقايق على الأقل) — بدون
+    // كتابة تخزين عند كل فحص.
+    if (last == null || now - last > const Duration(minutes: 10).inMilliseconds) {
+      _lastSeenMs = now;
+      await _local.setString(StorageKeys.lastSeenTime, now.toString());
+    }
+    return false;
+  }
+
+  /// بعد ما نوصل لسيرفر حقيقي (ترويسة Date بالرد): لو ساعة الجهاز قريبة من
+  /// وقت السيرفر (ضمن [_clockTolerance]) منصفّر الحماية على الوقت الصحيح — هيك
+  /// مستخدم غيّر ساعته غلطًا لقدّام ورجّعها ما بيضل عالقًا. لو الفرق كبير
+  /// (تلاعب فعلي) ما منلمس شي.
+  Future<void> _healClockFromServer(String? dateHeader) async {
+    if (dateHeader == null || dateHeader.isEmpty) return;
+    try {
+      final server = HttpDate.parse(dateHeader).millisecondsSinceEpoch;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if ((now - server).abs() <= _clockTolerance.inMilliseconds) {
+        _lastSeenMs = now;
+        await _local.setString(StorageKeys.lastSeenTime, now.toString());
+      }
+    } catch (_) {}
   }
 
   Future<void> extendExpiryOneMonth() async {
@@ -329,6 +372,7 @@ class SubscriptionService {
           .get(Uri.parse('$_remoteConfigUrl?t=${DateTime.now().millisecondsSinceEpoch}'))
           .timeout(const Duration(seconds: 6));
       if (res.statusCode != 200) return;
+      await _healClockFromServer(res.headers['date']);
       final data = jsonDecode(res.body);
       if (data is! Map) return;
       // ---------- فرض التحديث ----------

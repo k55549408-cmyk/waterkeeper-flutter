@@ -205,6 +205,6 @@ workflows:
           dart run flutter_launcher_icons
       - name: Build APK
         script: |
-          flutter build apk --release
+          flutter build apk --release --obfuscate --split-debug-info=build/symbols
     artifacts:
       - build/app/outputs/flutter-apk/*.apk

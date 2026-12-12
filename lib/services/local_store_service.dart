@@ -46,6 +46,11 @@ class StorageKeys {
   static const signinScreenShown = 'waterkeeper_signin_screen_shown_v1';
   // الرقم الفريد للمتجر (دليل المتاجر) — خاص بكل حساب جوجل، مش بالجهاز.
   static const storeDirectoryCode = 'store_directory_code_v1';
+  // حماية ساعة الجهاز: آخر وقت شافه التطبيق (خاص بالجهاز، مش بالحساب).
+  static const lastSeenTime = 'waterkeeper_last_seen_ms_v1';
+  // آخر رقم فريد انكتب فعليًا لمستند الحساب بفايرستور ("حساب|رقم") — حتى ما
+  // نكتبه من جديد بكل مرة (كل كتابة بتنحسب من الحصة المجانية).
+  static const reportedUniqueCode = 'waterkeeper_reported_unique_code_v1';
 }
 
 class LocalStoreService {

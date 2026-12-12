@@ -26,6 +26,7 @@ class StoreDirectoryService {
   // نفحص تكرار الرقم مرة وحدة بالجلسة لكل (حساب + رقم) — حتى ما نكلّف
   // قراءة Firestore عند كل حفظ منتجات (pushProducts بتنده هالدالة كل مرة).
   String? _verifiedKey;
+  String? _reportAttemptedSig;
 
   /// كود مميز قصير (6 أرقام) يُنشأ مرة وحدة لكل حساب ويبقى ثابتًا بعدها.
   ///
@@ -83,20 +84,28 @@ class StoreDirectoryService {
       await local.setString(_storeCodeKey, code);
     }
 
-    // نبعت الرقم لمستند الحساب بفايرستور بكل مرة (مش فقط لحظة توليده) —
-    // لو فشلت أول محاولة (بلا إنترنت تلك اللحظة)، كان الكود يبقى محفوظ
-    // محليًا للأبد بدون ما يوصل فايرستور إطلاقًا، فتبويب "المتاجر ذوات
-    // الرقم الفريد" بلوحة المطوّر يضل عرض "—" للأبد حتى لو صاحب المحل
-    // فاتح تطبيقه عادي كل يوم. الكتابة idempotent (merge) فما بيأثر
-    // تكرارها.
-    // ⚠️ كتابة فايرستور بتبقى معلّقة للأبد بدون إنترنت (ما بتكتمل إلا بتأكيد
-    // السيرفر)، فبدون مهلة كانت هالدالة بتعلّق كل من ينتظرها. الكتابة بتضل
-    // بالطابور وبتوصل لحالها أول ما يرجع النت.
-    try {
-      await FirestoreService.instance
-          .reportUniqueCode(deviceId, code)
-          .timeout(const Duration(seconds: 6));
-    } catch (_) {}
+    // نكتب الرقم لمستند الحساب بفايرستور فقط لما يتغيّر (أو أول مرة)، مش بكل
+    // مرة: كل كتابة بتنحسب من الحصة المجانية. وبالجلسة الواحدة منحاول مرة
+    // وحدة بس لنفس الرقم — كتابة فايرستور بتبقى معلّقة بلا إنترنت (بتنبعت
+    // لحالها لما يرجع النت)، فتكرار المحاولة كان بيكدّس كتابات مكرّرة.
+    final reportSig = '$deviceId|$code';
+    if (_reportAttemptedSig != reportSig) {
+      final lastReported = await local.getString(StorageKeys.reportedUniqueCode);
+      if (lastReported != reportSig) {
+        _reportAttemptedSig = reportSig;
+        try {
+          final written = await FirestoreService.instance
+              .reportUniqueCode(deviceId, code)
+              .timeout(const Duration(seconds: 6));
+          // لو المستند مش موجود (انحذف نهائيًا) ما منعتبره انكتب
+          if (written) {
+            await local.setString(StorageKeys.reportedUniqueCode, reportSig);
+          }
+        } catch (_) {}
+      } else {
+        _reportAttemptedSig = reportSig;
+      }
+    }
     return code;
   }
 
