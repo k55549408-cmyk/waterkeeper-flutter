@@ -13,11 +13,13 @@ class SoundService {
 
   static const _clickAsset = 'images/click_soft.wav';
   static const _joyAsset = 'images/success_joy.wav';
+  static const _unlockAsset = 'images/unlock_lock.wav';
 
   bool _enabled = true;
   bool _ready = false;
   AudioPlayer? _click;
   AudioPlayer? _joy;
+  AudioPlayer? _unlock;
 
   bool get enabled => _enabled;
 
@@ -37,6 +39,7 @@ class SoundService {
       _click = AudioPlayer();
       await _click!.setPlayerMode(PlayerMode.lowLatency);
       _joy = AudioPlayer();
+      _unlock = AudioPlayer();
     } catch (_) {}
   }
 
@@ -61,6 +64,14 @@ class SoundService {
     if (!_enabled) return;
     try {
       _joy?.play(AssetSource(_joyAsset), volume: 0.9).catchError((_) {});
+    } catch (_) {}
+  }
+
+  /// صوت فتح القفل (حوالي ثانيتين): لحظة ما القفل الصغير ينفتح بشاشة التفعيل.
+  void unlock() {
+    if (!_enabled) return;
+    try {
+      _unlock?.play(AssetSource(_unlockAsset), volume: 0.9).catchError((_) {});
     } catch (_) {}
   }
 }

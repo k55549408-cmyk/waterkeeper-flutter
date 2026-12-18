@@ -44,7 +44,8 @@ class SubscriptionService {
     return utf8.decode(bytes);
   }
 
-  static const _maxAttempts = 5;
+  // 3 محاولات خاطئة لرمز التجديد ثم قفل مؤقت يبدأ 30 ثانية ويزيد كل مرة.
+  static const _maxAttempts = 3;
   static const _lockoutStepsSeconds = [30, 60, 120, 300, 600, 900];
 
   final _local = LocalStoreService.instance;
@@ -457,6 +458,9 @@ class SubscriptionService {
       await setRenewalLockoutUntil(
           DateTime.now().millisecondsSinceEpoch + duration * 1000);
       await setRenewalLockoutRound(round + 1);
+      // بعد انتهاء القفل لازم يرجع عنده 3 محاولات كاملة (وبعدها قفل أطول).
+      // قبل: العداد كان يضل عالي فأول غلطة بعد القفل تقفله فورًا من جديد.
+      await setRenewalAttempts(0);
       return RenewalResult(success: false, lockoutSeconds: duration);
     }
     return RenewalResult(success: false, remainingAttempts: remaining);
