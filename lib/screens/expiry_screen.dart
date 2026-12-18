@@ -349,9 +349,9 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
                           const SizedBox(height: 8),
                           const FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text('Coming soon',
+                            child: Text('قريبًا',
                                 style: TextStyle(
-                                    color: _kSoft, fontSize: 12, fontWeight: FontWeight.w700)),
+                                    color: _kSoft, fontSize: 13, fontWeight: FontWeight.w800)),
                           ),
                         ],
                       ],
@@ -615,7 +615,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
     return Semantics(
       button: true,
       enabled: enabled,
-      label: 'Unlock',
+      label: 'فتح القفل',
       child: AnimatedContainer(
         duration: Duration(milliseconds: reduce ? 0 : 200),
         height: 56,
@@ -641,14 +641,11 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
           child: InkWell(
             borderRadius: BorderRadius.circular(999),
             onTap: enabled ? _submit : null,
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: Row(
+            child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('Unlock',
-                      style: TextStyle(
-                          color: fg, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: .5)),
+                  Text('فتح القفل',
+                      style: TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.w800)),
                   const SizedBox(width: 10),
                   SizedBox(
                     width: 26,
@@ -670,7 +667,6 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
                           ),
                   ),
                 ],
-              ),
             ),
           ),
         ),
