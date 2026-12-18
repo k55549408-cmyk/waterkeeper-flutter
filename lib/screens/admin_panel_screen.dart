@@ -745,8 +745,23 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
 
   /// رمز التجديد الخاص بهالعميل (يتولّد محليًا من معرّفه وتاريخ انتهائه الحالي).
   /// بيشتغل مرة وحدة وللعميل هذا فقط؛ بعد ما يجدّد بيتغيّر الرمز تلقائيًا.
-  void _showRenewalCode(String deviceId, Map<String, dynamic> data) {
-    final until = data['active_until'] as String?;
+  Future<void> _showRenewalCode(String deviceId, Map<String, dynamic> data) async {
+    var until = (data['active_until'] as String?)?.trim();
+    if (until == null || until.isEmpty) {
+      // حساب انوقف بالنسخ القديمة (active_until: null): نعطيه حالة فريدة
+      // جديدة أول، وإلا الرمز بيطلع نفس رمز أول تفعيل القديم.
+      final fresh = DateTime.now().subtract(const Duration(days: 1));
+      try {
+        await FirestoreService.instance.adminSetActiveUntil(deviceId, fresh);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('تعذّر تجهيز الحساب لرمز جديد، جرّب مرة ثانية')));
+        return;
+      }
+      until = fresh.toIso8601String();
+    }
+    if (!mounted) return;
     final code = RenewalCode.generate(deviceId, until);
     final day = RenewalCode.dayOf(until);
     final name = (data['name'] ?? 'بدون اسم').toString();
@@ -769,8 +784,8 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               const SizedBox(height: 12),
               Text(
                 'خاص بهالعميل وبيشتغل مرة وحدة، ويتغيّر تلقائيًا بعد التجديد.\n'
-                'مبني على تاريخ الانتهاء الحالي ($day). إذا غيّرت تاريخ الانتهاء '
-                'من اللوحة بيتغيّر الرمز كمان.',
+                'مبني على حالة الاشتراك الحالية ($day). أي إيقاف أو تغيير تاريخ '
+                'من اللوحة بيعطي رمز جديد، والرمز القديم بيبطل نهائيًا.',
                 style: const TextStyle(fontSize: 12),
               ),
             ],

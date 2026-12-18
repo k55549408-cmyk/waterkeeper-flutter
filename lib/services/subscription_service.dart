@@ -180,9 +180,17 @@ class SubscriptionService {
   /// أماكن المزامنة بتتجاهل active_until لو كان null (الشرط كان "لو مش
   /// null حدّث")، فكان الزبون يضل عنده تاريخ انتهاء محلي قديم وساري —
   /// يعني "إيقاف" ما كان إله أي تأثير فعلي على جهاز الزبون إطلاقًا.
+  ///
+  /// ⚠️ منكتب علامة "stopped" بدل _defaultExpiry (2000-01-01): هاد التاريخ هو
+  /// نفس حالة أول تفعيل، فلو انكتب لحساب انوقف (active_until: null بمستندات
+  /// قديمة) كان رمز أول تفعيل القديم يرجع يشتغل. "stopped" ما بتنفهم كتاريخ
+  /// (getExpiryDate بيرجّع الماضي = منتهي) وما في رمز بيطابقها، فالعميل
+  /// بيستنى لحد ما الأدمن يعطيه رمز جديد (اللوحة بتكتب إلو حالة فريدة).
   Future<void> clearExpiry() async {
-    await _local.setString(StorageKeys.expiryDate, _defaultExpiry);
+    await _local.setString(StorageKeys.expiryDate, _stoppedMarker);
   }
+
+  static const _stoppedMarker = 'stopped';
 
   Future<void> _syncActivationToFirestore(String iso) async {
     try {

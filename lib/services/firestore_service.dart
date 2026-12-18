@@ -190,11 +190,18 @@ class FirestoreService {
   Map<String, dynamic> get _adminAuth =>
       {'adminHash': AdminAuthService.instance.verifiedHash};
 
-  Future<void> adminSetActiveUntil(String deviceId, DateTime? until) =>
-      _db.collection('devices').doc(deviceId).set({
-        'active_until': until?.toIso8601String(),
-        ..._adminAuth,
-      }, SetOptions(merge: true));
+  /// ⚠️ ممنوع نكتب null هون أبدًا: "إيقاف" (until == null) كان يكتب null
+  /// فيرجع تاريخ العميل لـ 2000-01-01 = نفس حالة أول تفعيل، فرمز التجديد
+  /// القديم كان يرجع يشتغل. هلق "إيقاف" بيكتب وقتًا فريدًا بالماضي (قبل يوم
+  /// عشان فرق الساعة/المنطقة الزمنية ما يخلّي العميل يضل فعّال)، فكل إيقاف
+  /// بيعطي حالة ورمز جديدين ما انصرفوا قبل.
+  Future<void> adminSetActiveUntil(String deviceId, DateTime? until) {
+    final value = until ?? DateTime.now().subtract(const Duration(days: 1));
+    return _db.collection('devices').doc(deviceId).set({
+      'active_until': value.toIso8601String(),
+      ..._adminAuth,
+    }, SetOptions(merge: true));
+  }
 
   Future<void> adminSetBlocked(String deviceId, bool blocked) =>
       _db.collection('devices').doc(deviceId).set(

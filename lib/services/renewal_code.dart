@@ -3,11 +3,17 @@ import 'package:crypto/crypto.dart';
 
 /// رمز التجديد الخاص بكل حساب.
 ///
-/// الرمز بيتولّد من (مفتاح الحساب + تاريخ الانتهاء الحالي) بمفتاح سري مخفي
+/// الرمز بيتولّد من (مفتاح الحساب + "حالة" الاشتراك الحالية) بمفتاح سري مخفي
 /// بالتطبيق، يعني:
 ///  - رمز عميل ما بيشتغل لأي عميل تاني (حتى لو انتشر).
-///  - بعد التجديد يتغيّر تاريخ الانتهاء، فنفس الرمز ما بيعود يشتغل (مرة وحدة).
+///  - بعد التجديد تتغيّر الحالة، فنفس الرمز ما بيعود يشتغل (مرة وحدة).
 ///  - ما في كود ثابت ولا مزامنة ولا أي قراءة/كتابة بـ Firestore للتحقق.
+///
+/// ⚠️ "الحالة" = نص active_until **كامل** مثل ما هو مخزّن (مو بس اليوم).
+/// سابقًا كانت اليوم فقط، وزر "إيقاف" كان يكتب null فيرجع تاريخ العميل
+/// لـ 2000-01-01 (نفس حالة أول تفعيل) فنفس الرمز القديم كان يرجع يشتغل.
+/// هلق "إيقاف" بيكتب وقت فريد (بالميكروثانية) فكل إيقاف = حالة جديدة
+/// ورمز جديد، وأي رمز انصرف مرة ما بيرجع يصلح أبدًا.
 /// الرمز 12 خانة من أحرف إنكليزية كبيرة وأرقام (بدون 0/1/O/I للوضوح) = 60 بت.
 class RenewalCode {
   RenewalCode._();
@@ -27,7 +33,14 @@ class RenewalCode {
   static List<int> get _key =>
       List<int>.generate(_cipher.length, (i) => _cipher[i] ^ _mask[i % _mask.length]);
 
-  /// "yyyy-MM-dd" من نص تاريخ (ISO كامل أو يوم فقط). null/غلط → التاريخ الافتراضي.
+  /// حالة الاشتراك المعتمدة بتوليد/فحص الرمز: النص الكامل لـ active_until كما
+  /// هو (بعد trim). فاضي/null → حالة التسجيل الأولى (2000-01-01).
+  static String stateOf(String? iso) {
+    final t = (iso ?? '').trim();
+    return t.isEmpty ? '2000-01-01' : t;
+  }
+
+  /// "yyyy-MM-dd" من نص تاريخ (ISO كامل أو يوم فقط). للعرض فقط — مو أساس الرمز.
   static String dayOf(String? iso) {
     final d = DateTime.tryParse(iso ?? '') ?? DateTime.parse('2000-01-01');
     return '${d.year.toString().padLeft(4, '0')}-'
@@ -35,9 +48,9 @@ class RenewalCode {
         '${d.day.toString().padLeft(2, '0')}';
   }
 
-  /// الرمز الصحيح (بدون شرطات) لحساب وتاريخ انتهاء حالي.
-  static String _raw(String accountKey, String currentExpiryDay) {
-    final msg = utf8.encode('renew|$accountKey|$currentExpiryDay');
+  /// الرمز الصحيح (بدون شرطات) لحساب وحالة اشتراك حالية.
+  static String _raw(String accountKey, String state) {
+    final msg = utf8.encode('renew|$accountKey|$state');
     final mac = Hmac(sha256, _key).convert(msg).bytes;
     return String.fromCharCodes(
         [for (var i = 0; i < length; i++) _alphabet.codeUnitAt(mac[i] & 31)]);
@@ -45,7 +58,7 @@ class RenewalCode {
 
   /// الرمز بصيغة العرض XXXX-XXXX-XXXX — يُستخدم بلوحة الأدمن.
   static String generate(String accountKey, String? currentExpiryIso) {
-    final r = _raw(accountKey, dayOf(currentExpiryIso));
+    final r = _raw(accountKey, stateOf(currentExpiryIso));
     return '${r.substring(0, 4)}-${r.substring(4, 8)}-${r.substring(8, 12)}';
   }
 
@@ -65,7 +78,7 @@ class RenewalCode {
   static bool matches(String input, String accountKey, String? currentExpiryIso) {
     final given = normalize(input);
     if (given.length != length) return false;
-    final want = _raw(accountKey, dayOf(currentExpiryIso));
+    final want = _raw(accountKey, stateOf(currentExpiryIso));
     var diff = 0;
     for (var i = 0; i < length; i++) {
       diff |= given.codeUnitAt(i) ^ want.codeUnitAt(i);
