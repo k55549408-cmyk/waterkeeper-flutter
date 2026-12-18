@@ -127,6 +127,11 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
   Future<void> _revoke(String deviceId) async {
     try {
       await FirestoreService.instance.adminRevokeUniqueCode(deviceId);
+      final ok = await StoreDirectoryService.instance.adminSyncStoreState(deviceId);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('تم القرار، لكن تعذّر تحديث دليل الزبائن. جرّب مرة ثانية')));
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -139,6 +144,11 @@ class _AdminUniqueCodesScreenState extends State<AdminUniqueCodesScreen> {
   Future<void> _restore(String deviceId) async {
     try {
       await FirestoreService.instance.adminRestoreUniqueCode(deviceId);
+      final ok = await StoreDirectoryService.instance.adminSyncStoreState(deviceId);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('تم القرار، لكن تعذّر تحديث دليل الزبائن. جرّب مرة ثانية')));
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)

@@ -100,6 +100,31 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     await _refresh();
   }
 
+  /// نفس _act، وبعد نجاح القرار بنرفع حالة المتجر لدليل الزبائن مباشرة
+  /// (توثيق/تفعيل/إيقاف) حتى يوصل القرار لتطبيق الزبون فورًا بدون ما ننتظر
+  /// التاجر يفتح تطبيقه.
+  Future<void> _actSync(String deviceId, Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذّر تنفيذ العملية: $e')),
+        );
+      }
+      await _refresh();
+      return;
+    }
+    final ok = await StoreDirectoryService.instance.adminSyncStoreState(deviceId);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('تم القرار، لكن تعذّر تحديث دليل الزبائن. جرّب مرة ثانية')),
+      );
+    }
+    await _refresh();
+  }
+
   /// الحذف النهائي صار بضغطة وحدة على أي كرت، فبنطلب تأكيد صريح قبل التنفيذ.
   Future<void> _confirmPermanentDelete(String deviceId, Map<String, dynamic> data) async {
     final name = (data['name'] ?? 'جهاز بدون اسم').toString();
@@ -481,15 +506,15 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                 if (!isDeleted) ...[
                   _group('الاشتراك', [
                     _btn('تفعيل لشهر', Icons.calendar_today_outlined, _BtnStyle.primary,
-                        () => _act(() => FirestoreService.instance.adminSetActiveUntil(
+                        () => _actSync(deviceId, () => FirestoreService.instance.adminSetActiveUntil(
                             deviceId, DateTime.now().add(const Duration(days: 30))))),
-                    _btn('تفعيل دائم', Icons.all_inclusive_rounded, _BtnStyle.primary, () => _act(() {
+                    _btn('تفعيل دائم', Icons.all_inclusive_rounded, _BtnStyle.primary, () => _actSync(deviceId, () {
                       final now = DateTime.now();
                       final in100Years = DateTime(now.year + 100, now.month, now.day);
                       return FirestoreService.instance.adminSetActiveUntil(deviceId, in100Years);
                     })),
                     _btn('إيقاف', Icons.pause_rounded, _BtnStyle.plain,
-                        () => _act(() => FirestoreService.instance.adminSetActiveUntil(deviceId, null))),
+                        () => _actSync(deviceId, () => FirestoreService.instance.adminSetActiveUntil(deviceId, null))),
                   ]),
                   _group('الحساب', [
                     _btn('رمز التجديد', Icons.vpn_key_outlined, _BtnStyle.primary,
@@ -498,7 +523,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                         isVerified ? 'إلغاء التوثيق' : (everSetVerified ? 'استعادة التوثيق' : 'توثيق'),
                         Icons.verified_user_outlined,
                         _BtnStyle.soft,
-                        () => _act(() => FirestoreService.instance.adminSetVerified(deviceId, !isVerified))),
+                        () => _actSync(deviceId, () => FirestoreService.instance.adminSetVerified(deviceId, !isVerified))),
                     isBlocked
                         ? _btn('فك الحظر', Icons.check_circle_outline_rounded, _BtnStyle.plain,
                             () => _act(() => FirestoreService.instance.adminSetBlocked(deviceId, false)))

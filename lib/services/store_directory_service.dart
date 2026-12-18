@@ -304,6 +304,56 @@ class StoreDirectoryService {
     }
   }
 
+  /// للأدمن فقط: بعد أي قرار إداري (توثيق، إلغاء توثيق، تفعيل، إيقاف، سحب أو
+  /// استعادة الرقم الفريد) بنرفع حالة المتجر لدليل الزبائن فورًا من بيانات
+  /// فايرستور الحالية، بدون ما ننتظر التاجر يفتح تطبيقه. قبل هيك كان القرار
+  /// بيوصل لتطبيق الزبون بس لما التاجر نفسه يفتح الرئيسية ويرفع حالته.
+  ///
+  /// بنفس منطق رفع التاجر: المتجر يلي ما عنده رقم فريد (granted/revoked) مو
+  /// بالدليل أصلًا فبنتخطّاه. الـWorker بيستبدل الاسم بكل رفع، فما منرفع اسم
+  /// فاضي أبدًا: لو اسم فايرستور فاضي بنجيب الاسم الحالي من الدليل.
+  /// يرجع true إذا نجح الرفع أو ما كان في داعي له، و false إذا فشل.
+  Future<bool> adminSyncStoreState(String deviceId) async {
+    try {
+      final doc = await FirestoreService.instance.fetchDeviceDoc(deviceId);
+      final d = doc.data();
+      if (d == null || d['deleted'] == true) return true;
+      final code = (d['unique_code'] ?? '').toString().trim();
+      final status = d['unique_code_request'];
+      if (code.isEmpty || (status != 'granted' && status != 'revoked')) return true;
+
+      var name = (d['name'] ?? '').toString().trim();
+      if (name.isEmpty) {
+        final res = await http
+            .get(Uri.parse('${WorkerConfig.baseUrl}/store/$code'))
+            .timeout(const Duration(seconds: 8));
+        if (res.statusCode == 200) {
+          final body = jsonDecode(res.body);
+          final r = body is Map ? body['result'] : null;
+          if (r is Map) name = (r['name'] ?? '').toString().trim();
+        }
+        if (name.isEmpty) return true;
+      }
+
+      // نفس حساب التاجر: التوثيق ما بينعرض إلا والاشتراك ساري. وبدون تاريخ
+      // اشتراك = منتهي (التاريخ الافتراضي عند التاجر قديم).
+      final untilStr = d['active_until'] as String?;
+      final until = untilStr == null ? null : DateTime.tryParse(untilStr);
+      final active = until != null && until.isAfter(DateTime.now());
+      final verified = d['verified'] == true && active;
+
+      return await _post('/store/push', {
+        'code': code,
+        'name': name,
+        'verified': verified,
+        'subscriptionActive': active,
+        'hidden': status == 'revoked',
+      });
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// ⚠️ للأدمن فقط (الحذف النهائي): يشيل المتجر من دليل تطبيق الزبون عبر
   /// كوده القديم — لأن حذف مستند فايرستور ما بيلمس جدول الـWorker/D1، وبدونه
   /// كان يضل المتجر المحذوف ظاهر بالدليل بكوده القديم للأبد.
