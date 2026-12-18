@@ -10,13 +10,6 @@ import '../widgets/celebration_overlay.dart';
 
 enum _Plan { weekly, monthly, yearly }
 
-// ألوان الشاشة (من اللون يلي اختاره المستخدم للمستطيلات).
-const _kTealHi = Color(0xFF12807F);
-const _kMint = Color(0xFF7FD0CD);
-const _kCardTop = Color(0xFF1B5352);
-const _kCardMid = Color(0xFF064B4A);
-const _kCardLow = Color(0xFF043B38);
-const _kSoft = Color(0xFFCFE6E3);
 // الأحمر لحالة "المفتاح غير صحيح" فقط (استثناء بطلب صريح).
 const _kRed = Color(0xFFC62828);
 const _kRedDeep = Color(0xFF8E1B1B);
@@ -32,11 +25,26 @@ class ExpiryScreen extends StatefulWidget {
   State<ExpiryScreen> createState() => _ExpiryScreenState();
 }
 
-class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderStateMixin {
+class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMixin {
   final _controller = TextEditingController();
   final _focus = FocusNode();
   late final AnimationController _shake =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 250));
+  // دخول متتابع للعناصر عند فتح الشاشة.
+  late final AnimationController _intro =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  // تمايل خفيف للمفتاح وهو بانتظار الإدخال.
+  late final AnimationController _idle =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+  late final List<Animation<double>> _stag = [
+    for (final r in const [
+      [0.0, 0.55],
+      [0.14, 0.7],
+      [0.3, 1.0],
+    ])
+      CurvedAnimation(parent: _intro, curve: Interval(r[0], r[1], curve: Curves.easeOutCubic)),
+  ];
+  bool _motionReady = false;
 
   _Plan _plan = _Plan.monthly;
   bool _wrong = false;
@@ -60,11 +68,26 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_motionReady) return;
+    _motionReady = true;
+    if (MediaQuery.of(context).disableAnimations) {
+      _intro.value = 1;
+    } else {
+      _intro.forward();
+      _idle.repeat(reverse: true);
+    }
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     _controller.dispose();
     _focus.dispose();
     _shake.dispose();
+    _intro.dispose();
+    _idle.dispose();
     super.dispose();
   }
 
@@ -173,6 +196,17 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
     );
   }
 
+  Widget _enter(int i, Widget child) {
+    final a = _stag[i];
+    return FadeTransition(
+      opacity: a,
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0, .06), end: Offset.zero).animate(a),
+        child: child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.of(context).disableAnimations;
@@ -193,41 +227,62 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('تفعيل التطبيق',
-                          style: TextStyle(
-                              color: AppColors.ivory, fontSize: 26, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 2),
-                      const Text('اختر خطتك ثم أدخل مفتاح الاشتراك',
-                          style: TextStyle(color: AppColors.sage, fontSize: 14)),
-                      const SizedBox(height: 22),
-                      _plansRow(reduce, dur),
-                      const SizedBox(height: 22),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 6),
-                        child: Text('مفتاح الاشتراك',
-                            style: TextStyle(
-                                color: AppColors.sage, fontSize: 12, fontWeight: FontWeight.w700)),
-                      ),
-                      const SizedBox(height: 6),
-                      _capsule(dur),
-                      _message(reduce),
-                      _unlockButton(reduce),
-                      if (widget.allowClose) ...[
-                        const SizedBox(height: 10),
-                        Center(
-                          child: SizedBox(
-                            height: 44,
-                            child: TextButton(
-                              onPressed: _unlocked ? null : () => Navigator.of(context).pop(),
-                              child: const Text('إغلاق',
-                                  style: TextStyle(
-                                      color: AppColors.teal,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700)),
-                            ),
-                          ),
+                      _enter(
+                        0,
+                        const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('تفعيل التطبيق',
+                                style: TextStyle(
+                                    color: AppColors.charcoal,
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w800)),
+                            SizedBox(height: 2),
+                            Text('اختر خطتك ثم أدخل مفتاح الاشتراك لتفعيل حسابك',
+                                style: TextStyle(color: AppColors.sage, fontSize: 14)),
+                          ],
                         ),
-                      ],
+                      ),
+                      const SizedBox(height: 22),
+                      _enter(1, _plansRow(reduce, dur)),
+                      const SizedBox(height: 22),
+                      _enter(
+                        2,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 6),
+                              child: Text('مفتاح الاشتراك',
+                                  style: TextStyle(
+                                      color: AppColors.charcoal,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800)),
+                            ),
+                            const SizedBox(height: 8),
+                            _capsule(dur, reduce),
+                            _message(reduce),
+                            _unlockButton(reduce),
+                            if (widget.allowClose) ...[
+                              const SizedBox(height: 10),
+                              Center(
+                                child: SizedBox(
+                                  height: 44,
+                                  child: TextButton(
+                                    onPressed:
+                                        _unlocked ? null : () => Navigator.of(context).pop(),
+                                    child: const Text('إغلاق',
+                                        style: TextStyle(
+                                            color: AppColors.sage,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700)),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -244,14 +299,14 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: SizedBox(
-        height: 186,
+        height: 190,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: _planCard(_Plan.weekly, 'الأسبوعية', reduce, dur)),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Expanded(child: _planCard(_Plan.monthly, 'الشهرية', reduce, dur)),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Expanded(child: _planCard(_Plan.yearly, 'السنوية', reduce, dur)),
           ],
         ),
@@ -270,7 +325,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
       child: AnimatedContainer(
         duration: dur,
         curve: Curves.easeOut,
-        margin: EdgeInsets.only(top: sel ? 0 : 5, bottom: sel ? 5 : 0),
+        margin: EdgeInsets.only(top: sel ? 0 : 9),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -278,31 +333,18 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
               child: AnimatedContainer(
                 duration: dur,
                 decoration: BoxDecoration(
+                  color: sel ? AppColors.teal.withOpacity(.06) : AppColors.panel2,
                   borderRadius: BorderRadius.circular(20),
-                  gradient: const LinearGradient(
-                    begin: Alignment(-.7, -1),
-                    end: Alignment(.7, 1),
-                    colors: [_kCardTop, _kCardMid, _kCardLow],
-                    stops: [0, .42, 1],
-                  ),
                   border: Border.all(
-                      color: sel ? _kMint : _kMint.withOpacity(.18), width: sel ? 2 : 1.5),
+                      color: sel ? AppColors.teal : AppColors.line, width: sel ? 2 : 1.5),
                   boxShadow: sel
                       ? [
-                          BoxShadow(color: _kMint.withOpacity(.22), spreadRadius: 4),
                           BoxShadow(
-                              color: _kCardLow.withOpacity(.9),
-                              blurRadius: 24,
-                              spreadRadius: -12,
-                              offset: const Offset(0, 16)),
+                              color: AppColors.teal.withOpacity(.16),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6)),
                         ]
-                      : [
-                          BoxShadow(
-                              color: _kCardLow.withOpacity(.8),
-                              blurRadius: 18,
-                              spreadRadius: -12,
-                              offset: const Offset(0, 10)),
-                        ],
+                      : null,
                 ),
               ),
             ),
@@ -313,30 +355,34 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
                   borderRadius: BorderRadius.circular(20),
                   onTap: () => _selectPlan(p),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 16, 4, 10),
+                    padding: const EdgeInsets.fromLTRB(6, 16, 6, 12),
                     child: Column(
                       children: [
-                        _planTitle(name),
+                        _planTitle(name, sel),
                         if (monthly) ...[
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 for (final f in const ['فواتير', 'منتجات', 'ديون', 'مبيعات'])
                                   SizedBox(
                                     height: 26,
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.check_rounded, size: 15, color: _kMint),
-                                        const SizedBox(width: 5),
                                         Expanded(
                                           child: Text(f,
                                               maxLines: 1,
-                                              style: const TextStyle(
-                                                  color: Colors.white, fontSize: 12.5)),
+                                              style: TextStyle(
+                                                  color: sel
+                                                      ? AppColors.charcoal
+                                                      : AppColors.sage,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600)),
                                         ),
+                                        const SizedBox(width: 4),
+                                        const Icon(Icons.check_rounded,
+                                            size: 16, color: AppColors.teal),
                                       ],
                                     ),
                                   ),
@@ -344,15 +390,10 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
                             ),
                           ),
                         ] else ...[
-                          const SizedBox(height: 10),
-                          _SpinningClock(size: 52, animate: !reduce),
-                          const SizedBox(height: 8),
-                          const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text('قريبًا',
-                                style: TextStyle(
-                                    color: _kSoft, fontSize: 13, fontWeight: FontWeight.w800)),
-                          ),
+                          const Spacer(),
+                          _SpinningClock(size: 46, animate: !reduce),
+                          const Spacer(),
+                          _soonPill(),
                         ],
                       ],
                     ),
@@ -375,15 +416,11 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
                       width: 26,
                       height: 26,
                       decoration: const BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.teal,
                         shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(color: AppColors.ink, spreadRadius: 3),
-                          BoxShadow(
-                              color: Color(0x99063A3A), blurRadius: 10, offset: Offset(0, 4)),
-                        ],
+                        boxShadow: [BoxShadow(color: AppColors.ink, spreadRadius: 3)],
                       ),
-                      child: const Icon(Icons.check_rounded, size: 17, color: AppColors.teal),
+                      child: const Icon(Icons.check_rounded, size: 17, color: Colors.white),
                     ),
                   ),
                 ),
@@ -395,33 +432,56 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
     );
   }
 
-  Widget _planTitle(String name) {
+  Widget _planTitle(String name, bool sel) {
+    final c = sel ? AppColors.charcoal : AppColors.sage;
     return Column(
       children: [
-        const Text('الخطة',
-            style: TextStyle(color: _kSoft, fontSize: 12, fontWeight: FontWeight.w700, height: 1.2)),
+        Text('الخطة',
+            style: TextStyle(color: c, fontSize: 15, fontWeight: FontWeight.w800, height: 1.25)),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(name,
-              style: const TextStyle(
-                  color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800, height: 1.25)),
+              style:
+                  TextStyle(color: c, fontSize: 15, fontWeight: FontWeight.w800, height: 1.25)),
         ),
       ],
     );
   }
 
-  // ───────────────────────── كبسولة المفتاح ─────────────────────────
-  Widget _capsule(Duration dur) {
+  Widget _soonPill() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE6E8E5),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: const FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('قريبًا',
+                style: TextStyle(
+                    color: AppColors.sage, fontSize: 12.5, fontWeight: FontWeight.w800)),
+            SizedBox(width: 4),
+            Icon(Icons.schedule_rounded, size: 14, color: AppColors.sage),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ───────────────────────── خانة المفتاح ─────────────────────────
+  Widget _capsule(Duration dur, bool reduce) {
     final enabled = _fieldEnabled;
     final wrong = _wrong && enabled;
     final active = enabled && (_focus.hasFocus || _complete);
-    Color border = const Color(0xFFBFC3C0);
+    Color border = AppColors.line;
     double bw = 1.5;
-    Color fill = Colors.white;
+    Color fill = AppColors.panel;
     List<BoxShadow> shadow = const [];
     if (!enabled) {
-      fill = const Color(0xFFECEDE9);
-      border = const Color(0xFFD5D8D4);
+      fill = AppColors.panel2;
     } else if (wrong) {
       border = _kRed;
       bw = 2;
@@ -429,20 +489,11 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
       shadow = [BoxShadow(color: _kRed.withOpacity(.14), spreadRadius: 4)];
     } else if (active) {
       border = AppColors.teal;
-      if (_focus.hasFocus) {
-        shadow = [BoxShadow(color: AppColors.teal.withOpacity(.12), spreadRadius: 4)];
-      }
+      bw = 2;
+      shadow = [
+        BoxShadow(color: AppColors.teal.withOpacity(_complete ? .16 : .12), spreadRadius: 4)
+      ];
     }
-
-    final Gradient circleGrad = wrong
-        ? const RadialGradient(
-            center: Alignment(-.4, -.5),
-            colors: [Color(0xFFE5484D), _kRed, _kRedDeep],
-            stops: [0, .62, 1])
-        : const RadialGradient(
-            center: Alignment(-.4, -.5),
-            colors: [Color(0xFF1B8E8C), AppColors.teal, AppColors.tealDeep],
-            stops: [0, .62, 1]);
 
     final capsule = Semantics(
       textField: true,
@@ -450,10 +501,10 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
       child: AnimatedContainer(
         duration: dur,
         height: 64,
-        padding: const EdgeInsets.symmetric(horizontal: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: fill,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: border, width: bw),
           boxShadow: shadow,
         ),
@@ -461,26 +512,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
           textDirection: TextDirection.ltr,
           child: Row(
             children: [
-              AnimatedContainer(
-                duration: dur,
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: enabled ? circleGrad : null,
-                  color: enabled ? null : const Color(0xFFC9CDCE),
-                  boxShadow: [
-                    BoxShadow(
-                        color: (wrong ? _kRed : _kTealHi).withOpacity(enabled ? .22 : 0),
-                        spreadRadius: 3),
-                  ],
-                ),
-                child: Center(
-                  child: enabled
-                      ? CustomPaint(size: const Size(28, 28), painter: _KeyGlyphPainter())
-                      : const Icon(Icons.lock_outline_rounded, size: 24, color: Color(0xFF3D4042)),
-                ),
-              ),
+              _keyBadge(enabled, wrong, reduce),
               const SizedBox(width: 12),
               Expanded(
                 child: TextField(
@@ -499,7 +531,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
                   onSubmitted: (_) => _submit(),
                   style: TextStyle(
                       color: wrong ? _kRedDeep : (enabled ? AppColors.charcoal : _kMute),
-                      fontSize: 17,
+                      fontSize: 18,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1),
                   decoration: InputDecoration(
@@ -508,7 +540,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
                     hintText: 'XXXX-XXXX-XXXX',
                     hintStyle: TextStyle(
                         color: enabled ? AppColors.sage : _kMute,
-                        fontSize: 17,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1),
                   ),
@@ -530,7 +562,41 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
     );
   }
 
-  // ───────────────────────── الرسالة تحت الكبسولة ─────────────────────────
+  /// شارة المفتاح: دائرة تركوازية فاتحة + مفتاح مزخرف مائل. بيتمايل بهدوء وهو
+  /// بانتظار الإدخال، وبيعدّل نفسه أفقيًا (كأنه انغرز بالقفل) لما المفتاح يكتمل.
+  Widget _keyBadge(bool enabled, bool wrong, bool reduce) {
+    final c = wrong ? _kRed : AppColors.teal;
+    return AnimatedBuilder(
+      animation: _idle,
+      builder: (_, __) {
+        final t = reduce ? .5 : _idle.value;
+        return Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: enabled ? c.withOpacity(.09) : const Color(0xFFE4E6E3),
+          ),
+          child: Center(
+            child: enabled
+                ? Transform.rotate(
+                    angle: (t - .5) * .16,
+                    child: AnimatedRotation(
+                      turns: _complete ? .125 : 0,
+                      duration: Duration(milliseconds: reduce ? 0 : 340),
+                      curve: Curves.easeOutBack,
+                      child: CustomPaint(
+                          size: const Size(32, 32), painter: _KeyGlyphPainter(c)),
+                    ),
+                  )
+                : const Icon(Icons.lock_outline_rounded, size: 23, color: Color(0xFF3D4042)),
+          ),
+        );
+      },
+    );
+  }
+
+  // ───────────────────────── الرسالة تحت الخانة ─────────────────────────
   Widget _message(bool reduce) {
     Widget child;
     if (_locked) {
@@ -542,6 +608,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
         icon: Icons.lock_outline_rounded,
         text: 'محاولات كثيرة خاطئة · حاول بعد ${_fmt(_lockoutSeconds)}',
         size: 13,
+        wide: true,
       );
     } else if (_wrong && _fieldEnabled) {
       child = _pill(
@@ -550,6 +617,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
         fg: Colors.white,
         icon: Icons.warning_amber_rounded,
         text: 'المفتاح غير صحيح',
+        wide: true,
       );
     } else if (_plan != _Plan.monthly) {
       child = const _Hint(
@@ -557,13 +625,19 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
           icon: Icons.schedule_rounded,
           text: 'هذه الخطة قريبًا · اختر الشهرية للتفعيل');
     } else if (_complete) {
-      child = const _Hint(
-          key: ValueKey('ok'), icon: Icons.check_rounded, text: 'المفتاح مكتمل', ok: true);
+      child = _pill(
+        key: 'ok',
+        bg: AppColors.teal.withOpacity(.10),
+        fg: AppColors.teal,
+        icon: Icons.check_rounded,
+        text: 'تم التحقق من صيغة المفتاح',
+        size: 13,
+      );
     } else {
       child = const _Hint(key: ValueKey('hint'), text: '12 خانة · أحرف إنكليزية وأرقام');
     }
     return SizedBox(
-      height: 60,
+      height: 58,
       child: Center(
         child: AnimatedSwitcher(
           duration: Duration(milliseconds: reduce ? 0 : 150),
@@ -581,18 +655,20 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
     required String text,
     Color? border,
     double size = 14,
+    bool wide = false,
   }) {
     return Container(
       key: ValueKey(key),
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      width: wide ? double.infinity : null,
+      constraints: const BoxConstraints(minHeight: 38),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(wide ? 14 : 999),
         border: border == null ? null : Border.all(color: border, width: 1.5),
       ),
       child: Row(
+        mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, size: 18, color: fg),
@@ -607,7 +683,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
     );
   }
 
-  // ───────────────────────── زر Unlock ─────────────────────────
+  // ───────────────────────── زر التفعيل ─────────────────────────
   Widget _unlockButton(bool reduce) {
     final enabled = _canSubmit;
     final on = enabled || _unlocked;
@@ -615,58 +691,55 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
     return Semantics(
       button: true,
       enabled: enabled,
-      label: 'فتح القفل',
+      label: 'تفعيل التطبيق',
       child: AnimatedContainer(
         duration: Duration(milliseconds: reduce ? 0 : 200),
-        height: 56,
+        height: 58,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          gradient: on
-              ? const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [_kTealHi, AppColors.teal])
-              : null,
-          color: on ? null : const Color(0xFFE4E6E3),
-          border: on ? null : Border.all(color: const Color(0xFFD5D8D4)),
+          borderRadius: BorderRadius.circular(18),
+          color: on ? AppColors.teal : AppColors.panel2,
+          border: on ? null : Border.all(color: AppColors.line, width: 1.5),
           boxShadow: on
               ? [
-                  const BoxShadow(color: AppColors.tealDeep, offset: Offset(0, 4)),
-                  if (_unlocked) BoxShadow(color: _kTealHi.withOpacity(.25), spreadRadius: 5),
+                  BoxShadow(
+                      color: AppColors.teal.withOpacity(.32),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8)),
+                  if (_unlocked) BoxShadow(color: AppColors.teal.withOpacity(.22), spreadRadius: 5),
                 ]
               : null,
         ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(18),
             onTap: enabled ? _submit : null,
             child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text('فتح القفل',
-                      style: TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    width: 26,
-                    height: 26,
-                    child: _submitting
-                        ? Padding(
-                            padding: const EdgeInsets.all(3),
-                            child: CircularProgressIndicator(strokeWidth: 2.4, color: fg),
-                          )
-                        : AnimatedSwitcher(
-                            duration: Duration(milliseconds: reduce ? 0 : 260),
-                            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                            child: Icon(
-                              _unlocked ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
-                              key: ValueKey(_unlocked),
-                              size: 24,
-                              color: fg,
-                            ),
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('تفعيل التطبيق',
+                    style: TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: _submitting
+                      ? Padding(
+                          padding: const EdgeInsets.all(3),
+                          child: CircularProgressIndicator(strokeWidth: 2.4, color: fg),
+                        )
+                      : AnimatedSwitcher(
+                          duration: Duration(milliseconds: reduce ? 0 : 260),
+                          transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                          child: Icon(
+                            _unlocked ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
+                            key: ValueKey(_unlocked),
+                            size: 24,
+                            color: fg,
                           ),
-                  ),
-                ],
+                        ),
+                ),
+              ],
             ),
           ),
         ),
@@ -678,24 +751,21 @@ class _ExpiryScreenState extends State<ExpiryScreen> with SingleTickerProviderSt
 class _Hint extends StatelessWidget {
   final IconData? icon;
   final String text;
-  final bool ok;
-  const _Hint({super.key, this.icon, required this.text, this.ok = false});
+  const _Hint({super.key, this.icon, required this.text});
 
   @override
   Widget build(BuildContext context) {
-    final c = ok ? AppColors.teal : _kMute;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 16, color: c),
+          Icon(icon, size: 16, color: _kMute),
           const SizedBox(width: 6),
         ],
         Flexible(
           child: Text(text,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                  color: c, fontSize: 12.5, fontWeight: ok ? FontWeight.w800 : FontWeight.w500)),
+              style: const TextStyle(color: _kMute, fontSize: 12.5, fontWeight: FontWeight.w500)),
         ),
       ],
     );
@@ -718,31 +788,43 @@ class _KeyFormatter extends TextInputFormatter {
   }
 }
 
-/// مفتاح كلاسيكي أفقي: حلقة بنقطة + ساق بسنّتين.
+/// مفتاح مزخرف مائل 45°: حلقة مزدوجة (إطار + ثقب)، ياقة، ساق، وسنّ بـ 3 أسنان.
 class _KeyGlyphPainter extends CustomPainter {
+  final Color color;
+  _KeyGlyphPainter(this.color);
+
   @override
   void paint(Canvas canvas, Size size) {
     final k = size.width / 24;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(-math.pi / 4);
+    canvas.translate(-size.width / 2, -size.height / 2);
     final stroke = Paint()
-      ..color = Colors.white
+      ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.9 * k
+      ..strokeWidth = 1.7 * k
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    canvas.drawCircle(Offset(6.8 * k, 12 * k), 3.9 * k, stroke);
-    canvas.drawCircle(Offset(6.8 * k, 12 * k), 1.2 * k, Paint()..color = Colors.white);
-    final shaft = Path()
-      ..moveTo(10.7 * k, 12 * k)
-      ..lineTo(21.2 * k, 12 * k)
-      ..moveTo(16.6 * k, 12 * k)
-      ..lineTo(16.6 * k, 15.6 * k)
-      ..moveTo(20 * k, 12 * k)
-      ..lineTo(20 * k, 14.6 * k);
-    canvas.drawPath(shaft, stroke);
+    canvas.drawCircle(Offset(5.6 * k, 12 * k), 4.6 * k, stroke);
+    canvas.drawCircle(Offset(5.6 * k, 12 * k), 1.6 * k, stroke);
+    final body = Path()
+      ..moveTo(10.2 * k, 12 * k)
+      ..lineTo(21.4 * k, 12 * k)
+      ..moveTo(12.8 * k, 10.1 * k)
+      ..lineTo(12.8 * k, 13.9 * k)
+      ..moveTo(16.2 * k, 12 * k)
+      ..lineTo(16.2 * k, 14.8 * k)
+      ..moveTo(18.8 * k, 12 * k)
+      ..lineTo(18.8 * k, 16.4 * k)
+      ..moveTo(21.4 * k, 12 * k)
+      ..lineTo(21.4 * k, 14.8 * k);
+    canvas.drawPath(body, stroke);
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _KeyGlyphPainter old) => old.color != color;
 }
 
 /// ساعة بحلقة منقّطة وعقارب تدور (ثابتة إذا "تقليل الحركة" شغّال).
@@ -805,13 +887,14 @@ class _ClockPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final r = size.width / 2;
-    // حلقة مخطّطة (نقاط)
-    final dot = Paint()..color = Colors.white.withOpacity(.5);
-    const n = 24;
-    for (var i = 0; i < n; i++) {
-      final a = i * 2 * math.pi / n;
-      canvas.drawCircle(c + Offset(math.cos(a), math.sin(a)) * (r - 3), 1.35, dot);
-    }
+    // حلقة خارجية رفيعة
+    canvas.drawCircle(
+        c,
+        r - 2,
+        Paint()
+          ..color = const Color(0xFFB9BDBB)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2);
     final k = size.width / 52;
     final hourA = (20 / 360 + t / 12) * 2 * math.pi;
     final minA = (100 / 360 + t) * 2 * math.pi;
@@ -820,17 +903,17 @@ class _ClockPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     canvas.drawLine(
         c,
-        c + Offset(math.sin(hourA), -math.cos(hourA)) * (11 * k),
+        c + Offset(math.sin(hourA), -math.cos(hourA)) * (10 * k),
         hand
-          ..color = Colors.white
+          ..color = const Color(0xFF8E9290)
           ..strokeWidth = 3 * k);
     canvas.drawLine(
         c,
-        c + Offset(math.sin(minA), -math.cos(minA)) * (16.5 * k),
+        c + Offset(math.sin(minA), -math.cos(minA)) * (15 * k),
         hand
-          ..color = _kMint
+          ..color = AppColors.teal
           ..strokeWidth = 2.4 * k);
-    canvas.drawCircle(c, 2.6 * k, Paint()..color = Colors.white);
+    canvas.drawCircle(c, 2.4 * k, Paint()..color = const Color(0xFF8E9290));
   }
 
   @override
