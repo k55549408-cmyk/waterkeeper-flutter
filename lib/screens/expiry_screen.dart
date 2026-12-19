@@ -263,23 +263,6 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                             _capsule(dur, reduce),
                             _message(reduce),
                             _unlockButton(reduce),
-                            if (widget.allowClose) ...[
-                              const SizedBox(height: 10),
-                              Center(
-                                child: SizedBox(
-                                  height: 44,
-                                  child: TextButton(
-                                    onPressed:
-                                        _unlocked ? null : () => Navigator.of(context).pop(),
-                                    child: const Text('إغلاق',
-                                        style: TextStyle(
-                                            color: AppColors.sage,
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w700)),
-                                  ),
-                                ),
-                              ),
-                            ],
                           ],
                         ),
                       ),
@@ -837,7 +820,7 @@ class _KeyGlyphPainter extends CustomPainter {
   bool shouldRepaint(covariant _KeyGlyphPainter old) => old.color != color;
 }
 
-/// ساعة بحلقة منقّطة وعقارب تدور (ثابتة إذا "تقليل الحركة" شغّال).
+/// ساعة بحلقة منقّطة وعقرب يدور بسرعة (ثابتة إذا "تقليل الحركة" شغّال).
 class _SpinningClock extends StatefulWidget {
   final double size;
   final bool animate;
@@ -849,7 +832,7 @@ class _SpinningClock extends StatefulWidget {
 
 class _SpinningClockState extends State<_SpinningClock> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 6));
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
 
   @override
   void initState() {
@@ -898,13 +881,12 @@ class _ClockPainter extends CustomPainter {
     final c = size.center(Offset.zero);
     final r = size.width / 2;
     // حلقة خارجية رفيعة
-    canvas.drawCircle(
-        c,
-        r - 2,
-        Paint()
-          ..color = const Color(0xFFB9BDBB)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.2);
+    final dot = Paint()..color = const Color(0xFFB9BDBB);
+    const dots = 28;
+    for (var i = 0; i < dots; i++) {
+      final a = i / dots * 2 * math.pi;
+      canvas.drawCircle(c + Offset(math.sin(a), -math.cos(a)) * (r - 2), 1.5, dot);
+    }
     final k = size.width / 52;
     final hourA = (20 / 360 + t / 12) * 2 * math.pi;
     final minA = (100 / 360 + t) * 2 * math.pi;
