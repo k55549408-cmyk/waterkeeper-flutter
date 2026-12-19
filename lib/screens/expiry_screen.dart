@@ -20,6 +20,16 @@ const _kRedDeep = Color(0xFF8E1B1B);
 const _kRedTint = Color(0xFFFDF1F0);
 const _kMute = Color(0xFF595C5E);
 
+// ألوان تصميم "ب": تركوازي عميق مع لمسات ذهبية خفيفة.
+const _kBg = Color(0xFFF3F7F6);
+const _kHeroTop = Color(0xFF0C6666);
+const _kHeroBottom = Color(0xFF063A3A);
+const _kGold = Color(0xFFC8A24B);
+const _kGoldSoft = Color(0xFFF6EAC8);
+const _kGoldInk = Color(0xFF6F5210);
+const _kEdge = Color(0xFFBBD5D1);
+const _kPlanLine = Color(0xFFDCE6E4);
+
 // حساب تلغرام للتواصل لطلب مفتاح اشتراك (بدون @). إذا فاضي بيختفي الزر.
 const _kSupportTelegram = 'virtual_market_offical_bot';
 
@@ -125,34 +135,45 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
 
   Widget _accountCard() {
     final title = _accName.isNotEmpty ? _accName : 'حسابك';
+    final active = _accStatus.startsWith('اشتراكك ساري');
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.panel,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.line, width: 1.2),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+              color: const Color(0xFF052F31).withOpacity(.18),
+              blurRadius: 26,
+              offset: const Offset(0, 12)),
+        ],
       ),
       child: Row(
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
-              color: AppColors.teal.withOpacity(.10),
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(15),
+              gradient: const LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [Color(0xFF0E7373), Color(0xFF052F31)],
+              ),
             ),
-            child: const Icon(Icons.storefront_rounded, color: AppColors.teal, size: 22),
+            child: const Icon(Icons.storefront_rounded, color: Colors.white, size: 24),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        color: AppColors.charcoal, fontSize: 15, fontWeight: FontWeight.w800)),
+                        color: AppColors.charcoal, fontSize: 15.5, fontWeight: FontWeight.w800)),
                 if (_accEmail.isNotEmpty)
                   Directionality(
                     textDirection: TextDirection.ltr,
@@ -161,20 +182,139 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                       child: Text(_accEmail,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: _kMute, fontSize: 12.5)),
+                          style: const TextStyle(color: _kMute, fontSize: 12)),
                     ),
                   ),
                 if (_accStatus.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(_accStatus,
-                      style: const TextStyle(
-                          color: AppColors.teal, fontSize: 13, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 7),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: active ? const Color(0xFFD3E9E5) : _kGoldSoft,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.schedule_rounded,
+                            size: 14, color: active ? AppColors.teal : _kGoldInk),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(_accStatus,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: active ? AppColors.teal : _kGoldInk,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  /// رأس الشاشة: تدرّج تركوازي عميق + حلقات ماء خفيفة + لوغو وعنوان،
+  /// وبطاقة الحساب نازلة نصفها فوق الرأس ونصفها تحته (ارتفاعها ثابت 108).
+  static const double _kCardH = 108;
+  static const double _kCardOverhang = 42;
+
+  Widget _hero(double topInset) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        ClipRRect(
+          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(34)),
+          child: Container(
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [_kHeroTop, _kHeroBottom],
+              ),
+            ),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: const Alignment(.9, -1),
+                        radius: .9,
+                        colors: [_kGold.withOpacity(.18), _kGold.withOpacity(0)],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: -10,
+                  top: -10,
+                  child: IgnorePointer(child: CustomPaint(painter: _RipplePainter())),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                      20, topInset + 18, 20, _kCardH - _kCardOverhang + 18),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                                color: Colors.black.withOpacity(.25),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6)),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.asset('assets/images/app_icon.png',
+                              width: 50,
+                              height: 50,
+                              errorBuilder: (_, __, ___) => const SizedBox(width: 50, height: 50)),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('تفعيل التطبيق',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w800)),
+                            SizedBox(height: 4),
+                            Text('اختر خطتك ثم أدخل مفتاح الاشتراك لتفعيل حسابك',
+                                style: TextStyle(
+                                    color: Color(0xFFBCDCD8), fontSize: 12.5, height: 1.5)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: -_kCardOverhang,
+          height: _kCardH,
+          child: _accountCard(),
+        ),
+      ],
     );
   }
 
@@ -318,112 +458,147 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
     );
   }
 
+  Widget _helpButton() {
+    return SizedBox(
+      height: 50,
+      child: OutlinedButton.icon(
+        onPressed: _unlocked ? null : _openSupport,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white.withOpacity(.8),
+          foregroundColor: AppColors.teal,
+          side: const BorderSide(color: _kEdge, width: 1.5),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ),
+        icon: const Icon(Icons.send_rounded, size: 19, color: AppColors.teal),
+        label: const Text('كيف أحصل على مفتاح؟',
+            style: TextStyle(
+                color: AppColors.teal, fontSize: 14.5, fontWeight: FontWeight.w800)),
+      ),
+    );
+  }
+
+  /// أسفل الشاشة: زر طلب المفتاح فوق زر التفعيل (الإجراء الأساسي بآخر الشاشة).
+  Widget _bottomBar(bool reduce) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_kSupportTelegram.isNotEmpty) ...[
+          _helpButton(),
+          const SizedBox(height: 12),
+        ],
+        _unlockButton(reduce),
+        if (widget.allowClose) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: SizedBox(
+              height: 44,
+              child: TextButton(
+                onPressed: _unlocked ? null : () => Navigator.of(context).pop(),
+                child: const Text('إغلاق',
+                    style: TextStyle(
+                        color: AppColors.sage, fontSize: 14, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.of(context).disableAnimations;
     final dur = Duration(milliseconds: reduce ? 0 : 200);
-    return LuxuryBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: AnimatedOpacity(
+    final mq = MediaQuery.of(context);
+    // مع الكيبورد المفتوح بينزل الشريط السفلي داخل المحتوى القابل للتمرير
+    // حتى ما ياكل مساحة الشاشة.
+    final keyboardOpen = mq.viewInsets.bottom > 0;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+      child: ColoredBox(
+        color: _kBg,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: AnimatedOpacity(
             opacity: _fading ? 0 : 1,
             duration: Duration(milliseconds: reduce ? 0 : 250),
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _enter(
-                        0,
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: Image.asset('assets/images/app_icon.png',
-                                  width: 48,
-                                  height: 48,
-                                  errorBuilder: (_, __, ___) => const SizedBox(width: 48, height: 48)),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text('تفعيل التطبيق',
-                                style: TextStyle(
-                                    color: AppColors.charcoal,
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w800)),
-                            const SizedBox(height: 2),
-                            const Text('اختر خطتك ثم أدخل مفتاح الاشتراك لتفعيل حسابك',
-                                style: TextStyle(color: AppColors.sage, fontSize: 14)),
-                            const SizedBox(height: 16),
-                            _accountCard(),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-                      _enter(1, _plansRow(reduce, dur)),
-                      const SizedBox(height: 22),
-                      _enter(
-                        2,
-                        Column(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 6),
-                              child: Text('مفتاح الاشتراك',
-                                  style: TextStyle(
-                                      color: AppColors.charcoal,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800)),
+                            _enter(0, _hero(mq.padding.top)),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const SizedBox(height: _kCardOverhang + 24),
+                                  _enter(
+                                    1,
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        const Padding(
+                                          padding: EdgeInsets.symmetric(horizontal: 4),
+                                          child: Text('اختر خطتك',
+                                              style: TextStyle(
+                                                  color: AppColors.charcoal,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w800)),
+                                        ),
+                                        _plansRow(reduce, dur),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 24),
+                                  _enter(
+                                    2,
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        const Padding(
+                                          padding: EdgeInsets.symmetric(horizontal: 4),
+                                          child: Text('مفتاح الاشتراك',
+                                              style: TextStyle(
+                                                  color: AppColors.charcoal,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w800)),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        _capsule(dur, reduce),
+                                        _message(reduce),
+                                      ],
+                                    ),
+                                  ),
+                                  if (keyboardOpen) ...[
+                                    const SizedBox(height: 20),
+                                    _bottomBar(reduce),
+                                  ],
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: 8),
-                            _capsule(dur, reduce),
-                            _message(reduce),
-                            _unlockButton(reduce),
-                            if (_kSupportTelegram.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Center(
-                                child: SizedBox(
-                                  height: 48,
-                                  child: TextButton.icon(
-                                    onPressed: _unlocked ? null : _openSupport,
-                                    icon: const Icon(Icons.send_rounded,
-                                        size: 18, color: AppColors.teal),
-                                    label: const Text('كيف أحصل على مفتاح؟',
-                                        style: TextStyle(
-                                            color: AppColors.teal,
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w800)),
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (widget.allowClose) ...[
-                              const SizedBox(height: 10),
-                              Center(
-                                child: SizedBox(
-                                  height: 44,
-                                  child: TextButton(
-                                    onPressed:
-                                        _unlocked ? null : () => Navigator.of(context).pop(),
-                                    child: const Text('إغلاق',
-                                        style: TextStyle(
-                                            color: AppColors.sage,
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w700)),
-                                  ),
-                                ),
-                              ),
-                            ],
                           ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    if (!keyboardOpen)
+                      SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                          child: _bottomBar(reduce),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -436,16 +611,16 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
   // ───────────────────────── الخطط الثلاث ─────────────────────────
   Widget _plansRow(bool reduce, Duration dur) {
     return Padding(
-      padding: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.only(top: 18),
       child: SizedBox(
-        height: 190,
+        height: 196,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: _planCard(_Plan.weekly, 'الأسبوعية', reduce, dur)),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(child: _planCard(_Plan.monthly, 'الشهرية', reduce, dur)),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(child: _planCard(_Plan.yearly, 'السنوية', reduce, dur)),
           ],
         ),
@@ -472,16 +647,23 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
               child: AnimatedContainer(
                 duration: dur,
                 decoration: BoxDecoration(
-                  color: sel ? AppColors.teal.withOpacity(.06) : AppColors.panel2,
-                  borderRadius: BorderRadius.circular(20),
+                  gradient: sel
+                      ? const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.white, Color(0xFFE6F3F1)],
+                        )
+                      : null,
+                  color: sel ? null : Colors.white.withOpacity(.55),
+                  borderRadius: BorderRadius.circular(22),
                   border: Border.all(
-                      color: sel ? AppColors.teal : AppColors.line, width: sel ? 2 : 1.5),
+                      color: sel ? AppColors.teal : _kPlanLine, width: sel ? 2 : 1.5),
                   boxShadow: sel
                       ? [
                           BoxShadow(
-                              color: AppColors.teal.withOpacity(.16),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6)),
+                              color: AppColors.teal.withOpacity(.18),
+                              blurRadius: 26,
+                              offset: const Offset(0, 14)),
                         ]
                       : null,
                 ),
@@ -491,10 +673,10 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
                   onTap: () => _selectPlan(p),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 16, 6, 12),
+                    padding: const EdgeInsets.fromLTRB(6, 18, 6, 12),
                     child: Column(
                       children: [
                         _planTitle(name, sel),
@@ -506,9 +688,23 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                               children: [
                                 for (final f in const ['فواتير', 'منتجات', 'ديون', 'مبيعات'])
                                   SizedBox(
-                                    height: 26,
+                                    height: 28,
                                     child: Row(
                                       children: [
+                                        Container(
+                                          width: 19,
+                                          height: 19,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: sel
+                                                ? const Color(0xFFD3E9E5)
+                                                : AppColors.panel2,
+                                          ),
+                                          child: Icon(Icons.check_rounded,
+                                              size: 13,
+                                              color: sel ? AppColors.teal : AppColors.sage),
+                                        ),
+                                        const SizedBox(width: 7),
                                         Expanded(
                                           child: Text(f,
                                               maxLines: 1,
@@ -516,12 +712,9 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                                                   color: sel
                                                       ? AppColors.charcoal
                                                       : AppColors.sage,
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w600)),
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w700)),
                                         ),
-                                        const SizedBox(width: 4),
-                                        const Icon(Icons.check_rounded,
-                                            size: 16, color: AppColors.teal),
                                       ],
                                     ),
                                   ),
@@ -540,9 +733,9 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                 ),
               ),
             ),
-            // علامة الصح على الخطة المختارة
+            // علامة الصح الذهبية على الخطة المختارة
             Positioned(
-              top: -13,
+              top: -14,
               left: 0,
               right: 0,
               child: IgnorePointer(
@@ -552,14 +745,22 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                     duration: dur,
                     curve: Curves.easeOutBack,
                     child: Container(
-                      width: 26,
-                      height: 26,
+                      width: 28,
+                      height: 28,
                       decoration: const BoxDecoration(
-                        color: AppColors.teal,
                         shape: BoxShape.circle,
-                        boxShadow: [BoxShadow(color: AppColors.ink, spreadRadius: 3)],
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFE6C873), Color(0xFFC29A3C)],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                              color: Color(0x80C29A3C), blurRadius: 10, offset: Offset(0, 4)),
+                          BoxShadow(color: _kBg, spreadRadius: 2.5),
+                        ],
                       ),
-                      child: const Icon(Icons.check_rounded, size: 17, color: Colors.white),
+                      child: const Icon(Icons.check_rounded, size: 18, color: Colors.white),
                     ),
                   ),
                 ),
@@ -572,16 +773,15 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
   }
 
   Widget _planTitle(String name, bool sel) {
-    final c = sel ? AppColors.charcoal : AppColors.sage;
+    final c = sel ? AppColors.charcoal : const Color(0xFF46595A);
     return Column(
       children: [
         Text('الخطة',
-            style: TextStyle(color: c, fontSize: 15, fontWeight: FontWeight.w800, height: 1.25)),
+            style: TextStyle(color: AppColors.sage, fontSize: 11, height: 1.3)),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(name,
-              style:
-                  TextStyle(color: c, fontSize: 15, fontWeight: FontWeight.w800, height: 1.25)),
+              style: TextStyle(color: c, fontSize: 16, fontWeight: FontWeight.w800, height: 1.3)),
         ),
       ],
     );
@@ -591,7 +791,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFE6E8E5),
+        color: AppColors.teal.withOpacity(.08),
         borderRadius: BorderRadius.circular(999),
       ),
       child: const FittedBox(
@@ -615,7 +815,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
     final enabled = _fieldEnabled;
     final wrong = _wrong && enabled;
     final active = enabled && (_focus.hasFocus || _complete);
-    Color border = AppColors.line;
+    Color border = _kEdge;
     double bw = 1.5;
     Color fill = AppColors.panel;
     List<BoxShadow> shadow = const [];
@@ -639,11 +839,11 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
       label: 'مفتاح الاشتراك، 12 خانة',
       child: AnimatedContainer(
         duration: dur,
-        height: 64,
+        height: 66,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: fill,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(color: border, width: bw),
           boxShadow: shadow,
         ),
@@ -833,25 +1033,33 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
       label: 'تفعيل التطبيق',
       child: AnimatedContainer(
         duration: Duration(milliseconds: reduce ? 0 : 200),
-        height: 58,
+        height: 60,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          color: on ? AppColors.teal : AppColors.panel2,
+          borderRadius: BorderRadius.circular(22),
+          gradient: on
+              ? const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [_kHeroTop, _kHeroBottom],
+                )
+              : null,
+          color: on ? null : AppColors.panel2,
           border: on ? null : Border.all(color: AppColors.line, width: 1.5),
           boxShadow: on
               ? [
                   BoxShadow(
-                      color: AppColors.teal.withOpacity(.32),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8)),
+                      color: _kHeroBottom.withOpacity(.3),
+                      blurRadius: 24,
+                      offset: const Offset(0, 12)),
                   if (_unlocked) BoxShadow(color: AppColors.teal.withOpacity(.22), spreadRadius: 5),
+                  const BoxShadow(color: _kGold, offset: Offset(0, 2.5)),
                 ]
               : null,
         ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(22),
             onTap: enabled ? _submit : null,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -974,6 +1182,27 @@ class _KeyGlyphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _KeyGlyphPainter old) => old.color != color;
+}
+
+/// حلقات ماء خفيفة بزاوية الرأس (من فكرة قطرة اللوغو).
+class _RipplePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const radii = [60.0, 105.0, 150.0, 195.0, 240.0];
+    const alphas = [.09, .07, .055, .04, .03];
+    for (var i = 0; i < radii.length; i++) {
+      canvas.drawCircle(
+          Offset.zero,
+          radii[i],
+          Paint()
+            ..color = Colors.white.withOpacity(alphas[i])
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RipplePainter old) => false;
 }
 
 /// ساعة بحلقة منقّطة وعقارب تدور (ثابتة إذا "تقليل الحركة" شغّال).
