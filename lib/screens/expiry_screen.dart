@@ -20,7 +20,7 @@ const _kRedTint = Color(0xFFFDF1F0);
 const _kMute = Color(0xFF595C5E);
 
 // حساب تلغرام للتواصل لطلب مفتاح اشتراك (بدون @). إذا فاضي بيختفي الزر.
-const _kSupportTelegram = '';
+const _kSupportTelegram = 'virtual_market_offical_bot';
 
 class ExpiryScreen extends StatefulWidget {
   final VoidCallback onActivated;
@@ -107,8 +107,12 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
 
   Future<void> _openSupport() async {
     try {
-      await launchUrl(Uri.parse('https://t.me/$_kSupportTelegram'),
-          mode: LaunchMode.externalApplication);
+      // معرّف الحساب بيروح مع /start عشان صاحب التطبيق يعرف مين الطالب.
+      final key = await SubscriptionService.instance.getAccountKey();
+      final ok = RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(key);
+      final uri = Uri.parse(
+          'https://t.me/$_kSupportTelegram${ok ? '?start=$key' : ''}');
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {}
   }
 
