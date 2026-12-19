@@ -586,7 +586,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                       duration: Duration(milliseconds: reduce ? 0 : 340),
                       curve: Curves.easeOutBack,
                       child: CustomPaint(
-                          size: const Size(32, 32), painter: _KeyGlyphPainter(c)),
+                          size: const Size(34, 34), painter: _KeyGlyphPainter(c)),
                     ),
                   )
                 : const Icon(Icons.lock_outline_rounded, size: 23, color: Color(0xFF3D4042)),
@@ -795,31 +795,39 @@ class _KeyGlyphPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final k = size.width / 24;
+    // مفتاح بحلقة دائرية ونقطة بالمنتصف وساق بسنّين، مرسوم على شبكة 64×64.
+    final k = size.width / 64;
     canvas.save();
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.rotate(-math.pi / 4);
-    canvas.translate(-size.width / 2, -size.height / 2);
-    final stroke = Paint()
+    canvas.scale(k);
+    canvas.translate(-1.5, 1.5); // توسيط بصري للمفتاح داخل الشارة
+    canvas.translate(42, 22);
+    canvas.rotate(3 * math.pi / 4);
+
+    final shapes = <Path>[
+      Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: 12)),
+      Path()
+        ..addRRect(RRect.fromLTRBR(8, -3.6, 42, 3.6, const Radius.circular(3.6))),
+      Path()
+        ..addRRect(RRect.fromLTRBR(26, -9, 31.5, 0, const Radius.circular(1.6))),
+      Path()
+        ..addRRect(RRect.fromLTRBR(35, -7.5, 40, 0, const Radius.circular(1.6))),
+    ];
+
+    final edge = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.7 * k
-      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 6
       ..strokeJoin = StrokeJoin.round;
-    canvas.drawCircle(Offset(5.6 * k, 12 * k), 4.6 * k, stroke);
-    canvas.drawCircle(Offset(5.6 * k, 12 * k), 1.6 * k, stroke);
-    final body = Path()
-      ..moveTo(10.2 * k, 12 * k)
-      ..lineTo(21.4 * k, 12 * k)
-      ..moveTo(12.8 * k, 10.1 * k)
-      ..lineTo(12.8 * k, 13.9 * k)
-      ..moveTo(16.2 * k, 12 * k)
-      ..lineTo(16.2 * k, 14.8 * k)
-      ..moveTo(18.8 * k, 12 * k)
-      ..lineTo(18.8 * k, 16.4 * k)
-      ..moveTo(21.4 * k, 12 * k)
-      ..lineTo(21.4 * k, 14.8 * k);
-    canvas.drawPath(body, stroke);
+    final fill = Paint()
+      ..color = Color.alphaBlend(color.withOpacity(.2), Colors.white)
+      ..style = PaintingStyle.fill;
+    for (final sh in shapes) {
+      canvas.drawPath(sh, edge);
+    }
+    for (final sh in shapes) {
+      canvas.drawPath(sh, fill);
+    }
+    canvas.drawCircle(Offset.zero, 3.4, Paint()..color = color);
     canvas.restore();
   }
 
