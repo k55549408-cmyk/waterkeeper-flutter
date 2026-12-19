@@ -795,7 +795,7 @@ class _KeyGlyphPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // مفتاح بحلقة دائرية ونقطة بالمنتصف وساق بسنّين، مرسوم على شبكة 64×64.
+    // مفتاح بحلقة دائرية وفتحة مجوّفة بالمنتصف وساق بسنّين، مرسوم على شبكة 64×64.
     final k = size.width / 64;
     canvas.save();
     canvas.scale(k);
@@ -827,7 +827,9 @@ class _KeyGlyphPainter extends CustomPainter {
     for (final sh in shapes) {
       canvas.drawPath(sh, fill);
     }
-    canvas.drawCircle(Offset.zero, 3.4, Paint()..color = color);
+    // حلقة مجوّفة بدل النقطة: إطار بنفس اللون ومنتصفها أبيض
+    canvas.drawCircle(Offset.zero, 5, Paint()..color = color);
+    canvas.drawCircle(Offset.zero, 2.6, Paint()..color = Colors.white);
     canvas.restore();
   }
 
