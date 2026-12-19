@@ -118,6 +118,20 @@ class StoreDirectoryService {
 
   /// يرجّع true فقط إذا رد الـWorker بنجاح (2xx). سابقًا كانت ما بتفحص الرد
   /// أبدًا، فأي فشل (500، timeout) كان يضيع بصمت وتضل الحالة بالدليل قديمة.
+  /// يسجّل اسم المتجر وإيميله ومعرّف حسابه عند الـ Worker قبل ما يفتح التاجر
+  /// بوت الدعم، حتى يوصل صاحب التطبيق طلب فيه هالمعلومات. فشله ما بيمنع الفتح.
+  Future<bool> registerSupportInfo({
+    required String uid,
+    required String name,
+    required String email,
+  }) async {
+    try {
+      return await _post('/support/info', {'uid': uid, 'name': name, 'email': email});
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> _post(String path, Map<String, Object?> body) async {
     final res = await http
         .post(

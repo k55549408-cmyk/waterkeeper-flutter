@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../services/local_store_service.dart';
 import '../services/renewal_code.dart';
+import '../services/store_directory_service.dart';
 import '../services/sound_service.dart';
 import '../services/subscription_service.dart';
 import '../theme.dart';
@@ -110,6 +111,12 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
       // معرّف الحساب بيروح مع /start عشان صاحب التطبيق يعرف مين الطالب.
       final key = await SubscriptionService.instance.getAccountKey();
       final ok = RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(key);
+      if (ok) {
+        // الاسم والإيميل بيوصلوا لصاحب التطبيق عن طريق الـ Worker (الرابط ما بيتسع).
+        await StoreDirectoryService.instance
+            .registerSupportInfo(uid: key, name: _accName, email: _accEmail)
+            .timeout(const Duration(seconds: 4), onTimeout: () => false);
+      }
       final uri = Uri.parse(
           'https://t.me/$_kSupportTelegram${ok ? '?start=$key' : ''}');
       await launchUrl(uri, mode: LaunchMode.externalApplication);
