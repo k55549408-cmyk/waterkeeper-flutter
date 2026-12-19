@@ -536,7 +536,14 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                       letterSpacing: 1),
                   decoration: InputDecoration(
                     isCollapsed: true,
+                    filled: false,
+                    contentPadding: EdgeInsets.zero,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
                     hintText: 'XXXX-XXXX-XXXX',
                     hintStyle: TextStyle(
                         color: enabled ? AppColors.sage : _kMute,
