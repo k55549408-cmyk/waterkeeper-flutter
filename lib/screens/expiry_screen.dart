@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../services/auth_service.dart';
+import '../services/local_store_service.dart';
 import '../services/renewal_code.dart';
 import '../services/sound_service.dart';
 import '../services/subscription_service.dart';
@@ -15,6 +18,9 @@ const _kRed = Color(0xFFC62828);
 const _kRedDeep = Color(0xFF8E1B1B);
 const _kRedTint = Color(0xFFFDF1F0);
 const _kMute = Color(0xFF595C5E);
+
+// حساب تلغرام للتواصل لطلب مفتاح اشتراك (بدون @). إذا فاضي بيختفي الزر.
+const _kSupportTelegram = '';
 
 class ExpiryScreen extends StatefulWidget {
   final VoidCallback onActivated;
@@ -52,6 +58,11 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
   bool _unlocked = false;
   bool _fading = false;
 
+  // معلومات الحساب المعروضة أعلى الشاشة.
+  String _accName = '';
+  String _accEmail = '';
+  String _accStatus = '';
+
   // القفل المؤقت: منخزّن بالجهاز كوقت انتهاء (مو عدّاد)، فلو سكّر التطبيق
   // وفتحه بيكمّل من مكانه وما بيتصفّر.
   int _lockoutUntilMs = 0;
@@ -65,6 +76,95 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
       if (mounted) setState(() {});
     });
     _checkLockout();
+    _loadInfo();
+  }
+
+  Future<void> _loadInfo() async {
+    try {
+      final local = LocalStoreService.instance;
+      final name = ((await local.getString(StorageKeys.username)) ?? '').trim();
+      final raw = await local.getString(StorageKeys.expiryDate);
+      final d = DateTime.tryParse(raw ?? '');
+      String status;
+      if (d == null || d.year <= 2001) {
+        status = raw == 'stopped' ? 'اشتراكك موقوف' : 'لم يُفعَّل اشتراكك بعد';
+      } else {
+        final day = '${d.year.toString().padLeft(4, '0')}-'
+            '${d.month.toString().padLeft(2, '0')}-'
+            '${d.day.toString().padLeft(2, '0')}';
+        status = DateTime.now().isAfter(d)
+            ? 'انتهى اشتراكك بتاريخ $day'
+            : 'اشتراكك ساري حتى $day';
+      }
+      if (!mounted) return;
+      setState(() {
+        _accName = name;
+        _accEmail = AuthService.instance.email ?? '';
+        _accStatus = status;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _openSupport() async {
+    try {
+      await launchUrl(Uri.parse('https://t.me/$_kSupportTelegram'),
+          mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  Widget _accountCard() {
+    final title = _accName.isNotEmpty ? _accName : 'حسابك';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: AppColors.panel,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.line, width: 1.2),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.teal.withOpacity(.10),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.storefront_rounded, color: AppColors.teal, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: AppColors.charcoal, fontSize: 15, fontWeight: FontWeight.w800)),
+                if (_accEmail.isNotEmpty)
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(_accEmail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: _kMute, fontSize: 12.5)),
+                    ),
+                  ),
+                if (_accStatus.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(_accStatus,
+                      style: const TextStyle(
+                          color: AppColors.teal, fontSize: 13, fontWeight: FontWeight.w700)),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -229,17 +329,27 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                     children: [
                       _enter(
                         0,
-                        const Column(
+                        Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('تفعيل التطبيق',
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Image.asset('assets/images/app_icon.png',
+                                  width: 48,
+                                  height: 48,
+                                  errorBuilder: (_, __, ___) => const SizedBox(width: 48, height: 48)),
+                            ),
+                            const SizedBox(height: 12),
+                            const Text('تفعيل التطبيق',
                                 style: TextStyle(
                                     color: AppColors.charcoal,
                                     fontSize: 28,
                                     fontWeight: FontWeight.w800)),
-                            SizedBox(height: 2),
-                            Text('اختر خطتك ثم أدخل مفتاح الاشتراك لتفعيل حسابك',
+                            const SizedBox(height: 2),
+                            const Text('اختر خطتك ثم أدخل مفتاح الاشتراك لتفعيل حسابك',
                                 style: TextStyle(color: AppColors.sage, fontSize: 14)),
+                            const SizedBox(height: 16),
+                            _accountCard(),
                           ],
                         ),
                       ),
@@ -263,6 +373,24 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                             _capsule(dur, reduce),
                             _message(reduce),
                             _unlockButton(reduce),
+                            if (_kSupportTelegram.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Center(
+                                child: SizedBox(
+                                  height: 48,
+                                  child: TextButton.icon(
+                                    onPressed: _unlocked ? null : _openSupport,
+                                    icon: const Icon(Icons.send_rounded,
+                                        size: 18, color: AppColors.teal),
+                                    label: const Text('كيف أحصل على مفتاح؟',
+                                        style: TextStyle(
+                                            color: AppColors.teal,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800)),
+                                  ),
+                                ),
+                              ),
+                            ],
                             if (widget.allowClose) ...[
                               const SizedBox(height: 10),
                               Center(
