@@ -625,14 +625,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
           icon: Icons.schedule_rounded,
           text: 'هذه الخطة قريبًا · اختر الشهرية للتفعيل');
     } else if (_complete) {
-      child = _pill(
-        key: 'ok',
-        bg: AppColors.teal.withOpacity(.10),
-        fg: AppColors.teal,
-        icon: Icons.check_rounded,
-        text: 'تم التحقق من صيغة المفتاح',
-        size: 13,
-      );
+      child = const SizedBox.shrink(key: ValueKey('complete'));
     } else {
       child = const _Hint(key: ValueKey('hint'), text: '12 خانة · أحرف إنكليزية وأرقام');
     }
