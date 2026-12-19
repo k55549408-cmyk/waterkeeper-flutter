@@ -320,6 +320,9 @@ class SubscriptionService {
           logDiag('sync: رجّعنا الاسم من السيرفر');
         }
       }
+      if (!doc.metadata.isFromCache) {
+        await reconcileRenewalSerial(deviceId, status.renewalSerial);
+      }
       if (status.activeUntil != null) {
         await _local.setString(StorageKeys.expiryDate, status.activeUntil!);
       } else {
@@ -416,6 +419,42 @@ class SubscriptionService {
 
   Future<String?> getUpdateDownloadUrl() => _local.getString(_updateUrlKey);
 
+  // ---------- الرقم التسلسلي لرمز التجديد ----------
+  /// النسخة المحلية ("مفتاح الحساب|الرقم"): لو كانت لحساب ثاني بتعتبر 0.
+  Future<int> getLocalRenewalSerial(String accountKey) async {
+    final raw = await _local.getString(StorageKeys.renewalSerial);
+    if (raw == null) return 0;
+    final i = raw.lastIndexOf('|');
+    if (i < 0 || raw.substring(0, i) != accountKey) return 0;
+    return int.tryParse(raw.substring(i + 1)) ?? 0;
+  }
+
+  /// بتزيد بس: ما بتنزّل الرقم أبدًا.
+  Future<void> _saveLocalRenewalSerial(String accountKey, int n) async {
+    if (n <= await getLocalRenewalSerial(accountKey)) return;
+    await _local.setString(StorageKeys.renewalSerial, '$accountKey|$n');
+  }
+
+  /// كتابة الرقم لفايرستور (حقل لحاله). الفشل مو مشكلة: بتنعاد بالمزامنة التالية.
+  Future<void> _pushRenewalSerial(String accountKey, int n) async {
+    try {
+      await FirestoreService.instance.setRenewalSerial(accountKey, n);
+    } catch (e) {
+      logDiag('تجديد: تعذّر كتابة الرقم التسلسلي، بتنعاد لاحقًا');
+    }
+  }
+
+  /// بتنادى من كل مزامنة/مستمع فوري بقيمة السيرفر: منرفع النسخة المحلية لو
+  /// السيرفر أعلى، ولو المحلي أعلى (كتابة سابقة فشلت) منكمّلها.
+  Future<void> reconcileRenewalSerial(String accountKey, int remote) async {
+    final local = await getLocalRenewalSerial(accountKey);
+    if (remote > local) {
+      await _saveLocalRenewalSerial(accountKey, remote);
+    } else if (local == remote + 1) {
+      await _pushRenewalSerial(accountKey, local);
+    }
+  }
+
   // ---------- محاولات وقفل مؤقت لرمز التجديد ----------
   Future<int> _getInt(String key) async =>
       int.tryParse(await _local.getString(key) ?? '0') ?? 0;
@@ -446,14 +485,24 @@ class SubscriptionService {
           ((until - DateTime.now().millisecondsSinceEpoch) / 1000).ceil();
       return RenewalResult(success: false, lockoutSeconds: remaining);
     }
-    // الرمز مرتبط بحساب هالعميل وبتاريخ انتهائه الحالي (انظر renewal_code.dart)،
-    // فالتحقق محلي بالكامل وما بيلزم أي مزامنة أو قراءة من السيرفر.
+    // الرمز مرتبط بحساب هالعميل وبالرقم التسلسلي للتجديد (انظر renewal_code.dart).
+    // الرقم الفعّال = الأكبر بين النسخة المحلية والسيرفر (لو في نت)، فمسح بيانات
+    // التطبيق أو إعادة التثبيت ما بيرجّعوا رمز قديم للحياة.
     final accountKey = await getAccountKey();
-    final expiry = await _local.getString(StorageKeys.expiryDate);
-    if (RenewalCode.matches(input, accountKey, expiry)) {
+    var serial = await getLocalRenewalSerial(accountKey);
+    final remote =
+        await FirestoreService.instance.fetchRenewalSerialFromServer(accountKey);
+    if (remote != null && remote > serial) {
+      serial = remote;
+      await _saveLocalRenewalSerial(accountKey, remote);
+    }
+    if (RenewalCode.matches(input, accountKey, serial)) {
       await setRenewalAttempts(0);
       await setRenewalLockoutRound(0);
+      // أولًا منحرق الرمز محليًا (قبل أي شي ثاني) حتى لو انقطع التطبيق بالنص.
+      await _saveLocalRenewalSerial(accountKey, serial + 1);
       await extendExpiryOneMonth();
+      await _pushRenewalSerial(accountKey, serial + 1);
       return RenewalResult(success: true);
     }
     final attempts = await getRenewalAttempts() + 1;

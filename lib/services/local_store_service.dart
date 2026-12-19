@@ -51,6 +51,9 @@ class StorageKeys {
   // آخر رقم فريد انكتب فعليًا لمستند الحساب بفايرستور ("حساب|رقم") — حتى ما
   // نكتبه من جديد بكل مرة (كل كتابة بتنحسب من الحصة المجانية).
   static const reportedUniqueCode = 'waterkeeper_reported_unique_code_v1';
+  // الرقم التسلسلي لرمز التجديد ("مفتاح الحساب|الرقم") — نسخة محلية بتزيد بس
+  // (الأصل بفايرستور: renewal_serial). انظر renewal_code.dart.
+  static const renewalSerial = 'waterkeeper_renewal_serial_v1';
 }
 
 class LocalStoreService {

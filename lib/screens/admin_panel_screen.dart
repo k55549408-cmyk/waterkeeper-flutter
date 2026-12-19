@@ -743,27 +743,19 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     );
   }
 
-  /// رمز التجديد الخاص بهالعميل (يتولّد محليًا من معرّفه وتاريخ انتهائه الحالي).
-  /// بيشتغل مرة وحدة وللعميل هذا فقط؛ بعد ما يجدّد بيتغيّر الرمز تلقائيًا.
+  /// رمز التجديد الخاص بهالعميل (يتولّد محليًا من معرّفه + الرقم التسلسلي).
+  /// بيشتغل مرة وحدة وللعميل هذا فقط؛ بعد التجديد الرقم بيزيد والرمز بيموت
+  /// للأبد حتى لو انعمل إيقاف أو رجع تاريخ الانتهاء لقيمة قديمة.
   Future<void> _showRenewalCode(String deviceId, Map<String, dynamic> data) async {
-    var until = (data['active_until'] as String?)?.trim();
-    if (until == null || until.isEmpty) {
-      // حساب انوقف بالنسخ القديمة (active_until: null): نعطيه حالة فريدة
-      // جديدة أول، وإلا الرمز بيطلع نفس رمز أول تفعيل القديم.
-      final fresh = DateTime.now().subtract(const Duration(days: 1));
-      try {
-        await FirestoreService.instance.adminSetActiveUntil(deviceId, fresh);
-      } catch (_) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('تعذّر تجهيز الحساب لرمز جديد، جرّب مرة ثانية')));
-        return;
-      }
-      until = fresh.toIso8601String();
-    }
+    // الرقم الأحدث من السيرفر مباشرة (قائمة اللوحة ممكن تكون قديمة شوي).
+    var serial = (data['renewal_serial'] is num)
+        ? (data['renewal_serial'] as num).toInt()
+        : 0;
+    final fresh =
+        await FirestoreService.instance.fetchRenewalSerialFromServer(deviceId);
+    if (fresh != null && fresh > serial) serial = fresh;
     if (!mounted) return;
-    final code = RenewalCode.generate(deviceId, until);
-    final day = RenewalCode.dayOf(until);
+    final code = RenewalCode.generate(deviceId, serial);
     final name = (data['name'] ?? 'بدون اسم').toString();
     showDialog<void>(
       context: context,
@@ -783,9 +775,11 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                'خاص بهالعميل وبيشتغل مرة وحدة، ويتغيّر تلقائيًا بعد التجديد.\n'
-                'مبني على حالة الاشتراك الحالية ($day). أي إيقاف أو تغيير تاريخ '
-                'من اللوحة بيعطي رمز جديد، والرمز القديم بيبطل نهائيًا.',
+                'خاص بهالعميل وبيشتغل مرة وحدة بس، وبعد ما يجدّد بيموت للأبد '
+                'ويتغيّر الرمز تلقائيًا (رقم التجديد: ${serial + 1}).\n'
+                'إذا بعتّه للعميل وما جدّد، بيضل صالح لحد ما يستعمله. '
+                'إذا ما اشتغل عنده وكان عنده نت، اطلب منه يفتح التطبيق مرة '
+                'وبعدها اعمل الرمز من جديد.',
                 style: const TextStyle(fontSize: 12),
               ),
             ],

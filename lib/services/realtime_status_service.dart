@@ -82,6 +82,10 @@ class RealtimeStatusService {
     final wasBlockedBefore = await _local.getBool(StorageKeys.blocked);
     final wasExpiredBefore = await SubscriptionService.instance.isExpired();
 
+    if (!fromCache) {
+      await SubscriptionService.instance
+          .reconcileRenewalSerial(status.deviceId, status.renewalSerial);
+    }
     if (status.activeUntil != null) {
       await _local.setString(StorageKeys.expiryDate, status.activeUntil!);
     } else {

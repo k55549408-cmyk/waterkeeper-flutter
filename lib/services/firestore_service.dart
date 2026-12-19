@@ -96,6 +96,27 @@ class FirestoreService {
   Future<void> updateDeviceEmail(String deviceId, String email) =>
       _updateIfExists(deviceId, {'email': email});
 
+  /// الرقم التسلسلي لرمز التجديد من السيرفر مباشرة (مش الكاش). يرجّع null إذا
+  /// ما قدرنا نوصل للسيرفر (بدون نت/مهلة)، و 0 إذا المستند/الحقل غير موجود.
+  Future<int?> fetchRenewalSerialFromServer(String deviceId) async {
+    try {
+      final doc = await _db
+          .collection('devices')
+          .doc(deviceId)
+          .get(const GetOptions(source: Source.server))
+          .timeout(const Duration(seconds: 6));
+      final v = doc.data()?['renewal_serial'];
+      return v is num ? v.toInt() : 0;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// ⚠️ كتابة لحقل واحد فقط (قاعدة فايرستور بتقبل حقل واحد بكل كتابة) والقاعدة
+  /// بتقبل بس القيمة = القديمة + 1 (أو 1 إذا ما في قيمة). ما بتنشئ مستند.
+  Future<bool> setRenewalSerial(String deviceId, int serial) =>
+      _updateIfExists(deviceId, {'renewal_serial': serial});
+
   /// العميل بيطلب رقمه المميز من واجهة الدليل — حالة "pending" لحد ما
   /// يقرر المطوّر (منح/عدم منح) من لوحة تحكمه.
   /// يرجّع false إذا مستند الحساب مش موجود على السيرفر (انحذف حذفًا نهائيًا)

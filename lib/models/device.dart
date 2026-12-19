@@ -6,6 +6,7 @@ class DeviceStatus {
   final bool deleted;
   final String? uniqueCodeRequest;
   final String? uniqueCode;
+  final int renewalSerial;
 
   DeviceStatus({
     required this.deviceId,
@@ -15,6 +16,7 @@ class DeviceStatus {
     this.deleted = false,
     this.uniqueCodeRequest,
     this.uniqueCode,
+    this.renewalSerial = 0,
   });
 
   factory DeviceStatus.fromMap(String id, Map<String, dynamic> map) =>
@@ -26,6 +28,9 @@ class DeviceStatus {
         deleted: map['deleted'] ?? false,
         uniqueCodeRequest: map['unique_code_request'],
         uniqueCode: map['unique_code'],
+        renewalSerial: (map['renewal_serial'] is num)
+            ? (map['renewal_serial'] as num).toInt()
+            : 0,
       );
 
   Map<String, dynamic> toMap() => {
