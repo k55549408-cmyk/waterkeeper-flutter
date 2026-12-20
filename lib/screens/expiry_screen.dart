@@ -14,6 +14,12 @@ import '../widgets/celebration_overlay.dart';
 
 enum _Plan { weekly, monthly, yearly }
 
+// حركة شارة المفتاح بعد الضغط على "تفعيل": الغلط بينكسر المفتاح، والصح بيدخل القفل وبيفتحه.
+// الإطارات جاهزة بـ assets/key_anim (w_XX للغلط، r_XX للصح).
+enum _BadgeSeq { wrong, right }
+const _kWrongFrames = 30;
+const _kRightFrames = 45;
+
 // الأحمر لحالة "المفتاح غير صحيح" فقط (استثناء بطلب صريح).
 const _kRed = Color(0xFFC62828);
 const _kRedDeep = Color(0xFF8E1B1B);
@@ -62,6 +68,9 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
       CurvedAnimation(parent: _intro, curve: Interval(r[0], r[1], curve: Curves.easeOutCubic)),
   ];
   bool _motionReady = false;
+  // مشغّل إطارات حركة الشارة (المدة بتنحدد قبل كل تشغيل).
+  late final AnimationController _badge = AnimationController(vsync: this);
+  _BadgeSeq? _badgeSeq;
 
   _Plan _plan = _Plan.monthly;
   bool _wrong = false;
@@ -86,8 +95,26 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
     _focus.addListener(() {
       if (mounted) setState(() {});
     });
+    _badge.addStatusListener((st) {
+      if (st == AnimationStatus.completed && _badgeSeq == _BadgeSeq.wrong && mounted) {
+        // الغلط: بعد ما يلتحم المفتاح بيرجع للشارة العادية (الحمرا لحد ما يعدّل المفتاح).
+        setState(() => _badgeSeq = null);
+      }
+    });
     _checkLockout();
     _loadInfo();
+  }
+
+  String _frameAsset(_BadgeSeq s, int i) =>
+      'assets/key_anim/${s == _BadgeSeq.right ? 'r' : 'w'}_${i.toString().padLeft(2, '0')}.png';
+
+  void _precacheBadge() {
+    for (var i = 0; i < _kWrongFrames; i++) {
+      precacheImage(AssetImage(_frameAsset(_BadgeSeq.wrong, i)), context, onError: (_, __) {});
+    }
+    for (var i = 0; i < _kRightFrames; i++) {
+      precacheImage(AssetImage(_frameAsset(_BadgeSeq.right, i)), context, onError: (_, __) {});
+    }
   }
 
   Future<void> _loadInfo() async {
@@ -100,9 +127,9 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
       if (d == null || d.year <= 2001) {
         status = raw == 'stopped' ? 'اشتراكك موقوف' : 'لم يُفعَّل اشتراكك بعد';
       } else {
-        final day = '${d.year.toString().padLeft(4, '0')}-'
+        final day = '${d.day.toString().padLeft(2, '0')}-'
             '${d.month.toString().padLeft(2, '0')}-'
-            '${d.day.toString().padLeft(2, '0')}';
+            '${d.year.toString().padLeft(4, '0')}';
         status = DateTime.now().isAfter(d)
             ? 'انتهى اشتراكك بتاريخ $day'
             : 'اشتراكك ساري حتى $day';
@@ -175,15 +202,22 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                     style: const TextStyle(
                         color: AppColors.charcoal, fontSize: 15.5, fontWeight: FontWeight.w800)),
                 if (_accEmail.isNotEmpty)
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(_accEmail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: _kMute, fontSize: 12)),
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(_accEmail,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: _kMute, fontSize: 12)),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(Icons.mail_outline_rounded,
+                          size: 15, color: AppColors.teal.withOpacity(.55)),
+                    ],
                   ),
                 if (_accStatus.isNotEmpty) ...[
                   const SizedBox(height: 7),
@@ -328,6 +362,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
     } else {
       _intro.forward();
       _idle.repeat(reverse: true);
+      _precacheBadge();
     }
   }
 
@@ -339,6 +374,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
     _shake.dispose();
     _intro.dispose();
     _idle.dispose();
+    _badge.dispose();
     super.dispose();
   }
 
@@ -392,6 +428,10 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
     setState(() {
       _plan = p;
       _wrong = false;
+      if (_badgeSeq == _BadgeSeq.wrong) {
+        _badge.stop();
+        _badgeSeq = null;
+      }
     });
   }
 
@@ -417,7 +457,12 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
     setState(() {
       _submitting = false;
       _wrong = true;
+      if (!reduce) _badgeSeq = _BadgeSeq.wrong;
     });
+    if (!reduce) {
+      _badge.duration = const Duration(milliseconds: 1000);
+      _badge.forward(from: 0);
+    }
     HapticFeedback.heavyImpact();
     if (!reduce) _shake.forward(from: 0);
     if (lockedNow) _startLockout(until);
@@ -428,10 +473,15 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
     setState(() {
       _submitting = false;
       _unlocked = true;
+      if (!reduce) _badgeSeq = _BadgeSeq.right;
     });
+    if (!reduce) {
+      _badge.duration = const Duration(milliseconds: 1500);
+      _badge.forward(from: 0);
+    }
     SoundService.instance.unlock();
     HapticFeedback.mediumImpact();
-    await Future.delayed(Duration(milliseconds: reduce ? 300 : 1100));
+    await Future.delayed(Duration(milliseconds: reduce ? 300 : 1700));
     if (!mounted) return;
     setState(() => _fading = true);
     await Future.delayed(Duration(milliseconds: reduce ? 0 : 260));
@@ -469,7 +519,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
           side: const BorderSide(color: _kEdge, width: 1.5),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         ),
-        icon: const Icon(Icons.send_rounded, size: 19, color: AppColors.teal),
+        icon: const _PlaneIcon(size: 20, color: AppColors.teal),
         label: const Text('كيف أحصل على مفتاح؟',
             style: TextStyle(
                 color: AppColors.teal, fontSize: 14.5, fontWeight: FontWeight.w800)),
@@ -851,22 +901,26 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
           textDirection: TextDirection.ltr,
           child: Row(
             children: [
-              _keyBadge(enabled, wrong, reduce),
-              const SizedBox(width: 12),
               Expanded(
                 child: TextField(
                   controller: _controller,
                   focusNode: _focus,
                   enabled: enabled,
                   textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.left,
+                  textAlign: TextAlign.center,
                   textCapitalization: TextCapitalization.characters,
                   autocorrect: false,
                   enableSuggestions: false,
                   cursorColor: AppColors.teal,
                   textInputAction: TextInputAction.done,
                   inputFormatters: [_KeyFormatter()],
-                  onChanged: (_) => setState(() => _wrong = false),
+                  onChanged: (_) => setState(() {
+                    _wrong = false;
+                    if (_badgeSeq == _BadgeSeq.wrong) {
+                      _badge.stop();
+                      _badgeSeq = null;
+                    }
+                  }),
                   onSubmitted: (_) => _submit(),
                   style: TextStyle(
                       color: wrong ? _kRedDeep : (enabled ? AppColors.charcoal : _kMute),
@@ -892,6 +946,8 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                   ),
                 ),
               ),
+              const SizedBox(width: 12),
+              _keyBadge(enabled || _submitting, wrong, reduce),
             ],
           ),
         ),
@@ -911,6 +967,29 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
   /// شارة المفتاح: دائرة تركوازية فاتحة + مفتاح مزخرف مائل. بيتمايل بهدوء وهو
   /// بانتظار الإدخال، وبيعدّل نفسه أفقيًا (كأنه انغرز بالقفل) لما المفتاح يكتمل.
   Widget _keyBadge(bool enabled, bool wrong, bool reduce) {
+    final seq = _badgeSeq;
+    if (seq != null && !reduce) {
+      final n = seq == _BadgeSeq.right ? _kRightFrames : _kWrongFrames;
+      return SizedBox(
+        width: 46,
+        height: 46,
+        child: AnimatedBuilder(
+          animation: _badge,
+          builder: (_, __) {
+            final i = math.min(n - 1, (_badge.value * n).floor());
+            return Image.asset(
+              _frameAsset(seq, i),
+              width: 46,
+              height: 46,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.medium,
+              excludeFromSemantics: true,
+            );
+          },
+        ),
+      );
+    }
     final c = wrong ? _kRed : AppColors.teal;
     return AnimatedBuilder(
       animation: _idle,
@@ -926,7 +1005,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
           child: Center(
             child: enabled
                 ? Transform.rotate(
-                    angle: (t - .5) * .16,
+                    angle: _complete ? 0.0 : (t - .5) * .16,
                     child: AnimatedRotation(
                       turns: _complete ? .125 : 0,
                       duration: Duration(milliseconds: reduce ? 0 : 340),
@@ -1036,25 +1115,22 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
         height: 60,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
-          gradient: on
-              ? const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [_kHeroTop, _kHeroBottom],
-                )
-              : null,
-          color: on ? null : AppColors.panel2,
-          border: on ? null : Border.all(color: AppColors.line, width: 1.5),
-          boxShadow: on
-              ? [
-                  BoxShadow(
-                      color: _kHeroBottom.withOpacity(.3),
-                      blurRadius: 24,
-                      offset: const Offset(0, 12)),
-                  if (_unlocked) BoxShadow(color: AppColors.teal.withOpacity(.22), spreadRadius: 5),
-                  const BoxShadow(color: _kGold, offset: Offset(0, 2.5)),
-                ]
-              : null,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: on
+                ? const [_kHeroTop, _kHeroBottom]
+                : const [AppColors.panel2, AppColors.panel2],
+          ),
+          border: Border.all(color: on ? Colors.transparent : AppColors.line, width: 1.5),
+          // نفس عدد الظلال دايمًا (بس بشفافية مختلفة) حتى ما يصير وميض لما يتبدّل الزر.
+          boxShadow: [
+            BoxShadow(
+                color: _kHeroBottom.withOpacity(on ? .3 : 0),
+                blurRadius: 24,
+                offset: const Offset(0, 12)),
+            BoxShadow(color: AppColors.teal.withOpacity(_unlocked ? .22 : 0), spreadRadius: 5),
+          ],
         ),
         child: Material(
           color: Colors.transparent,
@@ -1093,6 +1169,47 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
       ),
     );
   }
+}
+
+/// طيارة ورقية بنفس اتجاه التصميم (بتوجّه لفوق يمين) وما بتنعكس بالعربي.
+class _PlaneIcon extends StatelessWidget {
+  final double size;
+  final Color color;
+  const _PlaneIcon({required this.size, required this.color});
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _PlanePainter(color));
+}
+
+class _PlanePainter extends CustomPainter {
+  final Color color;
+  _PlanePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 24);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final path = Path()
+      ..moveTo(10, 14)
+      ..lineTo(21, 3)
+      ..moveTo(21, 3)
+      ..lineTo(14.5, 21)
+      ..lineTo(13.5, 21)
+      ..lineTo(10, 14)
+      ..lineTo(3, 10.5)
+      ..lineTo(3, 9.5)
+      ..lineTo(21, 3);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlanePainter old) => old.color != color;
 }
 
 class _Hint extends StatelessWidget {

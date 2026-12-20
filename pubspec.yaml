@@ -1,7 +1,7 @@
 name: waterkeeper_flutter
 description: تطبيق المتجر الافتراضي - Waterkeeper
 publish_to: 'none'
-version: 1.0.9+31
+version: 1.0.9+32
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -46,6 +46,7 @@ flutter:
     - assets/images/name-signature.png
     - assets/images/app_icon.png
     - assets/images/app_icon_adaptive.png
+    - assets/key_anim/
 
 flutter_launcher_icons:
   android: true
