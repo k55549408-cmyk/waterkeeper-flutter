@@ -931,6 +931,9 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                   textCapitalization: TextCapitalization.characters,
                   autocorrect: false,
                   enableSuggestions: false,
+                  // بدون اقتراحات الإيميل/الملء التلقائي فوق الكيبورد.
+                  keyboardType: TextInputType.visiblePassword,
+                  autofillHints: const <String>[],
                   cursorColor: AppColors.teal,
                   textInputAction: TextInputAction.done,
                   inputFormatters: [_KeyFormatter()],
@@ -944,7 +947,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                   onSubmitted: (_) => _submit(),
                   style: TextStyle(
                       color: wrong ? _kRedDeep : (enabled ? AppColors.charcoal : _kMute),
-                      fontSize: 18,
+                      fontSize: MediaQuery.of(context).size.width < 340 ? 16.0 : 18.0,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1),
                   decoration: InputDecoration(
@@ -960,7 +963,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                     hintText: 'XXXX-XXXX-XXXX',
                     hintStyle: TextStyle(
                         color: enabled ? AppColors.sage : _kMute,
-                        fontSize: 18,
+                        fontSize: MediaQuery.of(context).size.width < 340 ? 16.0 : 18.0,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1),
                   ),

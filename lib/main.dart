@@ -70,6 +70,17 @@ class WaterkeeperApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('ar'), Locale('en')],
+      // شاشات صغيرة + حجم خط النظام الكبير = كلام بيطلع برا الإطار وعناوين
+      // مقصوصة. منحدّ تكبير الخط (الشاشات الضيقة ما بتتكبّر أبدًا).
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        final maxScale = mq.size.width < 360 ? 1.0 : 1.15;
+        final scale = mq.textScaler.scale(1.0).clamp(0.85, maxScale).toDouble();
+        return MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(scale)),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: AppColors.ink,

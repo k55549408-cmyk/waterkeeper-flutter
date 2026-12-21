@@ -53,6 +53,8 @@ class _AppGuideOverlayState extends State<AppGuideOverlay>
                   Expanded(
                     child: TabBar(
                       controller: _tab,
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
                       labelColor: AppColors.goldBright,
                       unselectedLabelColor: AppColors.sage,
                       indicatorColor: AppColors.goldBright,
@@ -831,9 +833,13 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
               style: TextStyle(color: AppColors.sage, fontSize: 12)),
           const SizedBox(height: 20),
           if (_status == 'granted' && _code != null) ...[
-            Text(_code!,
-                style: const TextStyle(
-                    color: AppColors.teal, fontWeight: FontWeight.w800, fontSize: 26)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(_code!,
+                  maxLines: 1,
+                  style: const TextStyle(
+                      color: AppColors.teal, fontWeight: FontWeight.w800, fontSize: 26)),
+            ),
             if (_verified) ...[
               const SizedBox(height: 20),
               SizedBox(
@@ -1040,9 +1046,13 @@ class _UniqueCodeTabState extends State<_UniqueCodeTab> {
                 const SizedBox(height: 16),
                 Text('الرقم الفريد', style: AppFonts.tajawal(color: AppColors.charcoal, fontSize: 11)),
                 const SizedBox(height: 4),
-                Text(_code ?? '',
-                    style: const TextStyle(
-                        color: AppColors.charcoal, fontWeight: FontWeight.w800, fontSize: 26, letterSpacing: 4)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(_code ?? '',
+                      maxLines: 1,
+                      style: const TextStyle(
+                          color: AppColors.charcoal, fontWeight: FontWeight.w800, fontSize: 26, letterSpacing: 4)),
+                ),
               ],
             ),
             ),

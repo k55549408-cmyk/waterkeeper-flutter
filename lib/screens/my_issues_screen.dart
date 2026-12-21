@@ -147,16 +147,22 @@ class _MyIssuesScreenState extends State<MyIssuesScreen>
                   size: 21),
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_tabs.index == 0 ? 'بلاغاتي' : 'مساعد المتجر',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                Text(_tabs.index == 0 ? 'محادثتك مع المطوّر' : 'مساعدك الذكي',
-                    style: TextStyle(
-                        fontSize: 11, color: AppColors.line)),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_tabs.index == 0 ? 'بلاغاتي' : 'مساعد المتجر',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text(_tabs.index == 0 ? 'محادثتك مع المطوّر' : 'مساعدك الذكي',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11, color: AppColors.line)),
+                ],
+              ),
             ),
           ],
         ),

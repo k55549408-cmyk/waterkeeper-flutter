@@ -36,10 +36,10 @@ class SystemUiService with WidgetsBindingObserver {
   Future<void> apply() async {
     try {
       if (_hide) {
-        await SystemChrome.setEnabledSystemUIMode(
-          SystemUiMode.manual,
-          overlays: [SystemUiOverlay.top],
-        );
+        // immersiveSticky: اللمس العادي ما بيرجّع الأزرار (قبل كان بوضع manual
+        // وعلى بعض الأجهزة كل لمسة بتظهّرها وبتختفي لحالها)؛ بتظهر بس بسحبة
+        // من حافة الشاشة وبتختفي لحالها.
+        await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
       } else {
         await SystemChrome.setEnabledSystemUIMode(
           SystemUiMode.manual,

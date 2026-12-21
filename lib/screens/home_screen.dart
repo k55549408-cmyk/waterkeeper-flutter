@@ -179,13 +179,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    'المتجر الافتراضي',
-                    style: GoogleFonts.amiri(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ivory,
-                      letterSpacing: .5,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'المتجر الافتراضي',
+                      maxLines: 1,
+                      style: GoogleFonts.amiri(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ivory,
+                        letterSpacing: .5,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),

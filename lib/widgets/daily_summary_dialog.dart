@@ -152,7 +152,7 @@ class _DailySummaryDialogState extends State<DailySummaryDialog> {
         ],
       ),
       content: SizedBox(
-        width: 320,
+        width: (MediaQuery.of(context).size.width - 100).clamp(200.0, 320.0).toDouble(),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

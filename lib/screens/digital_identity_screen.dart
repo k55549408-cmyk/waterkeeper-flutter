@@ -202,13 +202,17 @@ class _DigitalIdentityScreenState extends State<DigitalIdentityScreen> {
           const SizedBox(height: 16),
           Text('الرقم الفريد', style: AppFonts.tajawal(color: AppColors.charcoal, fontSize: 11)),
           const SizedBox(height: 4),
-          Text(
-            widget.storeCode,
-            style: const TextStyle(
-              color: AppColors.charcoal,
-              fontWeight: FontWeight.w800,
-              fontSize: 26,
-              letterSpacing: 4,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              widget.storeCode,
+              maxLines: 1,
+              style: const TextStyle(
+                color: AppColors.charcoal,
+                fontWeight: FontWeight.w800,
+                fontSize: 26,
+                letterSpacing: 4,
+              ),
             ),
           ),
         ],
