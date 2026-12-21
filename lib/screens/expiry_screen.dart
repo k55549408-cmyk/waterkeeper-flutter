@@ -909,7 +909,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
       label: 'مفتاح الاشتراك، 12 خانة',
       child: AnimatedContainer(
         duration: dur,
-        height: 66,
+        height: 78,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           color: fill,
@@ -987,7 +987,8 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
   /// شارة المفتاح: دائرة تركوازية فاتحة + مفتاح قفل ثلاثي الأبعاد مائل. بيتمايل بهدوء
   /// وبيلفّ شوي مع كل خانة بتنكتب لحد ما يصير أفقيًا (متوازنًا) عند اكتمال المفتاح.
   Widget _keyBadge(bool enabled, bool wrong, bool reduce) {
-    const size = 54.0;
+    const size = 66.0; // الدائرة
+    const keySize = 54.0; // المفتاح داخلها
     final seq = _badgeSeq;
     if (seq != null && !reduce) {
       final n = seq == _BadgeSeq.right ? _kRightFrames : _kWrongFrames;
@@ -1039,8 +1040,8 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
                     ),
                     child: Image.asset(
                       wrong ? 'assets/key_anim/key_red.webp' : 'assets/key_anim/key_teal.webp',
-                      width: size,
-                      height: size,
+                      width: keySize,
+                      height: keySize,
                       filterQuality: FilterQuality.medium,
                       excludeFromSemantics: true,
                     ),
