@@ -8,11 +8,11 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'abuse_guard.dart';
 import 'assistant_tools.dart';
-import 'background_download.dart';
+import 'model_downloader.dart';
 
 /// مرحلة تنزيل المساعد (بتنعرض بشاشة المساعد، وبتضل محفوظة بالخدمة حتى لو
 /// التاجر طلع من الشاشة ورجع).
-enum LlmInstallPhase { idle, downloading, verifying, done, failed }
+enum LlmInstallPhase { idle, downloading, paused, verifying, done, failed }
 
 class LlmInstallState {
   final LlmInstallPhase phase;
@@ -24,16 +24,9 @@ class LlmInstallState {
       {this.progress = 0, this.stage = 1, this.verifyPct = 0, this.error});
 
   bool get running =>
-      phase == LlmInstallPhase.downloading || phase == LlmInstallPhase.verifying;
-}
-
-/// السيرفر ما دعم طلبات Range (فنرجع للتنزيل العادي).
-class _RangeUnsupported implements Exception {}
-
-/// المستخدم طلع من الشاشة أثناء التنزيل (الجزء المنزّل بيضل محفوظ)، أو بدأ
-/// تنزيل جديد فأوقفنا القديم.
-class LlmInstallCancelled implements Exception {
-  const LlmInstallCancelled();
+      phase == LlmInstallPhase.downloading ||
+      phase == LlmInstallPhase.paused ||
+      phase == LlmInstallPhase.verifying;
 }
 
 /// أي مرحلة فشلت.
@@ -113,21 +106,17 @@ class LlmService {
     }
   }
 
-  // ---------- التنزيل على مراحل (قابل للاستئناف) ----------
+  // ---------- التنزيل (مدير تنزيل أصلي، بيكمل بالخلفية) ----------
   //
-  // تنزيل flutter_gemma العادي ملف واحد بدون استئناف: أي انقطاع بيرجّعه من
-  // الصفر (1.6 جيجا!). هون منقسمه لـ [stages] مراحل بطلبات Range، والملف
-  // بيتكتب تدريجيًا بمجلد التطبيق — فلو انقطع النت أو انقفل التطبيق بيكمّل
-  // من آخر بايت انكتب. كل مرحلة بتعيد المحاولة لحالها عدة مرات.
-  static const stages = 8;
-  static const _retriesPerStage = 8;
+  // الملف بينزّل بمدير تنزيل أندرويد (WorkManager) جوّا ملف مؤقت `.dl`، فبيكمل
+  // حتى لو التاجر طلع من الشاشة أو من التطبيق أو سحبه من قائمة التطبيقات
+  // الأخيرة، وإشعار التقدّم فيه إيقاف مؤقت واستئناف. لما يخلص: بنفحص الحجم
+  // والبصمة، وبعدها بنسمّيه للاسم النهائي ونسجّله بالمكتبة.
+  static const stages = 8; // عدد شرائح شريط التقدّم بالشاشة (للشكل بس)
 
-  bool _cancel = false;
   String? _expectedSha;
-  Future<void>? _active;
-
-  /// يوقف التنزيل الحالي (الجزء المنزّل بيضل محفوظ ويكمّل منه لاحقًا).
-  void cancelInstall() => _cancel = true;
+  bool _finishing = false;
+  bool _tracking = false;
 
   Future<String> _dirPath() async {
     final base = await getApplicationSupportDirectory();
@@ -145,6 +134,8 @@ class LlmService {
       fileType: ModelFileType.task,
     ).fromFile(path).install();
   }
+
+  Future<String> _dlPath() async => '${await _dirPath()}/$modelFile.dl';
 
   /// GET بنطاق بايتات [from]-[to]، مع تتبّع التحويلات (redirects) يدويًا
   /// حتى يضل هيدر Range محفوظ عبر كل التحويلات.
@@ -189,111 +180,6 @@ class LlmService {
       }
     }
     throw last ?? const HttpException('تعذّر الاتصال');
-  }
-
-  /// تنزيل مرة وحدة. [onProgress]: (بايتات منزّلة، الحجم الكلي، رقم المرحلة
-  /// من 1 لـ [stages]).
-  ///
-  /// بعد ما تخلص المراحل الـ 8: [onVerify] (نسبة الفحص 0-100) أثناء تجميع الملف
-  /// وفحصه، وبعدها بيتسجّل الموديل. إذا الفحص فشل بنحذف الملف التالف ونرمي خطأ.
-  Future<void> install({
-    required void Function(int done, int total, int stage) onProgress,
-    void Function(int percent)? onVerify,
-  }) async {
-    await _init();
-    // ⚠️ تنزيل واحد بس بنفس الوقت. لو في تنزيل قديم لسا شغّال (الشاشة انعاد
-    // بناؤها، أو التاجر طلع ورجع)، لازم ننتظره يوقف تمامًا قبل ما نبدأ. قبل
-    // هيك كان `_cancel = false` بيلغي طلب الإيقاف فبيضل التنزيلين (القديم
-    // والجديد) شغّالين ويكتبوا بنفس ملف .part → ملف تالف → فشل الفحص بعد
-    // 100% → حذف 1.6 جيجا → بداية من الصفر.
-    while (true) {
-      final prev = _active;
-      if (prev == null) break;
-      _cancel = true;
-      try {
-        await prev;
-      } catch (_) {}
-    }
-    _cancel = false;
-    _expectedSha = null;
-    final run = _runInstall(onProgress, onVerify);
-    _active = run;
-    try {
-      await run;
-    } finally {
-      if (identical(_active, run)) _active = null;
-    }
-  }
-
-  // ---------- تنزيل مستقل عن الشاشة (يكمل بالخلفية) ----------
-
-  /// حالة التنزيل الحالية. الشاشة بتسمع عليها، والتنزيل نفسه ما بيتأثر لو
-  /// الشاشة انسكّرت.
-  final installState =
-      ValueNotifier<LlmInstallState>(const LlmInstallState(LlmInstallPhase.idle));
-
-  /// بيبدأ التنزيل بخدمة أمامية (إشعار) حتى يكمل لو طلع التاجر من التطبيق.
-  /// إذا في تنزيل شغّال ما بيعمل شي.
-  Future<void> startInstall() async {
-    if (installState.value.running) return;
-    var stage = 1;
-    var lastPct = -1;
-    installState.value = const LlmInstallState(LlmInstallPhase.downloading);
-    await BackgroundDownload.start();
-    try {
-      await install(
-        onProgress: (done, total, st) {
-          stage = st;
-          final pct = total <= 0 ? 0 : (done * 100 ~/ total).clamp(0, 100).toInt();
-          installState.value = LlmInstallState(LlmInstallPhase.downloading,
-              progress: pct, stage: st);
-          if (pct != lastPct) {
-            lastPct = pct;
-            BackgroundDownload.update('المرحلة $st من $stages — $pct%');
-          }
-        },
-        onVerify: (pct) {
-          installState.value = LlmInstallState(LlmInstallPhase.verifying,
-              progress: 100, stage: stages, verifyPct: pct);
-          BackgroundDownload.update('جاري فحص الملفات…');
-        },
-      );
-      installState.value = const LlmInstallState(LlmInstallPhase.done,
-          progress: 100, stage: stages);
-    } on LlmInstallCancelled {
-      installState.value = const LlmInstallState(LlmInstallPhase.idle);
-    } on LlmInstallException catch (e) {
-      final String msg;
-      if (!e.fileKept) {
-        msg = 'الملف المنزّل طلع تالف وانحذف. اضغط الزر لإعادة التنزيل.';
-      } else if (e.stage == LlmInstallStage.download) {
-        msg = 'توقف التنزيل. اضغط الزر وبيكمّل من وين وقف (المرحلة $stage من $stages).';
-      } else {
-        msg = 'الملف منزّل بالكامل ومحفوظ — اضغط الزر وبيكمّل بدون ما ينزّل من جديد.';
-      }
-      installState.value = LlmInstallState(LlmInstallPhase.failed, error: msg);
-    } catch (_) {
-      installState.value = LlmInstallState(LlmInstallPhase.failed,
-          error: 'توقف التنزيل. اضغط الزر وبيكمّل من وين وقف (المرحلة $stage من $stages).');
-    } finally {
-      await BackgroundDownload.stop();
-    }
-  }
-
-  Future<void> _runInstall(
-      void Function(int done, int total, int stage) onProgress,
-      void Function(int percent)? onVerify) async {
-    try {
-      await _installStaged(onProgress, onVerify);
-    } on _RangeUnsupported {
-      // السيرفر ما بيدعم Range: منرجع للتنزيل العادي بالمكتبة (بدون استئناف).
-      await FlutterGemma.installModel(
-        modelType: ModelType.qwen,
-        fileType: ModelFileType.task,
-      ).fromNetwork(modelUrl).withProgress((p) {
-        onProgress(p, 100, (p * stages ~/ 100 + 1).clamp(1, stages).toInt());
-      }).install();
-    }
   }
 
   /// فحص كامل للملف المنزّل (بالترتيب):
@@ -355,122 +241,209 @@ class LlmService {
   /// (ولا نعيد التنزيل) لو فشل التسجيل بعدها وجرّب التاجر مرة تانية.
   Future<File> _okMarker() async => File('${await _finalPath()}.ok');
 
-  /// انتظار قابل للإلغاء (قبل كان الانتظار بين المحاولات بيتجاهل طلب الإيقاف).
-  Future<void> _sleep(int seconds) async {
-    for (var i = 0; i < seconds; i++) {
-      if (_cancel) throw const LlmInstallCancelled();
-      await Future.delayed(const Duration(seconds: 1));
-    }
-    if (_cancel) throw const LlmInstallCancelled();
+  /// حالة التنزيل الحالية. الشاشة بتسمع عليها، والتنزيل نفسه مستقل عنها.
+  final installState =
+      ValueNotifier<LlmInstallState>(const LlmInstallState(LlmInstallPhase.idle));
+
+  void _set(LlmInstallPhase ph, {int? progress, int verify = 0, String? error}) {
+    final p = (progress ?? installState.value.progress).clamp(0, 100).toInt();
+    installState.value = LlmInstallState(ph,
+        progress: p,
+        stage: (p * stages ~/ 100 + 1).clamp(1, stages).toInt(),
+        verifyPct: verify,
+        error: error);
   }
 
-  Future<void> _installStaged(
-      void Function(int done, int total, int stage) onProgress,
-      void Function(int percent)? onVerify) async {
-    final client = http.Client();
-    try {
-      final total = await _probeTotal(client);
-      if (total == null || total <= 0) throw _RangeUnsupported();
+  Future<void> _track() async {
+    if (_tracking) return;
+    _tracking = true;
+    await ModelDownloader.start(_onDl);
+  }
 
+  void _onDl(ModelDlEvent e) {
+    final pr = e.progress;
+    if (pr != null) {
+      final cur = installState.value.phase;
+      if (cur == LlmInstallPhase.downloading || cur == LlmInstallPhase.paused) {
+        _set(cur, progress: (pr * 100).round());
+      }
+    }
+    switch (e.status) {
+      case ModelDlStatus.running:
+        _set(LlmInstallPhase.downloading);
+        break;
+      case ModelDlStatus.paused:
+        _set(LlmInstallPhase.paused);
+        break;
+      case ModelDlStatus.complete:
+        _finish();
+        break;
+      case ModelDlStatus.failed:
+        _set(LlmInstallPhase.failed,
+            error: 'توقف التنزيل. اضغط الزر وبيكمّل من وين وقف.');
+        break;
+      case ModelDlStatus.canceled:
+        _set(LlmInstallPhase.idle, progress: 0);
+        break;
+      case null:
+        break;
+    }
+  }
+
+  /// بيلتقط تنزيل شغّال/موقوف/منتهي من قبل (مثلًا التاجر سكّر التطبيق وفتحه)
+  /// ويعرض حالته. بيتنادى لما تنفتح شاشة المساعد.
+  Future<void> attach() async {
+    if (installState.value.running) return;
+    try {
+      await _track();
+      final snap = await ModelDownloader.snapshot();
+      if (snap == null) return;
+      final pct = ((snap.progress ?? 0) * 100).round();
+      switch (snap.status) {
+        case ModelDlStatus.running:
+          _set(LlmInstallPhase.downloading, progress: pct);
+          break;
+        case ModelDlStatus.paused:
+          _set(LlmInstallPhase.paused, progress: pct);
+          break;
+        case ModelDlStatus.complete:
+          if (await File(await _dlPath()).exists()) _finish();
+          break;
+        default:
+          break;
+      }
+    } catch (_) {}
+  }
+
+  /// بيبدأ التنزيل (أو بيكمّل الموقوف). بيكمل بالخلفية بإشعار.
+  Future<void> startInstall() async {
+    if (installState.value.phase == LlmInstallPhase.downloading ||
+        installState.value.phase == LlmInstallPhase.verifying) {
+      return;
+    }
+    _set(LlmInstallPhase.downloading, progress: 0);
+    try {
+      await _init();
+      await _track();
+      // مخلّفات النسخ القديمة (التنزيل على مراحل): بتاخد مساحة وما منستفيد منها.
+      final old = File(await _partPath());
+      if (await old.exists()) await old.delete();
+
+      int? total;
+      final client = http.Client();
+      try {
+        total = await _probeTotal(client);
+      } finally {
+        client.close();
+      }
       final done = File(await _finalPath());
-      final marker = await _okMarker();
-      if (await done.exists() && await done.length() == total) {
-        // الملف كامل من قبل: ما منحتاج ننزّل شي، وما منعيد الفحص إذا انفحص.
-        onProgress(total, total, stages);
-        if (!await marker.exists()) {
-          await _verifyOrDelete(done, total, onVerify);
-          await marker.writeAsString('$total');
-        }
-        await _registerChecked(done.path);
+      final dl = File(await _dlPath());
+      if (total != null &&
+          total > 0 &&
+          ((await done.exists() && await done.length() == total) ||
+              (await dl.exists() && await dl.length() == total))) {
+        // الملف كامل من قبل: ما منحتاج ننزّل شي.
+        await _finish();
         return;
       }
-      if (await done.exists()) await done.delete(); // ملف ناقص/تالف
-      if (await marker.exists()) await marker.delete();
-
-      final part = File(await _partPath());
-      var have = await part.exists() ? await part.length() : 0;
-      if (have > total) {
-        await part.delete();
-        have = 0;
+      // تنزيل موقوف مؤقتًا من قبل: منكمّله بدل ما نبدأ من الصفر.
+      final snap = await ModelDownloader.snapshot();
+      if (snap?.status == ModelDlStatus.paused) {
+        await ModelDownloader.resume();
+        return;
       }
-      final stageSize = (total / stages).ceil();
-      final clock = Stopwatch()..start();
-      var lastEmit = -1000;
-
-      void emit(int d, {bool force = false}) {
-        if (!force && clock.elapsedMilliseconds - lastEmit < 200) return;
-        lastEmit = clock.elapsedMilliseconds;
-        onProgress(d, total, (d ~/ stageSize + 1).clamp(1, stages).toInt());
+      if (snap?.status == ModelDlStatus.running) {
+        _set(LlmInstallPhase.downloading, progress: ((snap?.progress ?? 0) * 100).round());
+        return;
       }
-
-      emit(have, force: true);
-      var attempts = 0;
-      while (have < total) {
-        if (_cancel) throw const LlmInstallCancelled();
-        final stage = have ~/ stageSize;
-        final end = (stage + 1) * stageSize < total ? (stage + 1) * stageSize - 1 : total - 1;
-        try {
-          final res = await _get(client, have, end);
-          if (res.statusCode != 206) {
-            try {
-              await res.stream.drain<void>();
-            } catch (_) {}
-            throw HttpException('status ${res.statusCode}');
-          }
-          // لازم الرد يبدأ بالضبط من البايت اللي طلبناه، وإلا منكتب بيانات
-          // بمكان غلط ويطلع الملف تالف بالنهاية.
-          final cr = RegExp(r'bytes (\d+)-(\d+)/')
-              .firstMatch(res.headers['content-range'] ?? '');
-          if (cr == null || int.parse(cr.group(1)!) != have) {
-            try {
-              await res.stream.drain<void>();
-            } catch (_) {}
-            throw HttpException(
-                'Content-Range غير متوقع: ${res.headers['content-range']} (المطلوب من $have)');
-          }
-          final sink = part.openWrite(mode: FileMode.append);
-          var cur = have;
-          try {
-            await for (final chunk
-                in res.stream.timeout(const Duration(seconds: 30))) {
-              if (_cancel) throw const LlmInstallCancelled();
-              sink.add(chunk);
-              cur += chunk.length;
-              emit(cur);
-            }
-          } finally {
-            await sink.flush();
-            await sink.close();
-          }
-          attempts = 0; // المرحلة (أو جزء منها) نجحت
-        } on LlmInstallCancelled {
-          rethrow;
-        } catch (e) {
-          attempts++;
-          if (attempts > _retriesPerStage) {
-            throw LlmInstallException(LlmInstallStage.download, '$e', fileKept: true);
-          }
-          final wait = 2 << attempts; // 4، 8، 16، 32...
-          await _sleep(wait > 30 ? 30 : wait);
-        }
-        // نعتمد على الحجم الفعلي للملف (مش على العدّاد) عشان الاستئناف.
-        have = await part.length();
-        emit(have, force: true);
+      if (await dl.exists()) await dl.delete();
+      final ok = await ModelDownloader.enqueue(
+        url: modelUrl,
+        directory: 'llm',
+        filename: '$modelFile.dl',
+      );
+      if (!ok) {
+        _set(LlmInstallPhase.failed,
+            error: 'تعذّر بدء التنزيل. اضغط الزر وجرّب مرة تانية.');
       }
+    } catch (_) {
+      _set(LlmInstallPhase.failed,
+          error: 'تعذّر الاتصال. تأكد من الإنترنت واضغط الزر وبيكمّل من وين وقف.');
+    }
+  }
 
-      if (have != total) {
-        throw LlmInstallException(
-            LlmInstallStage.download, 'حجم الملف غير مطابق ($have من $total)',
+  Future<void> pauseInstall() async {
+    try {
+      await ModelDownloader.pause();
+    } catch (_) {}
+  }
+
+  Future<void> resumeInstall() async {
+    try {
+      await ModelDownloader.resume();
+    } catch (_) {}
+  }
+
+  /// بعد ما يكتمل التنزيل: فحص الحجم والبصمة، تسمية الملف، وتسجيل الموديل.
+  Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
+    try {
+      await _init();
+      _set(LlmInstallPhase.verifying, progress: 100);
+      int? total;
+      final client = http.Client();
+      try {
+        total = await _probeTotal(client);
+      } finally {
+        client.close();
+      }
+      if (total == null || total <= 0) {
+        throw const LlmInstallException(
+            LlmInstallStage.verify, 'تعذّر معرفة الحجم الكلي للفحص',
             fileKept: true);
       }
-      // تجميع + فحص كامل قبل ما نعتمد الملف (بيحذفه فقط لو تالف فعلًا).
-      await _verifyOrDelete(part, total, onVerify);
-      await part.rename(done.path);
-      await marker.writeAsString('$total');
+      final done = File(await _finalPath());
+      final marker = await _okMarker();
+      void onV(int pct) =>
+          _set(LlmInstallPhase.verifying, progress: 100, verify: pct);
+      if (await done.exists() && await done.length() == total) {
+        if (!await marker.exists()) {
+          await _verifyOrDelete(done, total, onV);
+          await marker.writeAsString('$total');
+        }
+      } else {
+        var dl = File(await _dlPath());
+        if (!await dl.exists()) {
+          final alt = await ModelDownloader.filePath();
+          if (alt != null && await File(alt).exists()) dl = File(alt);
+        }
+        if (!await dl.exists()) {
+          throw const LlmInstallException(
+              LlmInstallStage.download, 'الملف المنزّل غير موجود');
+        }
+        await _verifyOrDelete(dl, total, onV);
+        if (await done.exists()) await done.delete();
+        await dl.rename(done.path);
+        await marker.writeAsString('$total');
+      }
       await _registerChecked(done.path);
-      onProgress(total, total, stages);
+      _set(LlmInstallPhase.done, progress: 100);
+    } on LlmInstallException catch (e) {
+      final String msg;
+      if (!e.fileKept) {
+        msg = 'الملف المنزّل طلع تالف وانحذف. اضغط الزر لإعادة التنزيل.';
+      } else if (e.stage == LlmInstallStage.download) {
+        msg = 'توقف التنزيل. اضغط الزر وبيكمّل من وين وقف.';
+      } else {
+        msg = 'الملف منزّل بالكامل ومحفوظ — اضغط الزر وبيكمّل بدون ما ينزّل من جديد.';
+      }
+      _set(LlmInstallPhase.failed, error: msg);
+    } catch (_) {
+      _set(LlmInstallPhase.failed,
+          error: 'الملف منزّل بالكامل ومحفوظ — اضغط الزر وبيكمّل بدون ما ينزّل من جديد.');
     } finally {
-      client.close();
+      _finishing = false;
     }
   }
 

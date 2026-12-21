@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../services/background_download.dart';
 import '../services/llm_service.dart';
+import '../services/model_downloader.dart';
 import '../theme.dart';
 
 class _Msg {
@@ -35,6 +35,7 @@ class AssistantPanelState extends State<AssistantPanel>
   int _progress = 0;
   int _stage = 1;
   int _verifyPct = 0;
+  bool _paused = false;
   String? _llmError;
 
   // بيضل حيّ لما التاجر يبدّل بين التبويبين (حتى ما تضيع الرسائل).
@@ -54,7 +55,11 @@ class AssistantPanelState extends State<AssistantPanel>
       LlmService.instance.isInstalled().then((ok) {
         if (!mounted) return;
         setState(() => _llm = ok ? _LlmState.ready : _LlmState.notInstalled);
-        if (!ok && inst.value.phase == LlmInstallPhase.failed) _onInstall();
+        if (!ok) {
+          // تنزيل شغّال/موقوف/منتهي من قبل (مثلًا التاجر سكّر التطبيق وفتحه)؟
+          if (inst.value.phase == LlmInstallPhase.failed) _onInstall();
+          LlmService.instance.attach();
+        }
       });
     }
   }
@@ -66,7 +71,9 @@ class AssistantPanelState extends State<AssistantPanel>
     setState(() {
       switch (s.phase) {
         case LlmInstallPhase.downloading:
+        case LlmInstallPhase.paused:
           _llm = _LlmState.downloading;
+          _paused = s.phase == LlmInstallPhase.paused;
           _progress = s.progress;
           _stage = s.stage;
           _llmError = null;
@@ -226,10 +233,11 @@ class AssistantPanelState extends State<AssistantPanel>
       _progress = 0;
       _stage = 1;
       _verifyPct = 0;
+      _paused = false;
       _llmError = null;
     });
     // إذن الإشعارات (أندرويد 13+) قبل ما يبدأ التنزيل، وبعدها ببدأ بالخلفية.
-    await BackgroundDownload.askNotificationPermission();
+    await ModelDownloader.askNotificationPermission();
     LlmService.instance.startInstall();
   }
 
@@ -294,10 +302,22 @@ class AssistantPanelState extends State<AssistantPanel>
             ),
             const SizedBox(height: 8),
             Text(
-                'المرحلة $_stage من ${LlmService.stages} — $_progress%\n'
-                'بيكمل بالخلفية، فبتقدر تطلع من الشاشة. لو انقطع النت بيكمّل من وين وقف.',
+                _paused
+                    ? 'التنزيل متوقف مؤقتًا — $_progress%'
+                    : 'جاري التنزيل — $_progress%\n'
+                        'بيكمل بالخلفية حتى لو طلعت من التطبيق. لو انقطع النت بيكمّل من وين وقف.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.5)),
+            Align(
+              alignment: Alignment.center,
+              child: TextButton(
+                onPressed: _paused
+                    ? LlmService.instance.resumeInstall
+                    : LlmService.instance.pauseInstall,
+                child: Text(_paused ? 'استئناف' : 'إيقاف مؤقت',
+                    style: const TextStyle(color: Colors.white)),
+              ),
+            ),
           ],
         );
       case _LlmState.verifying:
