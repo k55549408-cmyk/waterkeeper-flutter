@@ -32,6 +32,8 @@ dependencies:
   # المساعد الذكي المحلي (موديل Qwen على جهاز التاجر)
   flutter_gemma: ^1.11.3
   flutter_gemma_mediapipe: any
+  # خدمة أمامية بإشعار: بتخلّي تنزيل المساعد يكمل لما التاجر يطلع من التطبيق.
+  flutter_foreground_task: ^11.0.3
 
 dev_dependencies:
   flutter_test:

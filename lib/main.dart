@@ -22,6 +22,7 @@ import 'widgets/loading_intro.dart';
 import 'services/sound_service.dart';
 import 'services/system_ui_service.dart';
 import 'services/realtime_status_service.dart';
+import 'services/background_download.dart';
 // import 'firebase_options.dart'; // فعّلها بعد ما تشغّل: flutterfire configure
 
 Future<void> main() async {
@@ -32,6 +33,7 @@ Future<void> main() async {
   await initializeDateFormatting('ar');
   await SoundService.instance.init();
   await SystemUiService.instance.init();
+  BackgroundDownload.initPort();
   runApp(const WaterkeeperApp());
 }
 

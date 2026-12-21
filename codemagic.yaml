@@ -130,6 +130,17 @@ workflows:
             perl -0777 -pi -e 's/(<manifest[^>]*>)/$1\n    <uses-permission android:name="android.permission.USE_FINGERPRINT"\/>/' "$MANIFEST"
           fi
 
+          # تنزيل المساعد بالخلفية (flutter_foreground_task): صلاحيات الخدمة
+          # الأمامية + إشعار التقدّم + تعريف الخدمة داخل <application>.
+          for PERM in FOREGROUND_SERVICE FOREGROUND_SERVICE_DATA_SYNC POST_NOTIFICATIONS WAKE_LOCK; do
+            if [ -f "$MANIFEST" ] && ! grep -q "android.permission.$PERM\"" "$MANIFEST"; then
+              perl -0777 -pi -e "s/(<manifest[^>]*>)/\$1\n    <uses-permission android:name=\"android.permission.$PERM\"\/>/" "$MANIFEST"
+            fi
+          done
+          if [ -f "$MANIFEST" ] && ! grep -q "flutter_foreground_task.service.ForegroundService" "$MANIFEST"; then
+            perl -0777 -pi -e 's|</application>|    <service android:name="com.pravera.flutter_foreground_task.service.ForegroundService" android:foregroundServiceType="dataSync" android:exported="false" android:stopWithTask="true" />\n    </application>|' "$MANIFEST"
+          fi
+
           # تحقق نهائي: اطبع محتوى MainActivity بعد التعديل بالـ log عشان نتأكد
           # بعين العين إنو التعديل انطبق فعلاً
           if [ -n "$MAIN_ACTIVITY" ]; then

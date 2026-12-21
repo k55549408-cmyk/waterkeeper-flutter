@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/background_download.dart';
 import '../services/llm_service.dart';
 import '../theme.dart';
 
@@ -44,8 +45,51 @@ class AssistantPanelState extends State<AssistantPanel>
   void initState() {
     super.initState();
     _input.addListener(_warmOnType);
-    LlmService.instance.isInstalled().then((ok) {
-      if (mounted) setState(() => _llm = ok ? _LlmState.ready : _LlmState.notInstalled);
+    final inst = LlmService.instance.installState;
+    inst.addListener(_onInstall);
+    if (inst.value.running) {
+      // التنزيل شغّال من قبل (التاجر طلع ورجع): منعرض تقدّمه مباشرة.
+      _onInstall();
+    } else {
+      LlmService.instance.isInstalled().then((ok) {
+        if (!mounted) return;
+        setState(() => _llm = ok ? _LlmState.ready : _LlmState.notInstalled);
+        if (!ok && inst.value.phase == LlmInstallPhase.failed) _onInstall();
+      });
+    }
+  }
+
+  /// بيزامن شاشة المساعد مع حالة التنزيل بالخدمة.
+  void _onInstall() {
+    if (!mounted) return;
+    final s = LlmService.instance.installState.value;
+    setState(() {
+      switch (s.phase) {
+        case LlmInstallPhase.downloading:
+          _llm = _LlmState.downloading;
+          _progress = s.progress;
+          _stage = s.stage;
+          _llmError = null;
+          break;
+        case LlmInstallPhase.verifying:
+          _llm = _LlmState.verifying;
+          _verifyPct = s.verifyPct;
+          break;
+        case LlmInstallPhase.done:
+          // خلص التنزيل والفحص: منخفي شريط المراحل ومنبدأ كأنها أول محادثة.
+          _llm = _LlmState.ready;
+          _llmError = null;
+          _msgs
+            ..clear()
+            ..add(_welcome());
+          break;
+        case LlmInstallPhase.failed:
+          _llm = _LlmState.notInstalled;
+          _llmError = s.error;
+          break;
+        case LlmInstallPhase.idle:
+          break;
+      }
     });
   }
 
@@ -60,8 +104,8 @@ class AssistantPanelState extends State<AssistantPanel>
 
   @override
   void dispose() {
-    // لو طلع التاجر أثناء التنزيل: منوقفه والجزء المنزّل بيضل محفوظ ويكمّل منه.
-    LlmService.instance.cancelInstall();
+    // التنزيل مستقل عن الشاشة: لو طلع التاجر منها بيكمل بالخلفية.
+    LlmService.instance.installState.removeListener(_onInstall);
     LlmService.instance.release();
     _scroll.dispose();
     _input.dispose();
@@ -164,15 +208,15 @@ class AssistantPanelState extends State<AssistantPanel>
         backgroundColor: AppColors.panel2,
         title: const Text('تفعيل المساعد الذكي', style: TextStyle(color: AppColors.ivory)),
         content: Text(
-          'رح ينزّل ملف الموديل (${LlmService.modelSizeLabel}) مرة وحدة على ${LlmService.stages} مراحل، '
-          'ويفضّل تكون على واي فاي وتخلّي التطبيق مفتوح. لو انقطع النت أو طلعت من الشاشة '
-          'بيكمّل من وين وقف بدل ما يبدأ من الصفر. بعدها بيشتغل على جهازك بدون إنترنت '
+          'رح ينزّل ملف الموديل (${LlmService.modelSizeLabel}) مرة وحدة، ويفضّل تكون على واي فاي. '
+          'التنزيل بيكمل بالخلفية وبتشوف تقدّمه بإشعار، فبتقدر تطلع من الشاشة أو من التطبيق '
+          'وتكمل شغلك. لو انقطع النت بيكمّل من وين وقف. بعدها بيشتغل على جهازك بدون إنترنت '
           'وبدون حد للأسئلة، وبيانات متجرك ما بتطلع من جهازك.',
           style: const TextStyle(color: AppColors.sage, height: 1.5),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تنزيل')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('موافق')),
         ],
       ),
     );
@@ -184,59 +228,9 @@ class AssistantPanelState extends State<AssistantPanel>
       _verifyPct = 0;
       _llmError = null;
     });
-    try {
-      await LlmService.instance.install(
-        onProgress: (done, total, stage) {
-          if (!mounted) return;
-          setState(() {
-            _progress = total <= 0 ? 0 : (done * 100 ~/ total).clamp(0, 100).toInt();
-            _stage = stage;
-          });
-        },
-        onVerify: (pct) {
-          if (!mounted) return;
-          setState(() {
-            _llm = _LlmState.verifying;
-            _verifyPct = pct;
-          });
-        },
-      );
-      // خلص التنزيل والفحص: منخفي شريط المراحل ومنبدأ كأنها أول محادثة.
-      if (mounted) {
-        setState(() {
-          _llm = _LlmState.ready;
-          _llmError = null;
-          _msgs
-            ..clear()
-            ..add(_welcome());
-        });
-      }
-    } on LlmInstallCancelled {
-      // التنزيل انوقف عمدًا (طلع التاجر أو بدأ تنزيل جديد): ما في شي نعرضه.
-    } on LlmInstallException catch (e) {
-      if (mounted) {
-        final String msg;
-        if (!e.fileKept) {
-          msg = 'الملف المنزّل طلع تالف وانحذف. اضغط الزر لإعادة التنزيل.';
-        } else if (e.stage == LlmInstallStage.download) {
-          msg = 'توقف التنزيل. اضغط الزر وبيكمّل من وين وقف (المرحلة $_stage من ${LlmService.stages}).';
-        } else {
-          msg = 'الملف منزّل بالكامل ومحفوظ — اضغط الزر وبيكمّل بدون ما ينزّل من جديد.';
-        }
-        setState(() {
-          _llm = _LlmState.notInstalled;
-          _llmError = msg;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _llm = _LlmState.notInstalled;
-          _llmError =
-              'توقف التنزيل. اضغط الزر وبيكمّل من وين وقف (المرحلة $_stage من ${LlmService.stages}).';
-        });
-      }
-    }
+    // إذن الإشعارات (أندرويد 13+) قبل ما يبدأ التنزيل، وبعدها ببدأ بالخلفية.
+    await BackgroundDownload.askNotificationPermission();
+    LlmService.instance.startInstall();
   }
 
   /// شريط الكتابة بنفس شكل شريط المحادثة مع المطوّر (فحمي + حقل داكن + زر
@@ -301,7 +295,7 @@ class AssistantPanelState extends State<AssistantPanel>
             const SizedBox(height: 8),
             Text(
                 'المرحلة $_stage من ${LlmService.stages} — $_progress%\n'
-                'خلّي التطبيق مفتوح. لو انقطع النت بيكمّل من وين وقف.',
+                'بيكمل بالخلفية، فبتقدر تطلع من الشاشة. لو انقطع النت بيكمّل من وين وقف.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.5)),
           ],

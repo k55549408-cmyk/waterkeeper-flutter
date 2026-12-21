@@ -1,12 +1,31 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_gemma/flutter_gemma.dart';
 import 'package:flutter_gemma_mediapipe/flutter_gemma_mediapipe.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'abuse_guard.dart';
 import 'assistant_tools.dart';
+import 'background_download.dart';
+
+/// مرحلة تنزيل المساعد (بتنعرض بشاشة المساعد، وبتضل محفوظة بالخدمة حتى لو
+/// التاجر طلع من الشاشة ورجع).
+enum LlmInstallPhase { idle, downloading, verifying, done, failed }
+
+class LlmInstallState {
+  final LlmInstallPhase phase;
+  final int progress; // 0-100
+  final int stage;
+  final int verifyPct;
+  final String? error;
+  const LlmInstallState(this.phase,
+      {this.progress = 0, this.stage = 1, this.verifyPct = 0, this.error});
+
+  bool get running =>
+      phase == LlmInstallPhase.downloading || phase == LlmInstallPhase.verifying;
+}
 
 /// السيرفر ما دعم طلبات Range (فنرجع للتنزيل العادي).
 class _RangeUnsupported implements Exception {}
@@ -203,6 +222,61 @@ class LlmService {
       await run;
     } finally {
       if (identical(_active, run)) _active = null;
+    }
+  }
+
+  // ---------- تنزيل مستقل عن الشاشة (يكمل بالخلفية) ----------
+
+  /// حالة التنزيل الحالية. الشاشة بتسمع عليها، والتنزيل نفسه ما بيتأثر لو
+  /// الشاشة انسكّرت.
+  final installState =
+      ValueNotifier<LlmInstallState>(const LlmInstallState(LlmInstallPhase.idle));
+
+  /// بيبدأ التنزيل بخدمة أمامية (إشعار) حتى يكمل لو طلع التاجر من التطبيق.
+  /// إذا في تنزيل شغّال ما بيعمل شي.
+  Future<void> startInstall() async {
+    if (installState.value.running) return;
+    var stage = 1;
+    var lastPct = -1;
+    installState.value = const LlmInstallState(LlmInstallPhase.downloading);
+    await BackgroundDownload.start();
+    try {
+      await install(
+        onProgress: (done, total, st) {
+          stage = st;
+          final pct = total <= 0 ? 0 : (done * 100 ~/ total).clamp(0, 100).toInt();
+          installState.value = LlmInstallState(LlmInstallPhase.downloading,
+              progress: pct, stage: st);
+          if (pct != lastPct) {
+            lastPct = pct;
+            BackgroundDownload.update('المرحلة $st من $stages — $pct%');
+          }
+        },
+        onVerify: (pct) {
+          installState.value = LlmInstallState(LlmInstallPhase.verifying,
+              progress: 100, stage: stages, verifyPct: pct);
+          BackgroundDownload.update('جاري فحص الملفات…');
+        },
+      );
+      installState.value = const LlmInstallState(LlmInstallPhase.done,
+          progress: 100, stage: stages);
+    } on LlmInstallCancelled {
+      installState.value = const LlmInstallState(LlmInstallPhase.idle);
+    } on LlmInstallException catch (e) {
+      final String msg;
+      if (!e.fileKept) {
+        msg = 'الملف المنزّل طلع تالف وانحذف. اضغط الزر لإعادة التنزيل.';
+      } else if (e.stage == LlmInstallStage.download) {
+        msg = 'توقف التنزيل. اضغط الزر وبيكمّل من وين وقف (المرحلة $stage من $stages).';
+      } else {
+        msg = 'الملف منزّل بالكامل ومحفوظ — اضغط الزر وبيكمّل بدون ما ينزّل من جديد.';
+      }
+      installState.value = LlmInstallState(LlmInstallPhase.failed, error: msg);
+    } catch (_) {
+      installState.value = LlmInstallState(LlmInstallPhase.failed,
+          error: 'توقف التنزيل. اضغط الزر وبيكمّل من وين وقف (المرحلة $stage من $stages).');
+    } finally {
+      await BackgroundDownload.stop();
     }
   }
 
