@@ -15,10 +15,10 @@ import '../widgets/celebration_overlay.dart';
 enum _Plan { weekly, monthly, yearly }
 
 // حركة شارة المفتاح بعد الضغط على "تفعيل": الغلط بينكسر المفتاح، والصح بيدخل القفل وبيفتحه.
-// الإطارات جاهزة بـ assets/key_anim (w_XX للغلط، r_XX للصح).
+// الإطارات جاهزة بـ assets/key_anim (w_XXX للغلط، r_XXX للصح) + صورتا المفتاح الثابتتان (تركوازي/أحمر).
 enum _BadgeSeq { wrong, right }
-const _kWrongFrames = 30;
-const _kRightFrames = 45;
+const _kWrongFrames = 95;
+const _kRightFrames = 82;
 
 // الأحمر لحالة "المفتاح غير صحيح" فقط (استثناء بطلب صريح).
 const _kRed = Color(0xFFC62828);
@@ -106,9 +106,12 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
   }
 
   String _frameAsset(_BadgeSeq s, int i) =>
-      'assets/key_anim/${s == _BadgeSeq.right ? 'r' : 'w'}_${i.toString().padLeft(2, '0')}.png';
+      'assets/key_anim/${s == _BadgeSeq.right ? 'r' : 'w'}_${i.toString().padLeft(3, '0')}.webp';
 
   void _precacheBadge() {
+    for (final k in const ['key_teal', 'key_red']) {
+      precacheImage(AssetImage('assets/key_anim/$k.webp'), context, onError: (_, __) {});
+    }
     for (var i = 0; i < _kWrongFrames; i++) {
       precacheImage(AssetImage(_frameAsset(_BadgeSeq.wrong, i)), context, onError: (_, __) {});
     }
@@ -419,7 +422,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
       RenewalCode.normalize(_controller.text).length == RenewalCode.length;
   bool get _fieldEnabled =>
       _plan == _Plan.monthly && !_locked && !_submitting && !_unlocked;
-  bool get _canSubmit => _fieldEnabled && _complete;
+  bool get _canSubmit => _fieldEnabled && _complete && _badgeSeq == null;
 
   void _selectPlan(_Plan p) {
     if (_plan == p || _submitting || _unlocked) return;
@@ -456,15 +459,29 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
     if (!mounted) return;
     setState(() {
       _submitting = false;
-      _wrong = true;
-      if (!reduce) _badgeSeq = _BadgeSeq.wrong;
+      if (reduce) {
+        _wrong = true;
+      } else {
+        _badgeSeq = _BadgeSeq.wrong;
+      }
     });
-    if (!reduce) {
-      _badge.duration = const Duration(milliseconds: 1000);
-      _badge.forward(from: 0);
+    if (reduce) {
+      HapticFeedback.heavyImpact();
+      if (lockedNow) _startLockout(until);
+      return;
     }
-    HapticFeedback.heavyImpact();
-    if (!reduce) _shake.forward(from: 0);
+    _badge.duration = const Duration(milliseconds: 4750);
+    _badge.forward(from: 0);
+    // لحظة كسر المفتاح داخل القفل.
+    Future.delayed(const Duration(milliseconds: 2450), () {
+      if (mounted && _badgeSeq == _BadgeSeq.wrong) HapticFeedback.heavyImpact();
+    });
+    // بعد انتهاء الحركة: رسالة الخطأ + هزّة الخانة (إلا إذا بلّش المستخدم يعدّل المفتاح).
+    Future.delayed(const Duration(milliseconds: 4400), () {
+      if (!mounted || _badgeSeq != _BadgeSeq.wrong) return;
+      setState(() => _wrong = true);
+      _shake.forward(from: 0);
+    });
     if (lockedNow) _startLockout(until);
   }
 
@@ -476,12 +493,15 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
       if (!reduce) _badgeSeq = _BadgeSeq.right;
     });
     if (!reduce) {
-      _badge.duration = const Duration(milliseconds: 1500);
+      _badge.duration = const Duration(milliseconds: 4100);
       _badge.forward(from: 0);
     }
+    // المفتاح بيدخل وبيلف، وعند فتح العروة بيطلع صوت الفتح.
+    await Future.delayed(Duration(milliseconds: reduce ? 0 : 2300));
+    if (!mounted) return;
     SoundService.instance.unlock();
     HapticFeedback.mediumImpact();
-    await Future.delayed(Duration(milliseconds: reduce ? 300 : 1700));
+    await Future.delayed(Duration(milliseconds: reduce ? 300 : 1400));
     if (!mounted) return;
     setState(() => _fading = true);
     await Future.delayed(Duration(milliseconds: reduce ? 0 : 260));
@@ -890,7 +910,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
       child: AnimatedContainer(
         duration: dur,
         height: 66,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           color: fill,
           borderRadius: BorderRadius.circular(22),
@@ -964,23 +984,24 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
     );
   }
 
-  /// شارة المفتاح: دائرة تركوازية فاتحة + مفتاح مزخرف مائل. بيتمايل بهدوء وهو
-  /// بانتظار الإدخال، وبيعدّل نفسه أفقيًا (كأنه انغرز بالقفل) لما المفتاح يكتمل.
+  /// شارة المفتاح: دائرة تركوازية فاتحة + مفتاح قفل ثلاثي الأبعاد مائل. بيتمايل بهدوء
+  /// وبيلفّ شوي مع كل خانة بتنكتب لحد ما يصير أفقيًا (متوازنًا) عند اكتمال المفتاح.
   Widget _keyBadge(bool enabled, bool wrong, bool reduce) {
+    const size = 54.0;
     final seq = _badgeSeq;
     if (seq != null && !reduce) {
       final n = seq == _BadgeSeq.right ? _kRightFrames : _kWrongFrames;
       return SizedBox(
-        width: 46,
-        height: 46,
+        width: size,
+        height: size,
         child: AnimatedBuilder(
           animation: _badge,
           builder: (_, __) {
             final i = math.min(n - 1, (_badge.value * n).floor());
             return Image.asset(
               _frameAsset(seq, i),
-              width: 46,
-              height: 46,
+              width: size,
+              height: size,
               fit: BoxFit.cover,
               gaplessPlayback: true,
               filterQuality: FilterQuality.medium,
@@ -991,27 +1012,37 @@ class _ExpiryScreenState extends State<ExpiryScreen> with TickerProviderStateMix
       );
     }
     final c = wrong ? _kRed : AppColors.teal;
+    final typed = RenewalCode.normalize(_controller.text).length.clamp(0, RenewalCode.length);
+    final p = typed / RenewalCode.length;
     return AnimatedBuilder(
       animation: _idle,
       builder: (_, __) {
         final t = reduce ? .5 : _idle.value;
+        final sway = _complete ? 0.0 : (t - .5) * .16;
         return Container(
-          width: 46,
-          height: 46,
+          width: size,
+          height: size,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: enabled ? c.withOpacity(.09) : const Color(0xFFE4E6E3),
           ),
           child: Center(
             child: enabled
-                ? Transform.rotate(
-                    angle: _complete ? 0.0 : (t - .5) * .16,
-                    child: AnimatedRotation(
-                      turns: _complete ? .125 : 0,
-                      duration: Duration(milliseconds: reduce ? 0 : 340),
-                      curve: Curves.easeOutBack,
-                      child: CustomPaint(
-                          size: const Size(34, 34), painter: _KeyGlyphPainter(c)),
+                ? TweenAnimationBuilder<double>(
+                    tween: Tween<double>(end: p),
+                    duration: Duration(milliseconds: reduce ? 0 : 160),
+                    curve: _complete ? Curves.easeOutBack : Curves.easeOut,
+                    builder: (_, pv, child) => Transform.rotate(
+                      angle: (225 + 45 * pv) * math.pi / 180 + sway,
+                      child: child,
+                    ),
+                    child: Image.asset(
+                      wrong ? 'assets/key_anim/key_red.webp' : 'assets/key_anim/key_teal.webp',
+                      width: size,
+                      height: size,
+                      filterQuality: FilterQuality.medium,
+                      excludeFromSemantics: true,
                     ),
                   )
                 : const Icon(Icons.lock_outline_rounded, size: 23, color: Color(0xFF3D4042)),
@@ -1250,55 +1281,6 @@ class _KeyFormatter extends TextInputFormatter {
     final out = b.toString();
     return TextEditingValue(text: out, selection: TextSelection.collapsed(offset: out.length));
   }
-}
-
-/// مفتاح مزخرف مائل 45°: حلقة مزدوجة (إطار + ثقب)، ياقة، ساق، وسنّ بـ 3 أسنان.
-class _KeyGlyphPainter extends CustomPainter {
-  final Color color;
-  _KeyGlyphPainter(this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // مفتاح بحلقة دائرية وفتحة مجوّفة بالمنتصف وساق بسنّين، مرسوم على شبكة 64×64.
-    final k = size.width / 64;
-    canvas.save();
-    canvas.scale(k);
-    canvas.translate(-1.5, 1.5); // توسيط بصري للمفتاح داخل الشارة
-    canvas.translate(42, 22);
-    canvas.rotate(3 * math.pi / 4);
-
-    final shapes = <Path>[
-      Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: 12)),
-      Path()
-        ..addRRect(RRect.fromLTRBR(8, -3.6, 42, 3.6, const Radius.circular(3.6))),
-      Path()
-        ..addRRect(RRect.fromLTRBR(26, -9, 31.5, 0, const Radius.circular(1.6))),
-      Path()
-        ..addRRect(RRect.fromLTRBR(35, -7.5, 40, 0, const Radius.circular(1.6))),
-    ];
-
-    final edge = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..strokeJoin = StrokeJoin.round;
-    final fill = Paint()
-      ..color = Color.alphaBlend(color.withOpacity(.2), Colors.white)
-      ..style = PaintingStyle.fill;
-    for (final sh in shapes) {
-      canvas.drawPath(sh, edge);
-    }
-    for (final sh in shapes) {
-      canvas.drawPath(sh, fill);
-    }
-    // حلقة مجوّفة بدل النقطة: إطار بنفس اللون ومنتصفها أبيض
-    canvas.drawCircle(Offset.zero, 5, Paint()..color = color);
-    canvas.drawCircle(Offset.zero, 2.6, Paint()..color = Colors.white);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _KeyGlyphPainter old) => old.color != color;
 }
 
 /// حلقات ماء خفيفة بزاوية الرأس (من فكرة قطرة اللوغو).
