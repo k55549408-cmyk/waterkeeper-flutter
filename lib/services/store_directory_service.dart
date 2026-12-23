@@ -1,20 +1,22 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:http/http.dart' as http;
+import 'auth_service.dart';
 import 'local_store_service.dart';
 import 'subscription_service.dart';
 import 'firestore_service.dart';
 import '../models/product.dart';
 
 /// يربط المتجر بجدول "دليل المتاجر" عبر Worker وسيط (وليس D1 مباشرة —
-/// لا يوجد أي توكن قاعدة بيانات بهذا التطبيق إطلاقًا). التوكن الحقيقي
-/// موجود فقط على Cloudflare كـD1 binding بالـWorker.
+/// لا يوجد أي توكن قاعدة بيانات بهذا التطبيق إطلاقًا).
 ///
-/// ⚠️ بعد نشر الـWorker (شوف worker/README.md)، عبّي القيمتين تحت من
-/// نفس القيم يلي استخدمتها هناك:
+/// ⚠️ أمان: ما في أي سر مشترك داخل التطبيق. كل طلب كتابة بيحمل Firebase ID
+/// token لحساب جوجل المسجَّل دخوله (Authorization: Bearer ...) والـWorker
+/// بيتحقق منه بنفسه، وبياخد رقم المتجر وحالته (توثيق/اشتراك/إخفاء) من
+/// مستند الحساب بفايرستور — مش من الطلب. يعني حتى لو حدا فك الـAPK ما
+/// بيطلع بإيده أي مفتاح بينفع يعدّل فيه على متجر غيره.
 class WorkerConfig {
   static const baseUrl = 'https://waterkeeper-directory-9e23.k55549408.workers.dev';
-  static const appSecret = 'Wk9x4mQp2Zv7Rt3nLc8Jh6Fs1Ey5Ab';
 }
 
 class StoreDirectoryService {
@@ -23,18 +25,57 @@ class StoreDirectoryService {
 
   static const _storeCodeKey = StorageKeys.storeDirectoryCode;
 
-  // نفحص تكرار الرقم مرة وحدة بالجلسة لكل (حساب + رقم) — حتى ما نكلّف
-  // قراءة Firestore عند كل حفظ منتجات (pushProducts بتنده هالدالة كل مرة).
-  String? _verifiedKey;
   String? _reportAttemptedSig;
+
+  // علامة محلية: الرقم هاد انحجز لهالحساب عند الـWorker (مرة وحدة بالعمر).
+  static const _reservedKey = 'waterkeeper_reserved_code_v1';
+
+  /// ترويسات الطلب مع توكن حساب جوجل الحالي (بيتجدد تلقائيًا كل ساعة).
+  /// بترجّع null لو ما في حساب مسجّل دخوله أو تعذّر جلب التوكن.
+  Future<Map<String, String>?> _authHeaders() async {
+    final user = AuthService.instance.currentUser;
+    if (user == null) return null;
+    final token = await user.getIdToken();
+    if (token == null || token.isEmpty) return null;
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+  }
+
+  /// يحجز الرقم لهالحساب عند الـWorker (أول حساب بياخد الرقم).
+  /// true = الرقم إلنا، false = محجوز لحساب تاني، null = تعذّر الاتصال.
+  /// بديل استعلام فايرستور القديم (where unique_code == X) يلي كان بيتطلب
+  /// قراءة قائمة الحسابات كلها — وهاد كان بيكشف إيميلات كل التجار.
+  Future<bool?> _reserveCode(String code) async {
+    try {
+      final headers = await _authHeaders();
+      if (headers == null) return null;
+      final res = await http
+          .post(
+            Uri.parse('${WorkerConfig.baseUrl}/store/reserve-code'),
+            headers: headers,
+            body: jsonEncode({'code': code}),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200) return true;
+      if (res.statusCode == 409) return false;
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// كود مميز قصير (6 أرقام) يُنشأ مرة وحدة لكل حساب ويبقى ثابتًا بعدها.
   ///
   /// - لو ما في رقم محلي: بنحاول نتبنّى الرقم المحفوظ أصلًا بمستند الحساب على
   ///   السيرفر (حتى نفس الحساب بعد إعادة تثبيت/جهاز جديد يرجع لنفس رقمه ولا
   ///   يتولّد له رقم جديد يترك رقمه القديم يتيم بالدليل)، وإلا بنولّد رقم جديد.
-  /// - بنتأكد إنه ما في حساب تاني بنفس الرقم؛ لو في (خلل قديم)، الحساب
-  ///   صاحب الـuid الأكبر بيغيّر رقمه لرقم جديد فريد، والتاني بيحتفظ برقمه.
+  /// - بنحجز الرقم عند الـWorker؛ لو كان محجوز لحساب تاني بنولّد رقم جديد.
+  ///   (الحجز بيصير مرة وحدة لكل رقم وبيتخزّن محليًا — بدون طلبات متكررة.)
+  ///
+  /// ملاحظة: الـWorker بياخد الرقم من مستند الحساب بفايرستور (unique_code)،
+  /// فهالدالة لازم تنادى قبل أي رفع حتى ينكتب الرقم هناك.
   Future<String> getOrCreateStoreCode() async {
     final deviceId = await SubscriptionService.instance.getAccountKey();
     final local = LocalStoreService.instance;
@@ -51,16 +92,13 @@ class StoreDirectoryService {
     }
 
     var needNew = code.isEmpty;
-    final sessionKey = '$deviceId|$code';
-    if (!needNew && _verifiedKey != sessionKey) {
-      try {
-        final owners =
-            await FirestoreService.instance.deviceIdsWithUniqueCode(code);
-        final others = owners.where((id) => id != deviceId);
-        if (others.any((id) => id.compareTo(deviceId) < 0)) needNew = true;
-        if (!needNew) _verifiedKey = sessionKey;
-      } catch (_) {
-        // بلا إنترنت/صلاحيات: منكمل بالرقم الحالي بدون فحص
+    if (!needNew) {
+      final sig = '$deviceId|$code';
+      if ((await local.getString(_reservedKey)) != sig) {
+        final r = await _reserveCode(code);
+        if (r == false) needNew = true;
+        if (r == true) await local.setString(_reservedKey, sig);
+        // r == null (بلا إنترنت): منكمل بالرقم الحالي ونعيد المحاولة لاحقًا
       }
     }
 
@@ -68,18 +106,15 @@ class StoreDirectoryService {
       final rand = Random.secure();
       String candidate = (100000 + rand.nextInt(900000)).toString();
       for (var i = 0; i < 8; i++) {
-        try {
-          final owners =
-              await FirestoreService.instance.deviceIdsWithUniqueCode(candidate);
-          if (owners.where((id) => id != deviceId).isEmpty) break;
-        } catch (_) {
+        final r = await _reserveCode(candidate);
+        if (r != false) {
+          if (r == true) await local.setString(_reservedKey, '$deviceId|$candidate');
           break;
         }
         candidate = (100000 + rand.nextInt(900000)).toString();
       }
       code = candidate;
       await local.setString(_storeCodeKey, code);
-      _verifiedKey = '$deviceId|$code';
     } else if ((await local.getString(_storeCodeKey)) != code) {
       await local.setString(_storeCodeKey, code);
     }
@@ -116,30 +151,29 @@ class StoreDirectoryService {
     return c.isEmpty ? null : c;
   }
 
-  /// يرجّع true فقط إذا رد الـWorker بنجاح (2xx). سابقًا كانت ما بتفحص الرد
-  /// أبدًا، فأي فشل (500، timeout) كان يضيع بصمت وتضل الحالة بالدليل قديمة.
   /// يسجّل اسم المتجر وإيميله ومعرّف حسابه عند الـ Worker قبل ما يفتح التاجر
   /// بوت الدعم، حتى يوصل صاحب التطبيق طلب فيه هالمعلومات. فشله ما بيمنع الفتح.
+  /// (الـWorker بياخد المعرّف والإيميل من توكن الحساب، مش من الطلب.)
   Future<bool> registerSupportInfo({
     required String uid,
     required String name,
     required String email,
   }) async {
     try {
-      return await _post('/support/info', {'uid': uid, 'name': name, 'email': email});
+      return await _post('/support/info', {'name': name});
     } catch (_) {
       return false;
     }
   }
 
+  /// يرجّع true فقط إذا رد الـWorker بنجاح (2xx).
   Future<bool> _post(String path, Map<String, Object?> body) async {
+    final headers = await _authHeaders();
+    if (headers == null) return false;
     final res = await http
         .post(
           Uri.parse('${WorkerConfig.baseUrl}$path'),
-          headers: {
-            'Content-Type': 'application/json',
-            'X-App-Secret': WorkerConfig.appSecret,
-          },
+          headers: headers,
           body: jsonEncode(body),
         )
         .timeout(const Duration(seconds: 12));
@@ -154,7 +188,8 @@ class StoreDirectoryService {
     try {
       final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
       if (requestStatus != 'granted') return;
-      final code = await getOrCreateStoreCode();
+      // بنتأكد إنه الرقم انكتب لمستند الحساب (الـWorker بياخده من هناك).
+      await getOrCreateStoreCode();
       final payload = <Map<String, Object?>>[];
       for (final p in products) {
         if (p.variants.isNotEmpty) {
@@ -181,7 +216,7 @@ class StoreDirectoryService {
           });
         }
       }
-      await _post('/products/push', {'code': code, 'products': payload});
+      await _post('/products/push', {'products': payload});
     } catch (_) {
       // نفس فلسفة pushToDirectory: فشل الرفع ما لازم يعطّل استخدام
       // صاحب المحل للتطبيق — بتنرفع بيانات محدّثة بأول عملية حفظ لاحقة.
@@ -193,28 +228,18 @@ class StoreDirectoryService {
   Future<bool> pushToDirectory() async {
     try {
       final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
-      // 'revoked' مستثناة عمدًا من الشرط: لازم نوصل هون حتى نبعت hidden:true
-      // ونخفي المتجر فعليًا من تطبيق الزبون، مش بس نوقف الرفع ونخلي بياناته
+      // 'revoked' مستثناة عمدًا من الشرط: لازم نوصل هون حتى الـWorker يخفي
+      // المتجر فعليًا من تطبيق الزبون، مش بس نوقف الرفع ونخلي بياناته
       // القديمة ضاهرة بالدليل كأنه ما زال مرئي.
       if (requestStatus != 'granted' && requestStatus != 'revoked') return true;
       final code = await getOrCreateStoreCode();
       final name =
           await LocalStoreService.instance.getString(StorageKeys.username) ?? '';
-      final verified = await SubscriptionService.instance.shouldShowVerifiedBadge();
-      // منفصل عن verified عمدًا: اشتراك منتهٍ لازم يوصل لتطبيق الزبون
-      // كحالة "اشتراك منتهي" وليس "توثيق موقوف"، حتى لو verified صارت
-      // false تلقائيًا بنفس اللحظة (verified = !expired && rawVerified).
-      final subscriptionActive = !await SubscriptionService.instance.isExpired();
       if (name.isEmpty) return true;
-      final pushed = await _post('/store/push', {
-        'code': code,
-        'name': name,
-        'verified': verified,
-        'subscriptionActive': subscriptionActive,
-        // ⚠️ يحتاج عمود/منطق مطابق بالـWorker (schema.sql + worker.js) حتى
-        // ياخد تأثير فعلي بنتيجة بحث تطبيق الزبون — شوف الرسالة المرفقة.
-        'hidden': requestStatus == 'revoked',
-      });
+      // ⚠️ التوثيق وانتهاء الاشتراك والإخفاء (hidden) ما بنرسلهم: الـWorker
+      // بيحسبهم لحاله من مستند الحساب بفايرستور (verified / active_until /
+      // unique_code_request)، فما حدا بيقدر يزوّرهم من التطبيق.
+      final pushed = await _post('/store/push', {'name': name});
       // ⚠️ الهوية ما بتنرفع مع كل مزامنة (كانت بتنرفع كل فتحة رئيسية، فأي حالة
       // محلية فاضية — مثل بعد تبديل حساب أو تصفير — كانت تمسح هوية المتجر من
       // الدليل). هلق بتنرفع فقط لما: (1) التاجر عدّلها/غيّر ظهورها ولسا ما
@@ -224,7 +249,7 @@ class StoreDirectoryService {
       {
         final store = LocalStoreService.instance;
         // التوقيع بيتبع قرارات الإدارة فقط: حالة الرقم الفريد + التوثيق الخام
-        // (isVerified). عمدًا مو "verified" المحسوبة فوق (اللي بتصير false
+        // (isVerified). عمدًا مو "verified" المحسوبة (اللي بتصير false
         // تلقائيًا لما الاشتراك ينتهي): انتهاء الاشتراك أو تجديده مو قرار
         // إدارة وما لازم يلمس هوية المتجر بالدليل.
         final rawVerified = await SubscriptionService.instance.isVerified();
@@ -271,13 +296,12 @@ class StoreDirectoryService {
         // بنرفعها دايمًا حتى لو فاضية: لو الرقم كان لمتجر محذوف قبل، هيك
         // بنمسح أي إيميل/واتس/إنستا قديمة بقيت بالدليل.
         final ok1 = await _post('/store/identity', {
-          'code': code,
           'email': email,
           'whatsapp': whatsapp,
           'instagram': instagram,
         });
         final ok2 = await _post('/store/identity-visibility',
-            {'code': code, 'visible': visible && hasAny});
+            {'visible': visible && hasAny});
         if (ok1 && ok2) return true;
       } catch (_) {}
     }
@@ -302,12 +326,13 @@ class StoreDirectoryService {
   }
 
   /// للأدمن فقط: كل متاجر دليل الـWorker (code/name/hidden) + أكواد منتجات
-  /// بلا متجر. يرجع null لو فشل الطلب (Worker قديم لسا ما اتحدّث، أو بلا نت).
+  /// بلا متجر. يرجع null لو فشل الطلب (مو أدمن، أو بلا نت).
   Future<Map<String, dynamic>?> adminListStores() async {
     try {
+      final headers = await _authHeaders();
+      if (headers == null) return null;
       final res = await http
-          .get(Uri.parse('${WorkerConfig.baseUrl}/admin/stores'),
-              headers: {'X-App-Secret': WorkerConfig.appSecret})
+          .get(Uri.parse('${WorkerConfig.baseUrl}/admin/stores'), headers: headers)
           .timeout(const Duration(seconds: 10));
       if (res.statusCode != 200) return null;
       final body = jsonDecode(res.body);
@@ -319,13 +344,13 @@ class StoreDirectoryService {
   }
 
   /// للأدمن فقط: بعد أي قرار إداري (توثيق، إلغاء توثيق، تفعيل، إيقاف، سحب أو
-  /// استعادة الرقم الفريد) بنرفع حالة المتجر لدليل الزبائن فورًا من بيانات
-  /// فايرستور الحالية، بدون ما ننتظر التاجر يفتح تطبيقه. قبل هيك كان القرار
-  /// بيوصل لتطبيق الزبون بس لما التاجر نفسه يفتح الرئيسية ويرفع حالته.
+  /// استعادة الرقم الفريد) بنطلب من الـWorker يحدّث حالة المتجر بدليل الزبائن
+  /// فورًا، بدون ما ننتظر التاجر يفتح تطبيقه. الـWorker بيقرأ حالة هالحساب من
+  /// فايرستور بنفسه (توثيق، اشتراك، سحب) — الأدمن بس بيحدد أي حساب (uid)،
+  /// وبيتحقق الـWorker إنه فعلًا أدمن من توكن حسابه.
   ///
-  /// بنفس منطق رفع التاجر: المتجر يلي ما عنده رقم فريد (granted/revoked) مو
-  /// بالدليل أصلًا فبنتخطّاه. الـWorker بيستبدل الاسم بكل رفع، فما منرفع اسم
-  /// فاضي أبدًا: لو اسم فايرستور فاضي بنجيب الاسم الحالي من الدليل.
+  /// المتجر يلي ما عنده رقم فريد (granted/revoked) مو بالدليل أصلًا فبنتخطّاه.
+  /// الاسم الفاضي ما بيمسح الاسم الحالي بالدليل.
   /// يرجع true إذا نجح الرفع أو ما كان في داعي له، و false إذا فشل.
   Future<bool> adminSyncStoreState(String deviceId) async {
     try {
@@ -335,34 +360,7 @@ class StoreDirectoryService {
       final code = (d['unique_code'] ?? '').toString().trim();
       final status = d['unique_code_request'];
       if (code.isEmpty || (status != 'granted' && status != 'revoked')) return true;
-
-      var name = (d['name'] ?? '').toString().trim();
-      if (name.isEmpty) {
-        final res = await http
-            .get(Uri.parse('${WorkerConfig.baseUrl}/store/$code'))
-            .timeout(const Duration(seconds: 8));
-        if (res.statusCode == 200) {
-          final body = jsonDecode(res.body);
-          final r = body is Map ? body['result'] : null;
-          if (r is Map) name = (r['name'] ?? '').toString().trim();
-        }
-        if (name.isEmpty) return true;
-      }
-
-      // نفس حساب التاجر: التوثيق ما بينعرض إلا والاشتراك ساري. وبدون تاريخ
-      // اشتراك = منتهي (التاريخ الافتراضي عند التاجر قديم).
-      final untilStr = d['active_until'] as String?;
-      final until = untilStr == null ? null : DateTime.tryParse(untilStr);
-      final active = until != null && until.isAfter(DateTime.now());
-      final verified = d['verified'] == true && active;
-
-      return await _post('/store/push', {
-        'code': code,
-        'name': name,
-        'verified': verified,
-        'subscriptionActive': active,
-        'hidden': status == 'revoked',
-      });
+      return await _post('/store/push', {'uid': deviceId});
     } catch (_) {
       return false;
     }
@@ -371,35 +369,10 @@ class StoreDirectoryService {
   /// ⚠️ للأدمن فقط (الحذف النهائي): يشيل المتجر من دليل تطبيق الزبون عبر
   /// كوده القديم — لأن حذف مستند فايرستور ما بيلمس جدول الـWorker/D1، وبدونه
   /// كان يضل المتجر المحذوف ظاهر بالدليل بكوده القديم للأبد.
-  /// أولًا بنحاول الحذف الفعلي (POST /store/delete: يمسح صف المتجر ومنتجاته)،
-  /// ولو الـWorker القديم لسا ما اتحدّث (404) بنرجع لإخفائه (push مع
-  /// hidden:true، نفس آلية "سحب الرقم الفريد"). يرجع true إذا نجح أيٌّ منهما.
+  /// بيمسح صف المتجر ومنتجاته (POST /store/delete). [name] متروك للتوافق.
   Future<bool> adminHideStoreByCode(String code, String name) async {
-    final headers = {
-      'Content-Type': 'application/json',
-      'X-App-Secret': WorkerConfig.appSecret,
-    };
-    bool ok(http.Response r) => r.statusCode >= 200 && r.statusCode < 300;
     try {
-      final del = await http
-          .post(Uri.parse('${WorkerConfig.baseUrl}/store/delete'),
-              headers: headers, body: jsonEncode({'code': code}))
-          .timeout(const Duration(seconds: 8));
-      if (ok(del)) return true;
-    } catch (_) {}
-    try {
-      final hide = await http
-          .post(Uri.parse('${WorkerConfig.baseUrl}/store/push'),
-              headers: headers,
-              body: jsonEncode({
-                'code': code,
-                'name': name,
-                'verified': false,
-                'subscriptionActive': false,
-                'hidden': true,
-              }))
-          .timeout(const Duration(seconds: 8));
-      return ok(hide);
+      return await _post('/store/delete', {'code': code});
     } catch (_) {
       return false;
     }
@@ -417,9 +390,8 @@ class StoreDirectoryService {
       await LocalStoreService.instance.setBool(StorageKeys.identityDirty, true);
       final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
       if (requestStatus != 'granted') return;
-      final code = await getOrCreateStoreCode();
+      await getOrCreateStoreCode();
       final ok = await _post('/store/identity', {
-        'code': code,
         'email': email,
         'whatsapp': whatsapp,
         'instagram': instagram,
@@ -440,8 +412,8 @@ class StoreDirectoryService {
     try {
       final requestStatus = await SubscriptionService.instance.getUniqueCodeRequestStatus();
       if (requestStatus != 'granted') return;
-      final code = await getOrCreateStoreCode();
-      await _post('/store/identity-visibility', {'code': code, 'visible': visible});
+      await getOrCreateStoreCode();
+      await _post('/store/identity-visibility', {'visible': visible});
     } catch (_) {
       // نفس فلسفة باقي دوال المزامنة: فشل الرفع ما بيعطّل استخدام صاحب
       // المحل للتطبيق.

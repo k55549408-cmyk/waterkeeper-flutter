@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/device.dart';
 import '../models/issue.dart';
-import 'admin_auth_service.dart';
 
 /// يغطي مجموعات Firebase المستخدمة فعليًا في نسخة الـ PWA:
 /// devices / issues
@@ -208,8 +207,9 @@ class FirestoreService {
   // بيرفق الهاش المُتحقَّق منه بالجلسة الحالية — قواعد Firestore بترفض أي
   // تغيير على هالحقول بدونه (عدا active_until لحاله، بس منرفقه دائمًا كمان
   // لضمان التوافق حتى لو تغيّرت القاعدة لاحقًا).
-  Map<String, dynamic> get _adminAuth =>
-      {'adminHash': AdminAuthService.instance.verifiedHash};
+  // الصلاحيات الإدارية صارت بقواعد فايرستور حسب uid حساب جوجل (isAdmin)،
+  // فما عاد في داعي نكتب الهاش داخل مستندات الحسابات (كان مكشوف للقراءة العامة).
+  Map<String, dynamic> get _adminAuth => const {};
 
   /// ⚠️ ممنوع نكتب null هون أبدًا: "إيقاف" (until == null) كان يكتب null
   /// فيرجع تاريخ العميل لـ 2000-01-01 = نفس حالة أول تفعيل، فرمز التجديد
